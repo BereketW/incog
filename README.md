@@ -2,7 +2,7 @@
 
 Linux CLI for **Bubblewrap**-backed shell and command isolation: ephemeral **incognito** sessions, named **profiles**, and TOML **policies**.
 
-**Status:** 0.1.1 public beta (Milestones 1–6 MVP complete).
+**Status:** 0.1.2 public beta (Milestones 1–6 MVP complete).
 
 Bare `incog` uses a temporary home. `--policy standard` explicitly opts into your real home; `restricted` requires working Landlock and seccomp.
 

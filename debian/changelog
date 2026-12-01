@@ -1,3 +1,13 @@
+incog (0.1.2-1) unstable; urgency=high
+
+  * Security: block sandboxes from host abstract unix sockets (e.g. kitty
+    remote control) and from signalling host processes (Landlock scopes).
+  * Session indicator: tab title, prompt badges for zsh/bash/fish, banner
+    with the Incog mark; kitty windows restyled while a session runs.
+  * incog pick (Ctrl+Alt+I), incog desktop install, --window.
+
+ -- Incog Contributors <incog@example.com>  Tue, 01 Dec 2026 21:05:56 +0300
+
 incog (0.1.1-1) unstable; urgency=medium
 
   * Security hardening from the v0.1.0 review: process termination, no host
