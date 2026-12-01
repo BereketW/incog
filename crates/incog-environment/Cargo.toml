@@ -9,3 +9,5 @@ rust-version.workspace = true
 [dependencies]
 incog-domain.workspace = true
 thiserror.workspace = true
+[dev-dependencies]
+tempfile.workspace = true

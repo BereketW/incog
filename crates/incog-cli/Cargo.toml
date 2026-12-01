@@ -11,6 +11,7 @@ name = "incog"
 path = "src/main.rs"
 
 [dependencies]
+libc = "0.2"
 clap.workspace = true
 incog-adapters.workspace = true
 incog-core.workspace = true

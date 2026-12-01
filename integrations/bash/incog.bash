@@ -22,3 +22,13 @@ incog-run() {
 incog_integrations() {
   command incog integrations list
 }
+# Ctrl+Alt+I: session menu (terminals send it as Esc Tab).
+incog-pick() {
+  local cmd
+  cmd=$(command incog pick --print) || return
+  history -s "$cmd"
+  eval "$cmd"
+}
+if [[ $- == *i* ]]; then
+  bind -x '"\e\C-i": incog-pick' 2>/dev/null
+fi

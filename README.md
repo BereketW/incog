@@ -20,7 +20,9 @@ This installs `incog` and `incog-exec` to `~/.local/bin` after verifying the rel
 source ~/.local/share/incog/integrations/zsh/incog.zsh   # or bash/incog.bash, fish/incog.fish
 
 incog doctor
+incog desktop install        # optional: "Incog" in your app launcher, one entry per profile
 incognito                    # ephemeral session at current directory
+# Ctrl+Alt+I                 # menu: incognito, profiles, restricted, new profile
 incog profile create work
 incog-profile work
 ```

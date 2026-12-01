@@ -115,6 +115,7 @@ impl SandboxBackend for BubblewrapBackend {
             bootstrap_ephemeral_home(&home, &session_id)
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
             incog_environment::write_prompt_files(&home, "ephemeral", "incognito")
+                .and_then(|()| incog_environment::write_minimal_shell_rc(&home))
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
             let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
             incog_adapters::bootstrap_profile_integrations(&home, opts)

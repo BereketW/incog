@@ -21,3 +21,10 @@ end
 function incog-integrations
     command incog integrations list
 end
+# Ctrl+Alt+I: session menu (terminals send it as Esc Tab).
+function incog-pick
+    set -l cmd (command incog pick --print); or return
+    commandline -r -- $cmd
+    commandline -f execute
+end
+bind \e\t incog-pick

@@ -83,6 +83,6 @@ case "$shell_name" in
   *) rc="" ;;
 esac
 if [ -n "$rc" ]; then
-  say "optional helpers (incognito, incog-profile):  source ${rc}"
+  say "optional helpers (incognito, incog-profile, Ctrl+Alt+I menu):  source ${rc}"
 fi
-say "next: run 'incog doctor'"
+say "next: run 'incog doctor'; 'incog desktop install' adds an app launcher entry"

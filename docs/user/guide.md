@@ -41,6 +41,14 @@ Prompt badge: `󱦰 personal` or `󱦰 incognito` (Powerlevel10k segment + `INCO
 - Import host sessions: `incog integrations import claude --profile NAME --from host --full`.
 - Host project paths listed in Claude `projects/` are **read-only** mounted at the same absolute path (not whole `$HOME`).
 
+## Knowing where you are, and switching
+
+- **Inside a session** the prompt starts with a coloured badge (orange `incognito`, blue for a profile name), the terminal tab is titled `incog: NAME · ~/dir`, and a one-line banner with the Incog mark is shown at start. Terminals that draw images (kitty, WezTerm, Ghostty, iTerm2) show the mark as a picture. Set `INCOG_NO_INDICATOR=1` to turn the banner and title off.
+- **Ctrl+Alt+I** (with the shell helpers sourced) opens a menu: incognito, each profile, restricted, a new profile, doctor. The same menu is `incog pick`.
+- **App launcher:** `incog desktop install` adds "Incog" with its icon to your desktop's app grid. Right-click it for one entry per profile; each opens a terminal already in that session. Profiles you create or delete later are added or removed automatically. `incog desktop remove` takes it out again.
+
+Icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).
+
 ## SSH agent in profiles
 
 Off by default (AC-010). To use your host agent for `git push` / `ssh` in a profile:

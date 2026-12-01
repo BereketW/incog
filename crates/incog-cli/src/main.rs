@@ -1,4 +1,7 @@
+mod desktop;
 mod diagnostics;
+mod picker;
+mod term_ui;
 
 use std::ffi::OsString;
 
@@ -64,6 +67,17 @@ enum Commands {
     },
     /// Diagnostics for kernel and sandbox dependencies
     Doctor,
+    /// App launcher entry with the Incog icon and one action per profile
+    Desktop {
+        #[command(subcommand)]
+        command: DesktopCommands,
+    },
+    /// Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)
+    Pick {
+        /// Print the chosen command line instead of running it (for shell widgets)
+        #[arg(long)]
+        print: bool,
+    },
     /// Show version information
     Version,
     /// Run a command in an isolated session
@@ -88,6 +102,14 @@ enum Commands {
         #[command(subcommand)]
         command: IntegrationCommands,
     },
+}
+
+#[derive(Subcommand)]
+enum DesktopCommands {
+    /// Add "Incog" to the desktop app launcher (kept in sync with your profiles)
+    Install,
+    /// Remove the launcher entry and icons
+    Remove,
 }
 
 #[derive(Subcommand)]
@@ -462,6 +484,31 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             }
             Err(err) => die_core(err),
         },
+        Commands::Pick { print } => pick_session(*print),
+        Commands::Desktop { command } => match command {
+            DesktopCommands::Install => match desktop::install(&profile_names()) {
+                Ok(path) => {
+                    println!("installed launcher: {}", path.display());
+                    println!("find \"Incog\" in your app grid; right-click it for profiles");
+                }
+                Err(err) => {
+                    eprintln!("error: {err}");
+                    std::process::exit(1);
+                }
+            },
+            DesktopCommands::Remove => match desktop::remove() {
+                Ok(paths) if paths.is_empty() => println!("launcher was not installed"),
+                Ok(paths) => {
+                    for p in paths {
+                        println!("removed {}", p.display());
+                    }
+                }
+                Err(err) => {
+                    eprintln!("error: {err}");
+                    std::process::exit(1);
+                }
+            },
+        },
         Commands::Doctor => {
             let report = run_doctor();
             print_doctor(&report);
@@ -499,6 +546,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     Ok(doc) => {
                         let home = incog_profile::ProfileStore::home_path(&doc.name);
                         println!("created profile `{}` ({})", doc.name, doc.id);
+                        desktop::refresh_if_installed(&profile_names());
                         println!(
                             "config: {}",
                             incog_profile::profile_config_path(&doc.name).display()
@@ -600,7 +648,10 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 Err(err) => die_core(err),
             },
             ProfileCommands::Delete { name } => match delete_profile(name) {
-                Ok(()) => println!("deleted profile `{name}`"),
+                Ok(()) => {
+                    println!("deleted profile `{name}`");
+                    desktop::refresh_if_installed(&profile_names());
+                }
                 Err(err) => die_core(err),
             },
             ProfileCommands::Update {
@@ -799,10 +850,77 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
         run_command,
     };
 
-    match service.create(request) {
+    let (kind, label) = match cli.profile.as_deref() {
+        Some(name) => (term_ui::Kind::Profile, name.to_string()),
+        None => (term_ui::Kind::Incognito, "incognito".to_string()),
+    };
+    let indicator = term_ui::Indicator::start(
+        kind,
+        &label,
+        &request.policy_name,
+        request.run_command.is_none(),
+    );
+    let outcome = service.create(request);
+    // process::exit skips destructors: restore the terminal title first.
+    drop(indicator);
+    match outcome {
         Ok(result) => std::process::exit(result.exit_code),
         Err(err) => die_core(err),
     }
+}
+
+fn profile_names() -> Vec<String> {
+    list_profiles()
+        .map(|rows| rows.into_iter().map(|r| r.name).collect())
+        .unwrap_or_default()
+}
+
+fn pick_session(print: bool) {
+    let profiles: Vec<(String, String)> = list_profiles()
+        .map(|rows| {
+            rows.into_iter()
+                .map(|r| (r.name, r.default_policy))
+                .collect()
+        })
+        .unwrap_or_default();
+    let choice = match picker::run(&profiles) {
+        Ok(Some(choice)) => choice,
+        Ok(None) => std::process::exit(1),
+        Err(err) => {
+            eprintln!("error: cannot open the terminal for the menu: {err}");
+            std::process::exit(ExitCode::Usage.as_i32());
+        }
+    };
+    // The --print output is run by the shell widget: only validated names reach it.
+    if let picker::Choice::NewProfile(ref name) = choice {
+        if let Err(err) = incog_profile::validate_profile_name(name) {
+            eprintln!("error: {err}");
+            std::process::exit(ExitCode::Usage.as_i32());
+        }
+    }
+    let steps: Vec<picker::Choice> = match &choice {
+        picker::Choice::NewProfile(name) => {
+            vec![choice.clone(), picker::Choice::Profile(name.clone())]
+        }
+        _ => vec![choice],
+    };
+    if print {
+        let lines: Vec<String> = steps.iter().map(picker::Choice::command_line).collect();
+        println!("{}", lines.join(" && "));
+        return;
+    }
+    let exe = std::env::current_exe().unwrap_or_else(|_| "incog".into());
+    let (last, before) = steps.split_last().expect("at least one step");
+    for step in before {
+        let status = std::process::Command::new(&exe).args(step.args()).status();
+        if !matches!(status, Ok(s) if s.success()) {
+            std::process::exit(1);
+        }
+    }
+    use std::os::unix::process::CommandExt;
+    let err = std::process::Command::new(&exe).args(last.args()).exec();
+    eprintln!("error: {err}");
+    std::process::exit(1);
 }
 
 fn resolve_policy_name(cli: &Cli, config: &incog_policy::IncogConfig) -> String {
