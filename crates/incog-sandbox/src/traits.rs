@@ -44,6 +44,8 @@ pub struct PreparedSandbox {
     pub sanitize_host_env: bool,
     pub enforce_landlock: bool,
     pub enforce_seccomp: bool,
+    pub landlock_required: bool,
+    pub seccomp_required: bool,
     pub launch_cwd: Option<std::path::PathBuf>,
 }
 

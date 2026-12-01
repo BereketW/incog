@@ -14,9 +14,8 @@ pub fn close_all_sessions() -> Result<usize, CoreError> {
     let active = crate::sessions::list_active_sessions()?;
     let mut closed = 0usize;
     for record in active {
-        if close_session(&record.id).is_ok() {
-            closed += 1;
-        }
+        close_session(&record.id)?;
+        closed += 1;
     }
     Ok(closed)
 }

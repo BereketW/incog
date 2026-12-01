@@ -88,7 +88,7 @@ sandbox_test! {
         ensure_sandbox();
         let marker = marker_path("net");
         let script = format!(
-            "ping -W1 -c1 8.8.8.8 >/dev/null 2>&1 && exit 1; printf ok > '{}'",
+            "test -r /proc/net/dev || exit 1; test $(sed -n '3,$p' /proc/net/dev | wc -l) -eq 1 || exit 2; grep -q 'lo:' /proc/net/dev || exit 3; printf ok > '{}'",
             marker.display()
         );
         assert_eq!(run_shell("restricted", true, &script), 0);

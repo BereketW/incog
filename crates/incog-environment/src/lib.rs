@@ -5,5 +5,5 @@ pub mod shell;
 pub mod xdg;
 
 pub use prompt::write_prompt_files;
-pub use shell::{ShellError, detect_user_shell, resolve_shell};
-pub use xdg::{EnvError, bootstrap_ephemeral_home};
+pub use shell::{detect_user_shell, resolve_shell, ShellError};
+pub use xdg::{bootstrap_ephemeral_home, EnvError};

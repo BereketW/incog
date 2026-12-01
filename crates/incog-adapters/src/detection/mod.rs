@@ -1,8 +1,6 @@
 //! Host integration detection (FR-091).
 
-use crate::model::{
-    IntegrationAvailability, IntegrationId, IntegrationProbe,
-};
+use crate::model::{IntegrationAvailability, IntegrationId, IntegrationProbe};
 use crate::{claude, codex, git, ssh};
 
 pub fn probe_host_integrations() -> Vec<IntegrationProbe> {
@@ -14,7 +12,7 @@ pub fn probe_host_integrations() -> Vec<IntegrationProbe> {
     ]
 }
 
-pub fn find_probe<'a>(probes: &'a [IntegrationProbe], id: IntegrationId) -> Option<&'a IntegrationProbe> {
+pub fn find_probe(probes: &[IntegrationProbe], id: IntegrationId) -> Option<&IntegrationProbe> {
     probes.iter().find(|p| p.id == id)
 }
 

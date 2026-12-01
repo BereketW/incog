@@ -2,14 +2,14 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use incog_credentials::{mounts_for_references, validate_references};
 use incog_domain::ids::SessionId;
 use incog_domain::policy::SecurityPolicy;
 use incog_domain::session::{SessionLifecycleState, SessionType};
 use incog_environment::resolve_shell;
 use incog_policy::{compile_policy, validate_deny_vs_mounts};
-use incog_credentials::{mounts_for_references, validate_references};
 use incog_profile::{ProfileLock, ProfileStore};
-use incog_sandbox::traits::{CommandSpec, SandboxBackend, default_backend};
+use incog_sandbox::traits::{default_backend, CommandSpec, SandboxBackend};
 use incog_session::SessionManager;
 use incog_storage::{RunningSessionInsert, SessionStore};
 use tracing::instrument;
@@ -45,37 +45,45 @@ impl SessionService<incog_sandbox::bubblewrap::BubblewrapBackend> {
     }
 }
 
+impl Default for SessionService<incog_sandbox::bubblewrap::BubblewrapBackend> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl<B: SandboxBackend> SessionService<B> {
     #[instrument(skip_all, fields(temporary = request.temporary, policy = %request.policy_name))]
-    pub fn create(&self, request: CreateSessionRequest) -> Result<SessionResult, CoreError> {
+    pub fn create(&self, mut request: CreateSessionRequest) -> Result<SessionResult, CoreError> {
         if request.temporary && request.profile_name.is_some() {
             return Err(CoreError::InvalidRequest(
                 "`--profile` uses a persistent managed home; omit `--temporary`".into(),
             ));
         }
 
+        if request.profile_name.is_none() && request.policy.name != "standard" {
+            request.temporary = true;
+        }
         let profile_doc = if let Some(ref name) = request.profile_name {
             Some(ProfileStore::load(name)?)
         } else {
             None
         };
 
-        let session_type = if request.temporary {
-            SessionType::Ephemeral
-        } else if profile_doc.is_some() {
-            SessionType::Persistent
-        } else {
-            SessionType::Persistent
-        };
+        let session_type =
+            if request.policy.filesystem_default == incog_domain::policy::FilesystemDefault::Deny {
+                SessionType::Restricted
+            } else if request.temporary {
+                SessionType::Ephemeral
+            } else {
+                SessionType::Persistent
+            };
 
         let command = build_command_spec(&request, profile_doc.as_ref())?;
 
-        let mut session = SessionManager::begin_create(session_type, command.program.clone());
+        let mut session =
+            SessionManager::begin_create(session_type, command.program.clone(), request.policy.id);
         if let Some(ref doc) = profile_doc {
-            session.profile_id = Some(
-                doc.profile_id()
-                    .map_err(|e| CoreError::InvalidRequest(e))?,
-            );
+            session.profile_id = Some(doc.profile_id().map_err(CoreError::InvalidRequest)?);
         }
 
         SessionManager::transition(&mut session, SessionLifecycleState::Validating)?;
@@ -96,10 +104,13 @@ impl<B: SandboxBackend> SessionService<B> {
         plan.ephemeral = request.temporary;
         plan.session_marker_id = Some(session.id.to_string());
         if request.temporary && request.profile_name.is_none() {
-            plan.mounts.extend(incog_adapters::tool_execution_mounts(true, true));
-            plan.extra_env.insert("INCOG_SESSION".into(), "ephemeral".into());
+            plan.mounts
+                .extend(incog_adapters::tool_execution_mounts(true, true));
+            plan.extra_env
+                .insert("INCOG_SESSION".into(), "ephemeral".into());
             plan.extra_env.insert("INCOG_SANDBOX".into(), "1".into());
-            plan.extra_env.insert("INCOG_INDICATOR".into(), "incognito".into());
+            plan.extra_env
+                .insert("INCOG_INDICATOR".into(), "incognito".into());
         }
         if let Some(ref doc) = profile_doc {
             let home = ProfileStore::home_path(&doc.name);
@@ -115,13 +126,29 @@ impl<B: SandboxBackend> SessionService<B> {
             let _ = incog_environment::write_prompt_files(&home_path, "profile", &doc.name);
             let env_pairs = ProfileStore::apply_runtime_env(doc);
             plan.extra_env = env_pairs.into_iter().collect::<HashMap<_, _>>();
-            plan.extra_env.insert("INCOG_SESSION".into(), "profile".into());
+            plan.extra_env
+                .insert("INCOG_SESSION".into(), "profile".into());
             plan.extra_env.insert("INCOG_SANDBOX".into(), "1".into());
-            plan.extra_env.insert("INCOG_INDICATOR".into(), doc.name.clone());
+            plan.extra_env
+                .insert("INCOG_INDICATOR".into(), doc.name.clone());
             validate_references(&doc.credentials)?;
             let home_path = ProfileStore::home_path(&doc.name);
             let cred_mounts = mounts_for_references(&home_path, &doc.credentials)?;
             plan.mounts.extend(cred_mounts);
+            match profile_ssh_agent(
+                doc.integrations.ssh_agent,
+                plan.effective_policy.allow_ssh_agent,
+                plan.filesystem_default_deny,
+            ) {
+                SshAgentDecision::Forward => plan.effective_policy.allow_ssh_agent = true,
+                SshAgentDecision::BlockedByPolicy => eprintln!(
+                    "warning: profile `{}` enables the SSH agent, but policy `{}` denies the \
+                     filesystem by default; agent not forwarded (set allow_ssh_agent in the policy \
+                     to allow it)",
+                    doc.name, request.policy_name
+                ),
+                SshAgentDecision::Unchanged => {}
+            }
             let opts = doc.integration_options();
             plan.mounts.extend(incog_adapters::tool_execution_mounts(
                 opts.claude_code,
@@ -140,6 +167,7 @@ impl<B: SandboxBackend> SessionService<B> {
             }
         }
         validate_deny_vs_mounts(&request.policy, &plan)?;
+        validate_implicit_mounts(&plan)?;
         let report = self.backend.validate(&plan)?;
         for warning in &report.warnings {
             eprintln!("warning: {warning}");
@@ -155,44 +183,51 @@ impl<B: SandboxBackend> SessionService<B> {
         } else {
             None
         };
-        let ephemeral_home_probe = ephemeral_home.clone();
+        let store = SessionStore::open_default()?;
+        store.upsert_running(&RunningSessionInsert {
+            id: &session.id.to_string(),
+            session_type: session_type_label(session.session_type, request.profile_name.as_deref()),
+            shell: &command.program,
+            policy_name: &request.policy_name,
+            supervisor_pid: None,
+            ephemeral_home: ephemeral_home.as_deref(),
+            profile_name: request.profile_name.as_deref(),
+        })?;
 
-        let store = SessionStore::open_default().ok();
-        if let Some(store) = &store {
-            let _ = store.upsert_running(&RunningSessionInsert {
-                id: &session.id.to_string(),
-                session_type: session_type_label(session.session_type, request.profile_name.as_deref()),
-                shell: &command.program,
-                policy_name: &request.policy_name,
-                supervisor_pid: None,
-                ephemeral_home: ephemeral_home.as_deref(),
-                profile_name: request.profile_name.as_deref(),
-            });
-        }
-
-        let child = self.backend.execute(prepared, command)?;
-
-        if let Some(store) = &store {
-            let id = session.id.to_string();
-            let _ = store.mark_completed(&id, SessionLifecycleState::Completed);
-            incog_storage::remove_supervisor_pid(&id);
-        }
-
-        if request.temporary {
-            if let Some(home) = ephemeral_home_probe {
-                let path = std::path::PathBuf::from(&home);
-                if path.exists() {
-                    tracing::warn!(
-                        "ephemeral home still present after session: {}",
-                        path.display()
-                    );
-                }
+        let execution = self.backend.execute(prepared, command);
+        let cleanup = if let Some(home) = ephemeral_home {
+            let path = PathBuf::from(home);
+            if path.exists() {
+                incog_cleanup::cleanup_if_owned(&path, &session.id.to_string())
+            } else {
+                Ok(())
             }
-        }
-
-        SessionManager::transition(&mut session, SessionLifecycleState::Terminating)?;
+        } else {
+            Ok(())
+        };
+        let failed = execution
+            .as_ref()
+            .map_or(true, |child| child.exit_code != 0)
+            || cleanup.is_err();
+        SessionManager::transition(
+            &mut session,
+            if failed {
+                SessionLifecycleState::Failed
+            } else {
+                SessionLifecycleState::Terminating
+            },
+        )?;
         SessionManager::transition(&mut session, SessionLifecycleState::Cleaning)?;
-        SessionManager::transition(&mut session, SessionLifecycleState::Completed)?;
+        let state = if failed {
+            SessionLifecycleState::Failed
+        } else {
+            SessionLifecycleState::Completed
+        };
+        SessionManager::transition(&mut session, state)?;
+        store.mark_completed(&session.id.to_string(), state)?;
+        incog_storage::remove_supervisor_pid(&session.id.to_string());
+        cleanup?;
+        let child = execution?;
 
         Ok(SessionResult {
             id: session.id,
@@ -251,4 +286,115 @@ fn build_command_spec(
 
 pub fn resolve_shell_path(shell: Option<OsString>) -> Result<PathBuf, CoreError> {
     resolve_shell(shell).map_err(CoreError::from)
+}
+#[derive(Debug, PartialEq, Eq)]
+enum SshAgentDecision {
+    Forward,
+    BlockedByPolicy,
+    Unchanged,
+}
+
+/// Profile opt-in for SSH agent forwarding (FR-090).
+///
+/// A profile may add the agent to permissive policies, but never to a
+/// default-deny policy: adapters must not widen a restrictive policy (SRS §14.4).
+/// A policy that itself sets `allow_ssh_agent` keeps forwarding regardless.
+fn profile_ssh_agent(
+    profile_wants: bool,
+    policy_allows: bool,
+    policy_default_deny: bool,
+) -> SshAgentDecision {
+    match (profile_wants, policy_allows, policy_default_deny) {
+        (true, false, false) => SshAgentDecision::Forward,
+        (true, false, true) => SshAgentDecision::BlockedByPolicy,
+        _ => SshAgentDecision::Unchanged,
+    }
+}
+
+fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result<(), CoreError> {
+    if plan.effective_policy.name == "standard" {
+        return Ok(());
+    }
+    let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
+        return Ok(());
+    };
+    let profile = plan
+        .profile_name
+        .as_ref()
+        .map(|name| ProfileStore::load(name))
+        .transpose()?;
+    let opts = profile
+        .as_ref()
+        .map(|p| p.integration_options())
+        .unwrap_or_else(incog_adapters::IntegrationBootstrapOptions::all_enabled);
+    let tool_mounts = incog_adapters::tool_execution_mounts(opts.claude_code, opts.codex);
+    for mount in &plan.mounts {
+        // Explicit policy and credential grants are deliberate exceptions.
+        if plan.effective_policy.filesystem_rules.iter().any(|r| {
+            r.access != incog_domain::policy::FilesystemAccess::Deny
+                && incog_policy::expand_policy_path(&r.path) == mount.host
+        }) {
+            continue;
+        }
+        if let Some(doc) = &profile {
+            let profile_home = ProfileStore::home_path(&doc.name);
+            if doc.credentials.iter().any(|c| {
+                !c.imported
+                    && incog_policy::expand_policy_path(&c.path) == mount.host
+                    && profile_home.join(&c.target) == mount.target
+            }) {
+                continue;
+            }
+        }
+        // These were narrowed and checked against secret stores by the execution adapter.
+        if tool_mounts
+            .iter()
+            .any(|tool| tool.host == mount.host && tool.target == mount.target && mount.read_only)
+        {
+            continue;
+        }
+        let path =
+            std::fs::canonicalize(&mount.host).unwrap_or_else(|_| PathBuf::from(&mount.host));
+        if plan
+            .isolated_home
+            .as_ref()
+            .is_some_and(|h| path.starts_with(h))
+        {
+            continue;
+        }
+        for rel in [
+            ".ssh",
+            ".gnupg",
+            ".aws",
+            ".config",
+            ".local/share",
+            ".codex",
+            ".claude",
+        ] {
+            let denied = home.join(rel);
+            if path.starts_with(&denied) || denied.starts_with(&path) {
+                return Err(CoreError::InvalidRequest(format!(
+                    "implicit mount exposes host identity data: {}",
+                    path.display()
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn profile_ssh_agent_never_widens_default_deny_policy() {
+        use SshAgentDecision::*;
+        assert_eq!(profile_ssh_agent(true, false, false), Forward);
+        assert_eq!(profile_ssh_agent(true, false, true), BlockedByPolicy);
+        assert_eq!(profile_ssh_agent(false, false, false), Unchanged);
+        // Policy-level grant is left as is (already forwarding).
+        assert_eq!(profile_ssh_agent(true, true, true), Unchanged);
+        assert_eq!(profile_ssh_agent(false, true, false), Unchanged);
+    }
 }

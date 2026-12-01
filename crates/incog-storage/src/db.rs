@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use incog_domain::session::SessionLifecycleState;
-use rusqlite::{Connection, params};
+use rusqlite::{params, Connection};
 use thiserror::Error;
 
 use crate::paths::data_dir;
@@ -103,10 +103,7 @@ impl SessionStore {
         Ok(())
     }
 
-    pub fn upsert_running(
-        &self,
-        record: &RunningSessionInsert,
-    ) -> Result<(), StorageError> {
+    pub fn upsert_running(&self, record: &RunningSessionInsert) -> Result<(), StorageError> {
         let now = time_now();
         self.conn.execute(
             "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name)
@@ -131,7 +128,22 @@ impl SessionStore {
         Ok(())
     }
 
-    pub fn mark_completed(&self, id: &str, state: SessionLifecycleState) -> Result<(), StorageError> {
+    pub fn set_supervisor_pid(&self, id: &str, pid: u32) -> Result<(), StorageError> {
+        let changed = self.conn.execute(
+            "UPDATE sessions SET supervisor_pid = ?1 WHERE id = ?2 AND lifecycle_state = 'running'",
+            params![pid as i64, id],
+        )?;
+        if changed != 1 {
+            return Err(StorageError::Message("session is no longer running".into()));
+        }
+        Ok(())
+    }
+
+    pub fn mark_completed(
+        &self,
+        id: &str,
+        state: SessionLifecycleState,
+    ) -> Result<(), StorageError> {
         self.conn.execute(
             "UPDATE sessions SET lifecycle_state = ?1, ended_at = ?2, supervisor_pid = NULL WHERE id = ?3",
             params![lifecycle_label(state), time_now(), id],

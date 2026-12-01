@@ -24,6 +24,45 @@ pub struct FilesystemRule {
     pub access: FilesystemAccess,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum HardeningMode {
+    #[default]
+    Off,
+    BestEffort,
+    Required,
+}
+impl HardeningMode {
+    pub fn enabled(self) -> bool {
+        self != Self::Off
+    }
+    pub fn required(self) -> bool {
+        self == Self::Required
+    }
+}
+impl<'de> Deserialize<'de> for HardeningMode {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum Value {
+            Legacy(bool),
+            Mode(String),
+        }
+        match Value::deserialize(deserializer)? {
+            Value::Legacy(false) => Ok(Self::Off),
+            Value::Legacy(true) => Ok(Self::Required),
+            Value::Mode(s) => match s.as_str() {
+                "off" => Ok(Self::Off),
+                "best_effort" => Ok(Self::BestEffort),
+                "required" => Ok(Self::Required),
+                _ => Err(serde::de::Error::custom(
+                    "expected off, best_effort, or required",
+                )),
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SecurityPolicy {
     pub id: PolicyId,
@@ -40,10 +79,10 @@ pub struct SecurityPolicy {
     pub sanitize_host_env: bool,
     /// Apply Landlock inside the sandbox (restricted policies).
     #[serde(default)]
-    pub enforce_landlock: bool,
+    pub enforce_landlock: HardeningMode,
     /// Apply seccomp syscall filter inside the sandbox.
     #[serde(default)]
-    pub enforce_seccomp: bool,
+    pub enforce_seccomp: HardeningMode,
 }
 
 fn default_sanitize_host_env() -> bool {

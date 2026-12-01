@@ -3,8 +3,8 @@
 pub mod bubblewrap;
 pub mod doctor;
 pub mod env_filter;
-pub mod harden;
 pub mod error;
+pub mod harden;
 pub mod landlock;
 pub mod seccomp;
 pub mod traits;

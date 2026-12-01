@@ -23,11 +23,19 @@ fn main() {
         }
     };
 
+    if program == "--probe-seccomp" {
+        std::process::exit(if incog_sandbox::seccomp::trial_filter() {
+            0
+        } else {
+            1
+        });
+    }
     let argv: Vec<_> = args.collect();
 
     let ret = unsafe { libc::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) };
     if ret != 0 {
-        eprintln!("warning: PR_SET_NO_NEW_PRIVS failed");
+        eprintln!("PR_SET_NO_NEW_PRIVS failed");
+        std::process::exit(1);
     }
 
     if let Err(e) = incog_sandbox::harden::apply_from_environment() {

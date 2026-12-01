@@ -2,7 +2,7 @@ use std::path::{Path, PathBuf};
 
 use incog_domain::policy::SecurityPolicy;
 
-use crate::toml_policy::{PolicyFile, policy_from_toml};
+use crate::toml_policy::{policy_from_toml, PolicyFile};
 
 pub fn policy_search_dirs() -> Vec<PathBuf> {
     let mut dirs = Vec::new();
@@ -66,8 +66,7 @@ pub fn resolve_policy_path(name: &str) -> Option<PathBuf> {
 }
 
 pub fn load_policy_by_name(name: &str) -> Result<SecurityPolicy, String> {
-    let path = resolve_policy_path(name)
-        .ok_or_else(|| format!("policy not found: {name}"))?;
+    let path = resolve_policy_path(name).ok_or_else(|| format!("policy not found: {name}"))?;
     load_policy_file(&path)
 }
 

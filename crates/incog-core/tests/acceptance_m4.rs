@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
 
-use incog_core::{CreateSessionRequest, SessionService, create_profile};
+use incog_core::{create_profile, CreateSessionRequest, SessionService};
 use incog_policy::load_policy_by_name;
 use incog_profile::ProfileLock;
 use incog_sandbox::bubblewrap::{bubblewrap_path, bubblewrap_smoke, incog_exec_path};
@@ -20,10 +20,8 @@ macro_rules! sandbox_test {
 
 /// Marker files under the crate dir (bind-mounted for `private` policy).
 fn marker_path(suffix: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
-        ".incog-m4-{suffix}-{}.txt",
-        std::process::id()
-    ))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".incog-m4-{suffix}-{}.txt", std::process::id()))
 }
 
 fn ensure_sandbox() {
@@ -37,11 +35,15 @@ fn ensure_sandbox() {
         }
     }
     assert!(bubblewrap_path().is_some(), "bwrap missing");
-    assert!(incog_exec_path().is_some(), "incog-exec missing; cargo build --bins");
+    assert!(
+        incog_exec_path().is_some(),
+        "incog-exec missing; cargo build --bins"
+    );
     bubblewrap_smoke().expect("bubblewrap smoke");
 }
 
 fn with_isolated_profiles<F: FnOnce()>(f: F) {
+    let _guard = incog_profile::testing::env_test_lock();
     let tmp = TempDir::new().expect("tmpdir");
     unsafe {
         std::env::set_var("XDG_CONFIG_HOME", tmp.path().join("config"));

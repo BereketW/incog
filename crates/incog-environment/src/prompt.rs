@@ -14,8 +14,14 @@ pub fn write_prompt_files(home: &Path, session: &str, indicator: &str) -> Result
 
     let mut marker = String::from("# Managed by incog — session identity\n");
     marker.push_str("export INCOG_SANDBOX=1\n");
-    marker.push_str(&format!("export INCOG_SESSION='{}'\n", escape_single(session)));
-    marker.push_str(&format!("export INCOG_INDICATOR='{}'\n", escape_single(indicator)));
+    marker.push_str(&format!(
+        "export INCOG_SESSION='{}'\n",
+        escape_single(session)
+    ));
+    marker.push_str(&format!(
+        "export INCOG_INDICATOR='{}'\n",
+        escape_single(indicator)
+    ));
     if session == "profile" {
         marker.push_str("export INCOG_PROFILE='");
         marker.push_str(&escape_single(indicator));

@@ -12,6 +12,10 @@ pub struct ProfileIntegrations {
     pub claude_code: bool,
     #[serde(default = "default_integration_enabled")]
     pub codex: bool,
+    /// Forward the host SSH agent socket into this profile's sessions (FR-090).
+    /// Off by default; never overrides a default-deny (restricted) policy.
+    #[serde(default)]
+    pub ssh_agent: bool,
 }
 
 impl Default for ProfileIntegrations {
@@ -19,6 +23,7 @@ impl Default for ProfileIntegrations {
         Self {
             claude_code: true,
             codex: true,
+            ssh_agent: false,
         }
     }
 }
@@ -53,21 +58,12 @@ impl Default for ProfileShellBootstrap {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct GitProfileSettings {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_email: Option<String>,
-}
-
-impl Default for GitProfileSettings {
-    fn default() -> Self {
-        Self {
-            user_name: None,
-            user_email: None,
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -103,6 +99,7 @@ pub struct ProfileUpdate {
     pub environment_unset: Vec<String>,
     pub claude_code: Option<bool>,
     pub codex: Option<bool>,
+    pub ssh_agent: Option<bool>,
     pub copy_shell_config: Option<bool>,
 }
 
@@ -171,6 +168,9 @@ impl ProfileDocument {
         if let Some(on) = patch.codex {
             self.integrations.codex = on;
         }
+        if let Some(on) = patch.ssh_agent {
+            self.integrations.ssh_agent = on;
+        }
         if patch.copy_shell_config == Some(true) {
             self.shell_bootstrap.mode = ShellBootstrapMode::CopyHost;
             self.shell_bootstrap.copy_host_on_create = true;
@@ -181,5 +181,3 @@ impl ProfileDocument {
         ProfileId::parse_str(&self.id).map_err(|e| e.to_string())
     }
 }
-
-// ProfileId uses uuid::Uuid inside - need to check if ProfileId can be constructed from uuid

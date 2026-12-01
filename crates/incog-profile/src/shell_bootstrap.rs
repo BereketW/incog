@@ -86,7 +86,8 @@ fn ensure_bash_login_chain(home: &Path) -> Result<(), String> {
     }
 
     let bashrc = home.join(".bashrc");
-    let incog_snippet = "\n# incog profile\n[ -f \"$HOME/.profile.incog\" ] && . \"$HOME/.profile.incog\"\n";
+    let incog_snippet =
+        "\n# incog profile\n[ -f \"$HOME/.profile.incog\" ] && . \"$HOME/.profile.incog\"\n";
     let mut content = if bashrc.exists() {
         std::fs::read_to_string(&bashrc).map_err(|e| e.to_string())?
     } else {
@@ -167,6 +168,20 @@ enum ShellKind {
     Other,
 }
 
+fn shell_kind(shell: &Path) -> ShellKind {
+    let base = shell
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("")
+        .to_lowercase();
+    match base.as_str() {
+        "zsh" => ShellKind::Zsh,
+        "bash" | "sh" => ShellKind::Bash,
+        "fish" => ShellKind::Fish,
+        _ => ShellKind::Other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use tempfile::TempDir;
@@ -185,19 +200,5 @@ mod tests {
         assert!(std::path::Path::new(&home.join(".config/fish/config.fish")).is_file());
         let bpp = std::fs::read_to_string(home.join(".bash_profile")).unwrap();
         assert!(bpp.contains(".bashrc"));
-    }
-}
-
-fn shell_kind(shell: &Path) -> ShellKind {
-    let base = shell
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("")
-        .to_lowercase();
-    match base.as_str() {
-        "zsh" => ShellKind::Zsh,
-        "bash" | "sh" => ShellKind::Bash,
-        "fish" => ShellKind::Fish,
-        _ => ShellKind::Other,
     }
 }

@@ -90,9 +90,7 @@ fn ac014_session_schema_has_no_transcript_columns() {
         return;
     }
     let conn = Connection::open(&db_path).expect("open db");
-    let mut stmt = conn
-        .prepare("PRAGMA table_info(sessions)")
-        .expect("pragma");
+    let mut stmt = conn.prepare("PRAGMA table_info(sessions)").expect("pragma");
     let forbidden = [
         "stdout",
         "stderr",

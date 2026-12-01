@@ -25,8 +25,8 @@ pub use bootstrap::IntegrationBootstrapOptions;
 pub use claude_import::{
     host_claude_config_dir, import_claude_workspace, ClaudeImportOptions, ClaudeImportReport,
 };
-pub use detection::{find_probe, probe_host_integrations};
 pub use claude_workspaces::workspace_mounts_for_profile;
+pub use detection::{find_probe, probe_host_integrations};
 pub use execution::tool_execution_mounts;
 pub use inspect::{inspect_for_profile, inspect_integration};
 pub use model::{

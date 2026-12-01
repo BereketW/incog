@@ -37,7 +37,9 @@ pub fn profile_config_path(name: &str) -> PathBuf {
 }
 
 pub fn profile_active_lock(name: &str) -> PathBuf {
-    profile_home(name).join(".incog-active.lock")
+    data_dir()
+        .join("locks")
+        .join(format!("{}.lock", sanitize_name(name)))
 }
 
 fn sanitize_name(name: &str) -> String {
@@ -64,9 +66,7 @@ pub fn validate_profile_name(name: &str) -> Result<(), String> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
     {
-        return Err(
-            "profile name may only contain letters, numbers, `-`, and `_`".into(),
-        );
+        return Err("profile name may only contain letters, numbers, `-`, and `_`".into());
     }
     Ok(())
 }

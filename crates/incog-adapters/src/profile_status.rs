@@ -14,7 +14,11 @@ pub struct ProfileIntegrationStatus {
     pub path: String,
 }
 
-pub fn status_for_profile_home(home: &Path, claude_on: bool, codex_on: bool) -> Vec<ProfileIntegrationStatus> {
+pub fn status_for_profile_home(
+    home: &Path,
+    claude_on: bool,
+    codex_on: bool,
+) -> Vec<ProfileIntegrationStatus> {
     let mut rows = Vec::new();
     let git_cfg = home.join(".gitconfig");
     rows.push(ProfileIntegrationStatus {

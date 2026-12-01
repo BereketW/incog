@@ -20,7 +20,27 @@ path = "/lib64"
 access = "read"
 
 [[filesystem.rules]]
-path = "/etc"
+path = "/etc/passwd"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/group"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/nsswitch.conf"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ld.so.cache"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/localtime"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ssl"
 access = "read"
 
 [[filesystem.rules]]
@@ -32,5 +52,5 @@ mode = "disabled"
 
 [process]
 new_privileges = false
-landlock = true
-seccomp = true
+landlock = "required"
+seccomp = "required"

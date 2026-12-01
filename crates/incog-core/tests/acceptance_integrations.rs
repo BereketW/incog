@@ -1,10 +1,10 @@
 //! Integration isolation acceptance (FR-092): profiles, env, mounts, SSH.
 
-use std::fs;
 use incog_core::{CreateSessionRequest, SessionService};
 use incog_policy::load_policy_by_name;
-use incog_profile::{ProfileStore, testing::env_test_lock};
+use incog_profile::{testing::env_test_lock, ProfileStore};
 use incog_sandbox::bubblewrap::{bubblewrap_path, bubblewrap_smoke, incog_exec_path};
+use std::fs;
 use tempfile::TempDir;
 
 macro_rules! sandbox_test {

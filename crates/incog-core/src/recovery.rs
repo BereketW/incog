@@ -50,12 +50,9 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
         }
         store.mark_completed(&record.id, SessionLifecycleState::Interrupted)?;
         incog_storage::remove_supervisor_pid(&record.id);
-        if let Some(ref name) = record.profile_name {
-            incog_profile::ProfileLock::release_stale(name);
-        }
         report.stale_marked += 1;
     }
 
-    report.orphan_tmp_removed = cleanup_orphan_tmp_dirs(PathBuf::from("/tmp").as_path(), &still_running);
+    report.orphan_tmp_removed = cleanup_orphan_tmp_dirs(&std::env::temp_dir(), &still_running);
     Ok(report)
 }

@@ -10,9 +10,6 @@ const SAFE_TERMINAL_KEYS: &[&str] = &[
     "LC_ALL",
     "LC_CTYPE",
     "LC_MESSAGES",
-    "WAYLAND_DISPLAY",
-    "DISPLAY",
-    "XDG_RUNTIME_DIR",
 ];
 
 /// Keys that must not leak into sandboxes unless explicitly allowed.
@@ -21,14 +18,12 @@ pub const SENSITIVE_ENV_KEYS: &[&str] = incog_domain::redact::SENSITIVE_ENV_NAME
 #[derive(Debug, Clone, Copy)]
 pub struct SandboxEnvOptions {
     pub sanitize_host_env: bool,
-    pub allow_ssh_agent: bool,
 }
 
 impl Default for SandboxEnvOptions {
     fn default() -> Self {
         Self {
             sanitize_host_env: true,
-            allow_ssh_agent: false,
         }
     }
 }
@@ -50,13 +45,9 @@ pub fn apply_sandbox_env(cmd: &mut Command, opts: SandboxEnvOptions) {
         cmd.arg("--setenv").arg("PATH").arg(path);
     }
 
-    if opts.allow_ssh_agent {
-        for key in ["SSH_AUTH_SOCK", "SSH_AGENT_PID"] {
-            if let Ok(value) = std::env::var(key) {
-                cmd.arg("--setenv").arg(key).arg(value);
-            }
-        }
-    }
+    // SSH agent forwarding is not an env-only decision: the socket must be bound
+    // into the sandbox. See `bubblewrap::launch::forward_ssh_agent`, which runs
+    // after this so `--unsetenv SSH_AUTH_SOCK` below cannot undo it.
 
     if opts.sanitize_host_env {
         for key in SENSITIVE_ENV_KEYS {

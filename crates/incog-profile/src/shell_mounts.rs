@@ -6,12 +6,7 @@ use std::path::{Path, PathBuf};
 use incog_domain::sandbox::MountSpec;
 
 /// Paths under host `HOME` that a copied shell rc often references but does not vendor.
-const HOST_HOME_BINDS: &[&str] = &[
-    ".oh-my-zsh",
-    "powerlevel10k",
-    ".zsh",
-    ".zshrc.d",
-];
+const HOST_HOME_BINDS: &[&str] = &[".oh-my-zsh", "powerlevel10k", ".zsh", ".zshrc.d"];
 
 /// Additional binds for zsh when the profile rc mentions autosuggestions / highlighting.
 const ZSH_PLUGIN_DIR_NAMES: &[&str] = &[

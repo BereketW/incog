@@ -3,8 +3,8 @@
 use incog_adapters::{
     claude, host_claude_config_dir, import_claude_workspace, inspect_for_profile,
     inspect_integration, parse_tool_name, probe_host_integrations, status_for_profile_home,
-    ClaudeImportOptions, ClaudeImportReport, IntegrationBootstrapOptions,
-    IntegrationInspectReport, IntegrationProbe, ProfileIntegrationStatus,
+    ClaudeImportOptions, ClaudeImportReport, IntegrationBootstrapOptions, IntegrationInspectReport,
+    IntegrationProbe, ProfileIntegrationStatus,
 };
 use incog_profile::ProfileStore;
 
@@ -14,7 +14,9 @@ pub fn list_host_integrations() -> Vec<IntegrationProbe> {
     probe_host_integrations()
 }
 
-pub fn list_profile_integrations(profile: &str) -> Result<Vec<ProfileIntegrationStatus>, CoreError> {
+pub fn list_profile_integrations(
+    profile: &str,
+) -> Result<Vec<ProfileIntegrationStatus>, CoreError> {
     let doc = ProfileStore::load(profile)?;
     let home = ProfileStore::home_path(&doc.name);
     if !home.is_dir() {

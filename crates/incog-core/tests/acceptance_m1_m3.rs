@@ -25,10 +25,8 @@ use incog_sandbox::bubblewrap::{bubblewrap_path, bubblewrap_smoke, incog_exec_pa
 
 /// Marker files live under the crate dir (always bind-mounted for private policy).
 fn marker_path(suffix: &str) -> std::path::PathBuf {
-    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!(
-        ".incog-{suffix}-{}.txt",
-        std::process::id()
-    ))
+    std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!(".incog-{suffix}-{}.txt", std::process::id()))
 }
 
 fn wire_incog_exec_for_tests() {
@@ -197,7 +195,7 @@ fn fallback_private() -> SecurityPolicy {
         no_new_privileges: true,
         allow_ssh_agent: false,
         sanitize_host_env: true,
-        enforce_landlock: false,
-        enforce_seccomp: false,
+        enforce_landlock: incog_domain::policy::HardeningMode::Off,
+        enforce_seccomp: incog_domain::policy::HardeningMode::Off,
     }
 }

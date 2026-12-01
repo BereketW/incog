@@ -29,21 +29,20 @@ pub struct DoctorReport {
 
 impl DoctorReport {
     pub fn run() -> Self {
-        let mut checks = Vec::new();
-        checks.push(check_bubblewrap());
-        checks.push(check_bwrap_smoke());
-        checks.push(check_incog_exec());
-        checks.push(check_unprivileged_userns());
-        checks.push(check_unshare_mount());
-        checks.push(check_landlock());
-        checks.push(check_seccomp());
+        let checks = vec![
+            check_bubblewrap(),
+            check_bwrap_smoke(),
+            check_incog_exec(),
+            check_unprivileged_userns(),
+            check_unshare_mount(),
+            check_landlock(),
+            check_seccomp(),
+        ];
         Self { checks }
     }
 
     pub fn has_failures(&self) -> bool {
-        self.checks
-            .iter()
-            .any(|c| c.status == CheckStatus::Fail)
+        self.checks.iter().any(|c| c.status == CheckStatus::Fail)
     }
 }
 
@@ -57,7 +56,8 @@ fn check_landlock() -> Check {
         None => Check {
             name: "landlock",
             status: CheckStatus::Warn,
-            detail: "Landlock not available; filesystem isolation relies on mount namespaces".into(),
+            detail: "Landlock not available; filesystem isolation relies on mount namespaces"
+                .into(),
         },
     }
 }
@@ -137,7 +137,9 @@ fn check_incog_exec() -> Check {
         None => Check {
             name: "incog_exec",
             status: CheckStatus::Fail,
-            detail: "incog-exec not found (build with `cargo build -p incog-sandbox --bin incog-exec`)".into(),
+            detail:
+                "incog-exec not found (build with `cargo build -p incog-sandbox --bin incog-exec`)"
+                    .into(),
         },
     }
 }
@@ -157,9 +159,7 @@ fn check_unprivileged_userns() -> Check {
             detail: if enabled {
                 "unprivileged user namespaces enabled".into()
             } else {
-                format!(
-                    "unprivileged_userns_clone={value}; sandbox may use weaker isolation"
-                )
+                format!("unprivileged_userns_clone={value}; sandbox may use weaker isolation")
             },
         };
     }

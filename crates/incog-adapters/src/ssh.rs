@@ -14,7 +14,7 @@ pub fn probe_integration() -> IntegrationProbe {
         IntegrationAvailability::Installed
     } else {
         IntegrationAvailability::Optional {
-            note: "no SSH agent on host; enable with policy `allow_ssh_agent = true` when needed"
+            note: "no SSH agent on host; start one, then enable per profile with `--ssh-agent`"
                 .into(),
         }
     };
@@ -23,7 +23,7 @@ pub fn probe_integration() -> IntegrationProbe {
         name: "SSH agent",
         availability,
         binary: sock,
-        isolation_summary: "SSH_AUTH_SOCK not forwarded unless policy allow_ssh_agent (AC-010)",
+        isolation_summary: "off by default; per profile `--ssh-agent` or policy allow_ssh_agent → /run/incog/ssh-auth.sock (AC-010)",
     }
 }
 

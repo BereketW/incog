@@ -18,26 +18,20 @@ const FULL_DIRS: &[&str] = &[
     "paste-cache",
     "feedback",
 ];
-const FULL_FILES: &[&str] = &["settings.json", "CLAUDE.md", "stats-cache.json", "mcp-needs-auth-cache.json"];
+const FULL_FILES: &[&str] = &[
+    "settings.json",
+    "CLAUDE.md",
+    "stats-cache.json",
+    "mcp-needs-auth-cache.json",
+];
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, Default)]
 pub struct ClaudeImportOptions {
     pub with_auth: bool,
     pub with_settings: bool,
     /// Merge plugins, themes (`settings.json`), agents, and related tooling state.
     pub full: bool,
     pub dry_run: bool,
-}
-
-impl Default for ClaudeImportOptions {
-    fn default() -> Self {
-        Self {
-            with_auth: false,
-            with_settings: false,
-            full: false,
-            dry_run: false,
-        }
-    }
 }
 
 #[derive(Debug, Default)]
@@ -60,9 +54,7 @@ pub fn host_claude_config_dir() -> Option<PathBuf> {
     let home = std::env::var_os("HOME").map(PathBuf::from)?;
     let legacy = home.join(".claude");
     let xdg = home.join(".config").join("claude");
-    if legacy.is_dir()
-        && (legacy.join("sessions").is_dir() || legacy.join("projects").is_dir())
-    {
+    if legacy.is_dir() && (legacy.join("sessions").is_dir() || legacy.join("projects").is_dir()) {
         return Some(legacy);
     }
     if xdg.is_dir() {
@@ -181,14 +173,14 @@ fn copy_entry_if_present(
         let resolved = if target.is_absolute() {
             target
         } else {
-            from.parent()
-                .unwrap_or(src_root)
-                .join(target)
+            from.parent().unwrap_or(src_root).join(target)
         };
         if resolved.is_file() {
             return copy_one_file(&resolved, &dest_root.join(name), dry_run, report);
         }
-        report.skipped.push(format!("{name} (symlink target missing)"));
+        report
+            .skipped
+            .push(format!("{name} (symlink target missing)"));
         return Ok(());
     }
     if !from.is_file() {

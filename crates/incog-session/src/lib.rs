@@ -13,11 +13,15 @@ pub enum SessionError {
 pub struct SessionManager;
 
 impl SessionManager {
-    pub fn begin_create(session_type: SessionType, shell: String) -> Session {
+    pub fn begin_create(
+        session_type: SessionType,
+        shell: String,
+        policy_id: incog_domain::ids::PolicyId,
+    ) -> Session {
         Session {
             id: SessionId::new_v4(),
             profile_id: None,
-            policy_id: incog_domain::ids::PolicyId::new_v4(),
+            policy_id,
             session_type,
             lifecycle_state: SessionLifecycleState::Creating,
             shell,
@@ -60,7 +64,11 @@ mod tests {
 
     #[test]
     fn happy_path_to_running() {
-        let mut s = SessionManager::begin_create(SessionType::Ephemeral, "zsh".into());
+        let mut s = SessionManager::begin_create(
+            SessionType::Ephemeral,
+            "zsh".into(),
+            incog_domain::ids::PolicyId::new_v4(),
+        );
         SessionManager::transition(&mut s, SessionLifecycleState::Validating).unwrap();
         SessionManager::transition(&mut s, SessionLifecycleState::Preparing).unwrap();
         SessionManager::transition(&mut s, SessionLifecycleState::Running).unwrap();
@@ -69,7 +77,11 @@ mod tests {
 
     #[test]
     fn reject_skip_validating() {
-        let mut s = SessionManager::begin_create(SessionType::Ephemeral, "zsh".into());
+        let mut s = SessionManager::begin_create(
+            SessionType::Ephemeral,
+            "zsh".into(),
+            incog_domain::ids::PolicyId::new_v4(),
+        );
         assert!(SessionManager::transition(&mut s, SessionLifecycleState::Running).is_err());
     }
 }

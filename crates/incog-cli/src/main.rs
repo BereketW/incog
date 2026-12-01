@@ -3,19 +3,18 @@ mod diagnostics;
 use std::ffi::OsString;
 
 use clap::{Parser, Subcommand};
-use incog_core::{
-    CoreError, CreateSessionRequest, ProfileUpdate, SessionService, add_profile_credential,
-    close_session, create_profile_with_options, delete_profile, die_error,
-    import_claude_workspace_to_profile, import_profile_shell_config, list_active_sessions,
-    inspect_tool, list_host_integrations, list_profile_credentials, list_profile_integrations,
-    list_profiles,
-    list_recent_sessions, print_doctor, recover_interrupted_sessions, remove_profile_credential,
-    run_doctor, show_profile, update_profile,
-};
 use incog_adapters::IntegrationAvailability;
-use incog_domain::{redact::redact_text, ExitCode, is_sensitive_env_key};
+use incog_core::{
+    add_profile_credential, close_session, create_profile_with_options, delete_profile, die_error,
+    import_claude_workspace_to_profile, import_profile_shell_config, inspect_tool,
+    list_active_sessions, list_host_integrations, list_profile_credentials,
+    list_profile_integrations, list_profiles, list_recent_sessions, print_doctor,
+    recover_interrupted_sessions, remove_profile_credential, run_doctor, show_profile,
+    update_profile, CoreError, CreateSessionRequest, ProfileUpdate, SessionService,
+};
 use incog_credentials::list_import_block_reason;
 use incog_domain::policy::{FilesystemDefault, SecurityPolicy};
+use incog_domain::{is_sensitive_env_key, redact::redact_text, ExitCode};
 use incog_policy::{
     compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
     validate_deny_vs_mounts,
@@ -23,7 +22,8 @@ use incog_policy::{
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
-const EPHEMERAL_DISCLAIMER: &str = "Privacy: ephemeral mode removes Incog-managed temp files only. \
+const EPHEMERAL_DISCLAIMER: &str =
+    "Privacy: ephemeral mode removes Incog-managed temp files only. \
 Terminal scrollback, swap, backups, and other host logs are outside Incog's control.";
 
 #[derive(Parser)]
@@ -111,7 +111,10 @@ enum IntegrationCommands {
         /// `host` or another profile name
         #[arg(long, default_value = "host")]
         from: String,
-        #[arg(long, help = "Also copy .credentials.json and .claude.json (OAuth / identity)")]
+        #[arg(
+            long,
+            help = "Also copy .credentials.json and .claude.json (OAuth / identity)"
+        )]
         with_auth: bool,
         #[arg(long, help = "Merge settings.json from source")]
         settings: bool,
@@ -134,14 +137,21 @@ enum ProfileCommands {
         /// Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md
         #[arg(long)]
         copy_shell_config: bool,
+        /// Forward the host SSH agent into this profile's sessions (not under restricted policies)
+        #[arg(long)]
+        ssh_agent: bool,
     },
     /// Import or refresh shell startup from the host into a profile home
     ImportShellConfig {
         name: String,
     },
     List,
-    Show { name: String },
-    Delete { name: String },
+    Show {
+        name: String,
+    },
+    Delete {
+        name: String,
+    },
     Update {
         name: String,
         #[arg(long)]
@@ -166,6 +176,11 @@ enum ProfileCommands {
         codex: bool,
         #[arg(long, conflicts_with = "codex")]
         no_codex: bool,
+        /// Forward the host SSH agent into this profile's sessions
+        #[arg(long, conflicts_with = "no_ssh_agent")]
+        ssh_agent: bool,
+        #[arg(long, conflicts_with = "ssh_agent")]
+        no_ssh_agent: bool,
         /// Re-copy host shell rc into the profile home
         #[arg(long)]
         copy_shell_config: bool,
@@ -178,7 +193,9 @@ enum ProfileCommands {
 
 #[derive(Subcommand)]
 enum ProfileCredentialCommands {
-    List { profile: String },
+    List {
+        profile: String,
+    },
     Add {
         profile: String,
         name: String,
@@ -189,7 +206,10 @@ enum ProfileCredentialCommands {
         #[arg(long)]
         import: bool,
     },
-    Remove { profile: String, name: String },
+    Remove {
+        profile: String,
+        name: String,
+    },
 }
 
 fn print_integration_inspect(report: &incog_adapters::IntegrationInspectReport) {
@@ -275,7 +295,21 @@ fn main() {
 
     let cli = Cli::parse();
     wire_incog_exec_env();
-    let _ = recover_interrupted_sessions();
+    if matches!(
+        cli.command,
+        None | Some(
+            Commands::Run { .. }
+                | Commands::Doctor
+                | Commands::Recover
+                | Commands::Sessions { .. }
+                | Commands::Close { .. }
+        )
+    ) && !matches!(cli.command, Some(Commands::Doctor | Commands::Recover))
+    {
+        if let Err(err) = recover_interrupted_sessions() {
+            die_core(err);
+        }
+    }
 
     if let Some(ref cmd) = cli.command {
         dispatch_subcommand(&cli, cmd);
@@ -322,38 +356,35 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 let Some(session_id) = session_id else {
                     die_usage("pass SESSION_ID or use --all");
                 };
-                match close_session(&session_id) {
+                match close_session(session_id) {
                     Ok(()) => println!("session {session_id} closed"),
                     Err(err) => die_core(err),
                 }
             }
         }
-        Commands::Integrations { command } => match command {
-            IntegrationCommands::List => {
-                for probe in list_host_integrations() {
-                    let state = match &probe.availability {
-                        IntegrationAvailability::Installed => "installed",
-                        IntegrationAvailability::NotFound => "missing",
-                        IntegrationAvailability::Optional { .. } => "optional",
-                    };
-                    let bin = probe
-                        .binary
-                        .as_ref()
-                        .map(|p| format!("  bin={}", p.display()))
-                        .unwrap_or_default();
-                    let note = match &probe.availability {
-                        IntegrationAvailability::Optional { note } => format!("  ({note})"),
-                        _ => String::new(),
-                    };
-                    println!(
-                        "{:<14} {:<10}{}{}",
-                        probe.name, state, bin, note
-                    );
-                    println!("  {}", probe.isolation_summary);
+        Commands::Integrations { command } => {
+            match command {
+                IntegrationCommands::List => {
+                    for probe in list_host_integrations() {
+                        let state = match &probe.availability {
+                            IntegrationAvailability::Installed => "installed",
+                            IntegrationAvailability::NotFound => "missing",
+                            IntegrationAvailability::Optional { .. } => "optional",
+                        };
+                        let bin = probe
+                            .binary
+                            .as_ref()
+                            .map(|p| format!("  bin={}", p.display()))
+                            .unwrap_or_default();
+                        let note = match &probe.availability {
+                            IntegrationAvailability::Optional { note } => format!("  ({note})"),
+                            _ => String::new(),
+                        };
+                        println!("{:<14} {:<10}{}{}", probe.name, state, bin, note);
+                        println!("  {}", probe.isolation_summary);
+                    }
                 }
-            }
-            IntegrationCommands::Profile { name } => {
-                match list_profile_integrations(&name) {
+                IntegrationCommands::Profile { name } => match list_profile_integrations(name) {
                     Ok(rows) => {
                         println!("profile `{name}` integration paths:");
                         for row in rows {
@@ -363,60 +394,62 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         }
                     }
                     Err(err) => die_core(err),
+                },
+                IntegrationCommands::Inspect { tool, profile } => {
+                    match inspect_tool(tool, profile.as_deref()) {
+                        Ok(report) => print_integration_inspect(&report),
+                        Err(err) => die_core(err),
+                    }
                 }
-            }
-            IntegrationCommands::Inspect { tool, profile } => match inspect_tool(tool, profile.as_deref()) {
-                Ok(report) => print_integration_inspect(&report),
-                Err(err) => die_core(err),
-            },
-            IntegrationCommands::Import {
-                tool,
-                profile,
-                from,
-                with_auth,
-                settings,
-                full,
-                dry_run,
-            } => {
-                if tool != "claude" {
-                    die_usage("only `claude` is supported for integrations import (codex: coming soon)");
-                }
-                use incog_adapters::ClaudeImportOptions;
-                let opts = ClaudeImportOptions {
-                    with_auth: *with_auth,
-                    with_settings: *settings || *full,
-                    full: *full,
-                    dry_run: *dry_run,
-                };
-                match import_claude_workspace_to_profile(&profile, from, opts) {
-                    Ok(report) => {
-                        println!(
-                            "claude import: {} → {}",
-                            report.source.display(),
-                            report.dest.display()
-                        );
-                        println!(
-                            "files={} bytes={}{}",
-                            report.files_copied,
-                            report.bytes_copied,
-                            if *dry_run { " (dry run)" } else { "" }
-                        );
-                        if !report.skipped.is_empty() {
-                            println!("skipped:");
-                            for line in &report.skipped {
-                                println!("  {line}");
+                IntegrationCommands::Import {
+                    tool,
+                    profile,
+                    from,
+                    with_auth,
+                    settings,
+                    full,
+                    dry_run,
+                } => {
+                    if tool != "claude" {
+                        die_usage("only `claude` is supported for integrations import (codex: coming soon)");
+                    }
+                    use incog_adapters::ClaudeImportOptions;
+                    let opts = ClaudeImportOptions {
+                        with_auth: *with_auth,
+                        with_settings: *settings || *full,
+                        full: *full,
+                        dry_run: *dry_run,
+                    };
+                    match import_claude_workspace_to_profile(profile, from, opts) {
+                        Ok(report) => {
+                            println!(
+                                "claude import: {} → {}",
+                                report.source.display(),
+                                report.dest.display()
+                            );
+                            println!(
+                                "files={} bytes={}{}",
+                                report.files_copied,
+                                report.bytes_copied,
+                                if *dry_run { " (dry run)" } else { "" }
+                            );
+                            if !report.skipped.is_empty() {
+                                println!("skipped:");
+                                for line in &report.skipped {
+                                    println!("  {line}");
+                                }
                             }
-                        }
-                        if !with_auth {
-                            eprintln!(
+                            if !with_auth {
+                                eprintln!(
                                 "note: auth not copied; run claude in the profile to sign in, or pass --with-auth"
                             );
+                            }
                         }
+                        Err(err) => die_core(err),
                     }
-                    Err(err) => die_core(err),
                 }
             }
-        },
+        }
         Commands::Recover => match recover_interrupted_sessions() {
             Ok(report) => {
                 println!(
@@ -459,27 +492,43 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 name,
                 description,
                 copy_shell_config,
+                ssh_agent,
             } => {
-                match create_profile_with_options(&name, description.as_deref(), *copy_shell_config) {
+                match create_profile_with_options(name, description.as_deref(), *copy_shell_config)
+                {
                     Ok(doc) => {
                         let home = incog_profile::ProfileStore::home_path(&doc.name);
                         println!("created profile `{}` ({})", doc.name, doc.id);
-                        println!("config: {}", incog_profile::profile_config_path(&doc.name).display());
+                        println!(
+                            "config: {}",
+                            incog_profile::profile_config_path(&doc.name).display()
+                        );
                         println!("home:   {}", home.display());
                         if doc.shell_bootstrap.mode == incog_profile::ShellBootstrapMode::CopyHost {
                             eprintln!("shell: copied host rc into profile (omz paths may need reinstall under profile HOME)");
                         } else {
                             eprintln!("shell: minimal zsh/bash/fish templates — edit under profile home or run `incog profile import-shell-config {name}`");
                         }
+                        if *ssh_agent {
+                            let patch = ProfileUpdate {
+                                ssh_agent: Some(true),
+                                ..ProfileUpdate::default()
+                            };
+                            match update_profile(name, patch) {
+                                Ok(_) => eprintln!("ssh agent: forwarded into profile sessions (not under restricted policies)"),
+                                Err(err) => die_core(err),
+                            }
+                        }
                     }
                     Err(err) => die_core(err),
                 }
             }
             ProfileCommands::ImportShellConfig { name } => {
-                match import_profile_shell_config(&name) {
+                match import_profile_shell_config(name) {
                     Ok(doc) => println!(
                         "imported host shell config into profile `{}` ({})",
-                        doc.name, incog_profile::ProfileStore::home_path(&doc.name).display()
+                        doc.name,
+                        incog_profile::ProfileStore::home_path(&doc.name).display()
                     ),
                     Err(err) => die_core(err),
                 }
@@ -501,7 +550,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
                 Err(err) => die_core(err),
             },
-            ProfileCommands::Show { name } => match show_profile(&name) {
+            ProfileCommands::Show { name } => match show_profile(name) {
                 Ok(doc) => {
                     let home = incog_profile::ProfileStore::home_path(&doc.name);
                     println!("name: {}", doc.name);
@@ -532,22 +581,25 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                                 "  {} -> {} ({})",
                                 cred.name,
                                 cred.target,
-                                if cred.imported { "imported" } else { "reference" }
+                                if cred.imported {
+                                    "imported"
+                                } else {
+                                    "reference"
+                                }
                             );
                         }
                     }
                     println!(
-                        "integrations: claude_code={} codex={}",
-                        doc.integrations.claude_code, doc.integrations.codex
+                        "integrations: claude_code={} codex={} ssh_agent={}",
+                        doc.integrations.claude_code,
+                        doc.integrations.codex,
+                        doc.integrations.ssh_agent
                     );
-                    println!(
-                        "shell_bootstrap: {:?}",
-                        doc.shell_bootstrap.mode
-                    );
+                    println!("shell_bootstrap: {:?}", doc.shell_bootstrap.mode);
                 }
                 Err(err) => die_core(err),
             },
-            ProfileCommands::Delete { name } => match delete_profile(&name) {
+            ProfileCommands::Delete { name } => match delete_profile(name) {
                 Ok(()) => println!("deleted profile `{name}`"),
                 Err(err) => die_core(err),
             },
@@ -564,6 +616,8 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 no_claude,
                 codex,
                 no_codex,
+                ssh_agent,
+                no_ssh_agent,
                 copy_shell_config,
             } => {
                 let patch = ProfileUpdate {
@@ -588,27 +642,34 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     } else {
                         None
                     },
-                    copy_shell_config: if *copy_shell_config {
+                    ssh_agent: if *no_ssh_agent {
+                        Some(false)
+                    } else if *ssh_agent {
                         Some(true)
                     } else {
                         None
                     },
+                    copy_shell_config: if *copy_shell_config { Some(true) } else { None },
                 };
-                match update_profile(&name, patch) {
+                match update_profile(name, patch) {
                     Ok(doc) => println!("updated profile `{}`", doc.name),
                     Err(err) => die_core(err),
                 }
             }
             ProfileCommands::Credential { command } => match command {
                 ProfileCredentialCommands::List { profile } => {
-                    match list_profile_credentials(&profile) {
+                    match list_profile_credentials(profile) {
                         Ok(rows) if rows.is_empty() => {
                             println!("no credential references on `{profile}`");
                             eprintln!("note: {}", list_import_block_reason());
                         }
                         Ok(rows) => {
                             for cred in rows {
-                                let mode = if cred.imported { "imported" } else { "reference" };
+                                let mode = if cred.imported {
+                                    "imported"
+                                } else {
+                                    "reference"
+                                };
                                 println!(
                                     "{}  provider={}  path={}  target={}  ({mode})",
                                     cred.name, cred.provider, cred.path, cred.target
@@ -624,16 +685,21 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     file,
                     target,
                     import,
-                } => match add_profile_credential(&profile, &name, &file, target.as_deref(), *import)
-                {
-                    Ok(_) => println!(
-                        "credential `{name}` on profile `{profile}`{}",
-                        if *import { " (imported into profile home)" } else { "" }
-                    ),
-                    Err(err) => die_core(err),
-                },
+                } => {
+                    match add_profile_credential(profile, name, file, target.as_deref(), *import) {
+                        Ok(_) => println!(
+                            "credential `{name}` on profile `{profile}`{}",
+                            if *import {
+                                " (imported into profile home)"
+                            } else {
+                                ""
+                            }
+                        ),
+                        Err(err) => die_core(err),
+                    }
+                }
                 ProfileCredentialCommands::Remove { profile, name } => {
-                    match remove_profile_credential(&profile, &name) {
+                    match remove_profile_credential(profile, name) {
                         Ok(_) => println!("removed credential `{name}` from `{profile}`"),
                         Err(err) => die_core(err),
                     }
@@ -653,9 +719,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 let text = std::fs::read_to_string(path).expect("read policy");
                 print!("{text}");
             }
-            PolicyCommands::Validate { name } => match load_policy_by_name(&name) {
+            PolicyCommands::Validate { name } => match load_policy_by_name(name) {
                 Ok(policy) => match compile_policy(&policy).and_then(|plan| {
-                    validate_deny_vs_mounts(&policy, &plan).map_err(|e| e)?;
+                    validate_deny_vs_mounts(&policy, &plan)?;
                     Ok(plan)
                 }) {
                     Ok(_) => println!("policy {name}: valid"),
@@ -663,9 +729,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 },
                 Err(e) => die_policy(&e.to_string()),
             },
-            PolicyCommands::Inspect { name } => match load_policy_by_name(&name).and_then(|p| {
-                compile_policy(&p).map_err(|e| e.to_string())
-            }) {
+            PolicyCommands::Inspect { name } => match load_policy_by_name(name)
+                .and_then(|p| compile_policy(&p).map_err(|e| e.to_string()))
+            {
                 Ok(plan) => {
                     println!("policy: {}", plan.effective_policy.name);
                     println!("filesystem default deny: {}", plan.filesystem_default_deny);
@@ -698,32 +764,25 @@ fn wire_incog_exec_env() {
 }
 
 fn run_interactive_session(cli: &Cli) {
-    let config = load_config();
-    if cli.temporary {
-        eprintln!("incognito: ephemeral HOME and history isolation; exit the shell when done");
-        if config.privacy.show_ephemeral_disclaimer {
-            eprintln!("{EPHEMERAL_DISCLAIMER}");
-        }
-    }
-    if let Some(ref name) = cli.profile {
-        eprintln!("profile: {name} (managed home)");
-    }
     run_session(cli, None);
 }
 
 fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
-    let config = load_config();
+    let config = load_config().unwrap_or_else(|err| {
+        eprintln!("error: {}", redact_text(&err));
+        std::process::exit(ExitCode::Config.as_i32());
+    });
     if cli.temporary && cli.profile.is_some() {
         die_usage("`--profile` uses a persistent managed home; omit `--temporary`");
     }
-    let temporary = if cli.profile.is_some() {
-        false
-    } else {
-        cli.temporary || run_command.is_some()
-    };
     let service = SessionService::new();
     let policy_name = resolve_policy_name(cli, &config);
     let policy = load_session_policy(&policy_name);
+    let temporary = cli.profile.is_none()
+        && (cli.temporary || run_command.is_some() || policy.name != "standard");
+    if temporary && config.privacy.show_ephemeral_disclaimer {
+        eprintln!("{EPHEMERAL_DISCLAIMER}");
+    }
     let shell = cli.shell.clone().or_else(|| {
         config
             .general
@@ -777,7 +836,7 @@ fn fallback_private_policy() -> SecurityPolicy {
         no_new_privileges: true,
         allow_ssh_agent: false,
         sanitize_host_env: true,
-        enforce_landlock: false,
-        enforce_seccomp: false,
+        enforce_landlock: incog_domain::policy::HardeningMode::Off,
+        enforce_seccomp: incog_domain::policy::HardeningMode::Off,
     }
 }

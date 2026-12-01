@@ -49,9 +49,6 @@ impl SandboxBackend for BubblewrapBackend {
                 "`bwrap` (bubblewrap) not found in PATH; install bubblewrap".into(),
             ));
         }
-        if let Err(detail) = launch::bubblewrap_smoke() {
-            return Err(SandboxError::BackendUnavailable(detail));
-        }
         for mount in &plan.mounts {
             let path = std::path::Path::new(&mount.host);
             if !path.exists() {
@@ -67,8 +64,8 @@ impl SandboxBackend for BubblewrapBackend {
             ));
         }
         let needs_exec = plan.effective_policy.no_new_privileges
-            || plan.effective_policy.enforce_landlock
-            || plan.effective_policy.enforce_seccomp;
+            || plan.effective_policy.enforce_landlock.enabled()
+            || plan.effective_policy.enforce_seccomp.enabled();
         if needs_exec && incog_exec_path().is_none() {
             return Err(SandboxError::ValidationFailed(
                 "incog-exec helper missing; required for process hardening".into(),
@@ -76,14 +73,24 @@ impl SandboxBackend for BubblewrapBackend {
         }
         let mut warnings = Vec::new();
         let policy = &plan.effective_policy;
-        if policy.enforce_landlock && crate::landlock::abi_version().is_none() {
+        if policy.enforce_landlock.enabled() && crate::landlock::abi_version().is_none() {
+            if policy.enforce_landlock.required() {
+                return Err(SandboxError::ValidationFailed(
+                    "required Landlock is unavailable".into(),
+                ));
+            }
             warnings.push(
                 "policy requests Landlock but this kernel has no Landlock ABI; \
                  mount namespaces only (see `incog doctor`)"
                     .into(),
             );
         }
-        if policy.enforce_seccomp && !crate::seccomp::kernel_supports_basic_filter() {
+        if policy.enforce_seccomp.enabled() && !crate::seccomp::kernel_supports_basic_filter() {
+            if policy.enforce_seccomp.required() {
+                return Err(SandboxError::ValidationFailed(
+                    "required seccomp filter cannot be installed".into(),
+                ));
+            }
             warnings.push(
                 "policy requests seccomp but the kernel probe failed; syscall filter not applied"
                     .into(),
@@ -111,21 +118,20 @@ impl SandboxBackend for BubblewrapBackend {
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
             let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
             incog_adapters::bootstrap_profile_integrations(&home, opts)
-                .map_err(|e| SandboxError::InitializationFailed(e))?;
-            if policy.no_new_privileges || policy.enforce_landlock || policy.enforce_seccomp {
+                .map_err(SandboxError::InitializationFailed)?;
+            if policy.no_new_privileges
+                || policy.enforce_landlock.enabled()
+                || policy.enforce_seccomp.enabled()
+            {
                 exec_helper = incog_exec_path();
             }
             (home.clone(), Some(dir))
         } else if let Some(ref path) = plan.isolated_home {
             (PathBuf::from(path), None)
         } else {
-            let home = std::env::var("HOME")
-                .map(PathBuf::from)
-                .map_err(|_| {
-                    SandboxError::InitializationFailed(
-                        "HOME is not set; cannot prepare sandbox".into(),
-                    )
-                })?;
+            let home = std::env::var("HOME").map(PathBuf::from).map_err(|_| {
+                SandboxError::InitializationFailed("HOME is not set; cannot prepare sandbox".into())
+            })?;
             (home, None)
         };
 
@@ -148,13 +154,14 @@ impl SandboxBackend for BubblewrapBackend {
             persistent_profile: plan.isolated_home.is_some() && !plan.ephemeral,
             allow_ssh_agent: policy.allow_ssh_agent,
             sanitize_host_env: policy.sanitize_host_env,
-            enforce_landlock: policy.enforce_landlock && crate::landlock::is_available(),
-            enforce_seccomp: policy.enforce_seccomp
-                && crate::seccomp::kernel_supports_basic_filter(),
-            launch_cwd: plan
-                .launch_cwd
-                .as_ref()
-                .map(std::path::PathBuf::from),
+            enforce_landlock: policy.enforce_landlock.enabled()
+                && (policy.enforce_landlock.required() || crate::landlock::is_available()),
+            enforce_seccomp: policy.enforce_seccomp.enabled()
+                && (policy.enforce_seccomp.required()
+                    || crate::seccomp::kernel_supports_basic_filter()),
+            landlock_required: policy.enforce_landlock.required(),
+            seccomp_required: policy.enforce_seccomp.required(),
+            launch_cwd: plan.launch_cwd.as_ref().map(std::path::PathBuf::from),
         })
     }
 

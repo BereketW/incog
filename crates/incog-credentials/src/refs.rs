@@ -6,14 +6,6 @@ use incog_domain::sandbox::MountSpec;
 use incog_policy::expand_policy_path;
 use thiserror::Error;
 
-const BLOCKED_AUTO_PREFIXES: &[&str] = &[
-    ".ssh",
-    ".gnupg",
-    ".aws",
-    ".config",
-    ".local/share",
-];
-
 #[derive(Debug, Error)]
 pub enum CredentialError {
     #[error("credential references must be explicit; refused auto-import pattern: {0}")]
@@ -53,7 +45,11 @@ fn validate_one(cred: &CredentialReference) -> Result<(), CredentialError> {
             detail: format!("host path does not exist: {}", path.display()),
         });
     }
-    if cred.target.trim().is_empty() || cred.target.starts_with('/') {
+    if cred.target.trim().is_empty()
+        || Path::new(&cred.target)
+            .components()
+            .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
         return Err(CredentialError::Invalid {
             name: cred.name.clone(),
             detail: "target must be a relative path inside profile HOME".into(),
@@ -73,14 +69,6 @@ pub fn add_reference(
     host_path: &str,
     target: Option<&str>,
 ) -> Result<CredentialReference, CredentialError> {
-    let expanded = expand_policy_path(host_path);
-    if is_blocked_sensitive_default(expanded.display().to_string().as_str())
-        && !expanded.exists()
-    {
-        return Err(CredentialError::RefusedAutoImport(
-            expanded.display().to_string(),
-        ));
-    }
     let cred = CredentialReference {
         name: name.to_string(),
         provider: "file".into(),
@@ -144,13 +132,6 @@ pub fn mounts_for_references(
         });
     }
     Ok(mounts)
-}
-
-fn is_blocked_sensitive_default(expanded: &str) -> bool {
-    let lower = expanded.to_lowercase();
-    BLOCKED_AUTO_PREFIXES
-        .iter()
-        .any(|p| lower.contains(p))
 }
 
 fn sanitize_name(name: &str) -> String {

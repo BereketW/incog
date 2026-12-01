@@ -12,8 +12,8 @@ use incog_credentials::{
 
 use crate::document::{ProfileDocument, ProfileUpdate};
 use crate::paths::{
-    ensure_profile_dirs, profile_config_path, profile_data_root, profile_home,
-    profile_config_dir, validate_profile_name,
+    ensure_profile_dirs, profile_config_dir, profile_config_path, profile_data_root, profile_home,
+    validate_profile_name,
 };
 
 #[derive(Debug, Error)]
@@ -125,7 +125,7 @@ impl ProfileStore {
         bootstrap_profile_tree(&home, &doc)?;
         if patch.copy_shell_config == Some(true) {
             crate::shell_bootstrap::import_host_shell_config(&home, &doc)
-                .map_err(|e| ProfileError::Io(e))?;
+                .map_err(ProfileError::Io)?;
         }
         Self::save(&doc)?;
         Ok(doc)
@@ -136,8 +136,7 @@ impl ProfileStore {
         doc.shell_bootstrap.mode = crate::document::ShellBootstrapMode::CopyHost;
         doc.shell_bootstrap.copy_host_on_create = true;
         let home = profile_home(name);
-        crate::shell_bootstrap::import_host_shell_config(&home, &doc)
-            .map_err(|e| ProfileError::Io(e))?;
+        crate::shell_bootstrap::import_host_shell_config(&home, &doc).map_err(ProfileError::Io)?;
         Self::save(&doc)?;
         Ok(doc)
     }
@@ -163,7 +162,10 @@ impl ProfileStore {
         Ok(doc)
     }
 
-    pub fn remove_credential(profile: &str, cred_name: &str) -> Result<ProfileDocument, ProfileError> {
+    pub fn remove_credential(
+        profile: &str,
+        cred_name: &str,
+    ) -> Result<ProfileDocument, ProfileError> {
         let mut doc = Self::load(profile)?;
         let before = doc.credentials.len();
         doc.credentials.retain(|c| c.name != cred_name);
@@ -177,22 +179,25 @@ impl ProfileStore {
     }
 
     pub fn delete(name: &str) -> Result<(), ProfileError> {
-        crate::lock::ProfileLock::release_stale(name);
-        let lock = profile_home(name).join(".incog-active.lock");
-        if lock.exists() {
-            return Err(ProfileError::Invalid(format!(
-                "profile `{name}` is active; close the session first"
-            )));
+        let doc = Self::load(name)?;
+        let _lock = crate::lock::ProfileLock::try_acquire(name, "profile-delete")?;
+        let home = profile_home(name);
+        let marker = fs::read_to_string(home.join(".incog-session"))
+            .map_err(|e| ProfileError::Io(e.to_string()))?;
+        if marker.trim() != doc.id {
+            return Err(ProfileError::Invalid(
+                "profile ownership marker does not match; refusing deletion".into(),
+            ));
         }
         let config = profile_config_path(name);
         if !config.exists() {
             return Err(ProfileError::NotFound(name.to_string()));
         }
-        fs::remove_file(&config).map_err(|e| ProfileError::Io(e.to_string()))?;
         let home = profile_home(name);
         if home.exists() {
             fs::remove_dir_all(&home).map_err(|e| ProfileError::Io(e.to_string()))?;
         }
+        fs::remove_file(&config).map_err(|e| ProfileError::Io(e.to_string()))?;
         Ok(())
     }
 
@@ -215,19 +220,20 @@ impl ProfileStore {
     }
 }
 
-fn bootstrap_profile_tree(home: &std::path::Path, doc: &ProfileDocument) -> Result<(), ProfileError> {
-    bootstrap_ephemeral_home(home, &doc.id)
-        .map_err(|e| ProfileError::Io(e.to_string()))?;
+fn bootstrap_profile_tree(
+    home: &std::path::Path,
+    doc: &ProfileDocument,
+) -> Result<(), ProfileError> {
+    bootstrap_ephemeral_home(home, &doc.id).map_err(|e| ProfileError::Io(e.to_string()))?;
     let git = GitIdentity {
         user_name: doc.git.user_name.clone(),
         user_email: doc.git.user_email.clone(),
     };
     write_profile_git_config(home, &git).map_err(|e| ProfileError::Io(e.to_string()))?;
     incog_adapters::bootstrap_profile_integrations(home, doc.integration_options())
-        .map_err(|e| ProfileError::Io(e))?;
+        .map_err(ProfileError::Io)?;
     write_shell_identity(home, doc)?;
-    crate::shell_bootstrap::apply_shell_bootstrap(home, doc)
-        .map_err(|e| ProfileError::Io(e))?;
+    crate::shell_bootstrap::apply_shell_bootstrap(home, doc).map_err(ProfileError::Io)?;
     Ok(())
 }
 
@@ -300,13 +306,13 @@ mod tests {
             environment_unset: vec![],
             claude_code: None,
             codex: None,
+            ssh_agent: Some(true),
             copy_shell_config: None,
         };
         let updated = ProfileStore::update("work", patch).expect("update");
         assert_eq!(updated.default_policy, "restricted");
-        assert_eq!(
-            updated.git.user_email.as_deref(),
-            Some("work@example.com")
-        );
+        assert_eq!(updated.git.user_email.as_deref(), Some("work@example.com"));
+        assert!(updated.integrations.ssh_agent);
+        assert!(ProfileStore::load("work").unwrap().integrations.ssh_agent);
     }
 }

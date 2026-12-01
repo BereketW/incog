@@ -56,7 +56,8 @@ pub fn inspect_integration(
     match id {
         IntegrationId::SshAgent => {
             notes.push(
-                "SSH_AUTH_SOCK is not forwarded unless policy allow_ssh_agent = true (FR-090)."
+                "SSH agent is not forwarded unless the profile enables it (`incog profile update NAME --ssh-agent`) \
+                 or the policy sets allow_ssh_agent = true; restricted policies only via the policy (FR-090)."
                     .into(),
             );
             notes.push("Host SSH keys are never copied into profile homes.".into());
@@ -77,7 +78,9 @@ pub fn inspect_integration(
             }
         }
         IntegrationId::Codex => {
-            notes.push("CODEX_HOME in the sandbox points at the profile (or ephemeral) home.".into());
+            notes.push(
+                "CODEX_HOME in the sandbox points at the profile (or ephemeral) home.".into(),
+            );
         }
         IntegrationId::Git => {
             notes.push("GIT_CONFIG_GLOBAL isolates git identity per profile.".into());
@@ -99,9 +102,7 @@ pub fn inspect_integration(
 
 fn execution_mounts_for(id: IntegrationId, claude_on: bool, codex_on: bool) -> Vec<MountSpec> {
     match id {
-        IntegrationId::ClaudeCode if claude_on => {
-            tool_execution_mounts(true, false)
-        }
+        IntegrationId::ClaudeCode if claude_on => tool_execution_mounts(true, false),
         IntegrationId::Codex if codex_on => tool_execution_mounts(false, true),
         IntegrationId::ClaudeCode | IntegrationId::Codex => Vec::new(),
         IntegrationId::Git | IntegrationId::SshAgent => Vec::new(),
@@ -109,15 +110,13 @@ fn execution_mounts_for(id: IntegrationId, claude_on: bool, codex_on: bool) -> V
 }
 
 fn read_version(binary: &std::path::Path, id: IntegrationId) -> Option<String> {
-    if !matches!(id, IntegrationId::ClaudeCode | IntegrationId::Codex | IntegrationId::Git) {
+    if !matches!(
+        id,
+        IntegrationId::ClaudeCode | IntegrationId::Codex | IntegrationId::Git
+    ) {
         return None;
     }
-    let flag = if matches!(id, IntegrationId::Git) {
-        "--version"
-    } else {
-        "--version"
-    };
-    let output = Command::new(binary).arg(flag).output().ok()?;
+    let output = Command::new(binary).arg("--version").output().ok()?;
     if !output.status.success() {
         return None;
     }
@@ -143,5 +142,11 @@ pub fn inspect_for_profile(
 ) -> IntegrationInspectReport {
     let claude_on = opts.claude_code;
     let codex_on = opts.codex;
-    inspect_integration(id, Some(profile_home), Some(profile_name), claude_on, codex_on)
+    inspect_integration(
+        id,
+        Some(profile_home),
+        Some(profile_name),
+        claude_on,
+        codex_on,
+    )
 }

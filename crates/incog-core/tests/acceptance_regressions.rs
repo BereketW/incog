@@ -1,0 +1,409 @@
+//! Security regressions from fixs.md. All state lives in temporary fixtures.
+use std::io::Write;
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::{Child, Command, Output, Stdio};
+use std::time::{Duration, Instant};
+
+struct Fixture {
+    root: tempfile::TempDir,
+    home: PathBuf,
+    project: PathBuf,
+}
+impl Fixture {
+    fn new() -> Self {
+        let root = tempfile::TempDir::new().unwrap();
+        let home = root.path().join("host");
+        let project = root.path().join("project");
+        for dir in [&home, &project, &root.path().join("tmp")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        Self {
+            root,
+            home,
+            project,
+        }
+    }
+    fn command(&self) -> Command {
+        let bin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/incog");
+        let mut cmd = Command::new(bin);
+        cmd.env_clear()
+            .env("HOME", &self.home)
+            .env(
+                "PATH",
+                format!("{}:/usr/bin:/bin", self.home.join(".local/bin").display()),
+            )
+            .env("XDG_DATA_HOME", self.root.path().join("data"))
+            .env("XDG_CONFIG_HOME", self.root.path().join("config"))
+            .env("TMPDIR", self.root.path().join("tmp"))
+            .current_dir(&self.project);
+        cmd
+    }
+    fn run(&self, args: &[&str]) -> Output {
+        self.command().args(args).output().unwrap()
+    }
+    fn db(&self) -> incog_storage::SessionStore {
+        incog_storage::SessionStore::open(&self.root.path().join("data/incog/incog.db")).unwrap()
+    }
+}
+fn success(output: Output) -> Output {
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    output
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn default_home_and_binary_mounts_do_not_expose_host_secrets() {
+    let f = Fixture::new();
+    for secret in [
+        ".codex/auth.json",
+        ".ssh/id_ed25519",
+        ".local/share/keyrings/secret",
+    ] {
+        let path = f.home.join(secret);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, "secret").unwrap();
+    }
+    let codex = f.home.join(".local/bin/codex");
+    std::fs::create_dir_all(codex.parent().unwrap()).unwrap();
+    std::fs::write(&codex, "#!/bin/sh\nprintf tool-ok").unwrap();
+    std::fs::set_permissions(&codex, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let shell = f.project.join("check-shell");
+    std::fs::write(&shell, format!("#!/bin/sh\ntest \"$HOME\" != '{}' || exit 10\nfor file in .codex/auth.json .ssh/id_ed25519 .local/share/keyrings/secret; do test ! -e '{}/'\"$file\" || exit 11; done\ntest \"$(codex)\" = tool-ok || exit 12\nprintf '%s' \"$HOME\"\n", f.home.display(), f.home.display())).unwrap();
+    std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = success(f.command().arg("--shell").arg(shell).output().unwrap());
+    let temporary_home = PathBuf::from(String::from_utf8(output.stdout).unwrap());
+    assert!(!temporary_home.exists());
+    assert_eq!(
+        f.db().list_recent(1).unwrap()[0].lifecycle_state,
+        "completed"
+    );
+    // Standard is an explicit real-home opt-in.
+    let shell = f.project.join("standard-shell");
+    std::fs::write(&shell, "#!/bin/sh\nprintf '%s' \"$HOME\"").unwrap();
+    std::fs::set_permissions(&shell, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let output = success(
+        f.command()
+            .args(["--policy", "standard", "--shell"])
+            .arg(shell)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(
+        String::from_utf8(output.stdout).unwrap(),
+        f.home.to_string_lossy()
+    );
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn restricted_executes_system_tools_and_writes_temporary_storage() {
+    let f = Fixture::new();
+    success(f.run(&["--policy", "restricted", "run", "--", "/bin/sh", "-c", "ls /usr >/dev/null && echo ok > /tmp/check && test $(cat /tmp/check) = ok && test ! -e /etc/ssh && test -z \"$DISPLAY$WAYLAND_DISPLAY\""]));
+    assert_eq!(f.db().list_recent(1).unwrap()[0].session_type, "restricted");
+}
+
+#[test]
+#[ignore = "requires built incog binaries"]
+fn malformed_config_fails_and_read_only_commands_do_not_recover() {
+    let f = Fixture::new();
+    let orphan = f.root.path().join("tmp/incog-orphan");
+    std::fs::create_dir_all(&orphan).unwrap();
+    std::fs::write(orphan.join(".incog-session"), "orphan").unwrap();
+    success(f.run(&["version"]));
+    assert!(orphan.exists());
+    assert!(!f.root.path().join("data/incog/incog.db").exists());
+    success(f.run(&["recover"]));
+    assert!(!orphan.exists());
+    let config = f.root.path().join("config/incog");
+    std::fs::create_dir_all(&config).unwrap();
+    std::fs::write(config.join("config.toml"), "[broken").unwrap();
+    assert_eq!(f.run(&["run", "--", "/bin/true"]).status.code(), Some(6));
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn execution_failure_is_recorded_and_home_is_removed() {
+    let f = Fixture::new();
+    assert!(!f
+        .run(&["run", "--", "/nonexistent-incog-program"])
+        .status
+        .success());
+    let rows = f.db().list_recent(1).unwrap();
+    assert_eq!(rows[0].lifecycle_state, "failed");
+    assert!(!std::path::Path::new(rows[0].ephemeral_home.as_ref().unwrap()).exists());
+}
+
+struct ManagedChild(Child);
+impl Drop for ManagedChild {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn close_terminates_tracked_sandbox_and_cleans_home() {
+    let f = Fixture::new();
+    let mut child = ManagedChild(
+        f.command()
+            .args([
+                "run",
+                "--",
+                "/bin/sh",
+                "-c",
+                "echo ready > ready; exec sleep 30",
+            ])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !f.project.join("ready").exists() {
+        assert!(Instant::now() < deadline, "session did not start");
+        assert!(child.0.try_wait().unwrap().is_none());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let row = f.db().list_running().unwrap().pop().unwrap();
+    let pid = row.supervisor_pid.expect("supervisor stored in SQLite");
+    assert!(incog_process::is_alive(pid));
+    success(f.run(&["close", &row.id]));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while child.0.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "session did not exit");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!incog_process::is_alive(pid));
+    assert!(!std::path::Path::new(row.ephemeral_home.as_ref().unwrap()).exists());
+}
+
+#[test]
+#[ignore = "requires built incog binaries"]
+fn deletion_requires_ownership_and_stale_lock_files_do_not_block() {
+    let f = Fixture::new();
+    success(f.run(&["profile", "create", "work"]));
+    let home = f.root.path().join("data/incog/profiles/work");
+    let marker = std::fs::read(home.join(".incog-session")).unwrap();
+    std::fs::write(home.join(".incog-session"), "wrong-owner").unwrap();
+    assert!(!f.run(&["profile", "delete", "work"]).status.success());
+    assert!(home.exists());
+    std::fs::write(home.join(".incog-session"), marker).unwrap();
+    std::fs::create_dir_all(f.root.path().join("data/incog/locks")).unwrap();
+    std::fs::write(
+        f.root.path().join("data/incog/locks/work.lock"),
+        "missing-row",
+    )
+    .unwrap();
+    success(f.run(&["profile", "delete", "work"]));
+    assert!(!home.exists());
+}
+
+#[test]
+#[ignore = "requires built incog binaries and Landlock"]
+fn required_landlock_denies_payload_without_execute_grants() {
+    let f = Fixture::new();
+    let helper = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/incog-exec");
+    // No executable roots are granted: the helper must not fall back to unrestricted exec.
+    let mut child = Command::new(helper)
+        .args(["/bin/sh", "-c", "cat > payload-ran"])
+        .current_dir(&f.project)
+        .env_clear()
+        .env("INCOG_LANDLOCK", "1")
+        .env("INCOG_LANDLOCK_REQUIRED", "1")
+        .env("INCOG_LANDLOCK_RO", "/proc")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(b"should not run")
+        .ok();
+    assert!(!child.wait().unwrap().success());
+    assert!(!f.project.join("payload-ran").exists());
+}
+
+/// Run `incog <args>` under a real pseudo-terminal (`script`), feeding `input`.
+fn run_in_pty(f: &Fixture, incog_args: &str, input: &str) -> Option<String> {
+    if !std::path::Path::new("/usr/bin/script").is_file() {
+        eprintln!("skip: util-linux `script` not installed");
+        return None;
+    }
+    let bin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/incog");
+    let template = f.command();
+    let mut cmd = Command::new("/usr/bin/script");
+    cmd.env_clear();
+    for (k, v) in template.get_envs() {
+        if let Some(v) = v {
+            cmd.env(k, v);
+        }
+    }
+    cmd.env("SHELL", "/bin/sh")
+        .current_dir(&f.project)
+        .args([
+            "-qec",
+            &format!("'{}' {incog_args}", bin.display()),
+            "/dev/null",
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut child = cmd.spawn().unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.as_bytes())
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            let _ = child.kill();
+            panic!("interactive session did not exit");
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let out = child.wait_with_output().unwrap();
+    Some(String::from_utf8_lossy(&out.stdout).replace('\r', ""))
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn ac012_interactive_shell_keeps_job_control_with_tty_guard() {
+    let f = Fixture::new();
+    let input = "echo \"JC=[$-]\"\ngrep '^Seccomp:' /proc/self/status\nexit\n";
+    let Some(out) = run_in_pty(&f, "--shell /bin/bash", input) else {
+        return;
+    };
+    assert!(
+        !out.contains("no job control"),
+        "bwrap --new-session must not detach interactive shells:\n{out}"
+    );
+    let flags = out
+        .lines()
+        // Skip the tty echo of the typed command (`JC=[$-]`).
+        .filter_map(|l| l.split_once("JC=[").map(|(_, rest)| rest))
+        .find(|rest| !rest.starts_with('$'))
+        .and_then(|rest| rest.split(']').next())
+        .unwrap_or_else(|| panic!("no flags line in output:\n{out}"));
+    assert!(flags.contains('m'), "monitor mode off ({flags}):\n{out}");
+    // Sharing the host tty is only allowed with the TIOCSTI seccomp guard.
+    assert!(
+        out.contains("Seccomp:\t2"),
+        "tty guard not installed:\n{out}"
+    );
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn ssh_agent_socket_forwarded_only_when_policy_allows() {
+    let f = Fixture::new();
+    let sock_path = f.root.path().join("agent.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&sock_path).unwrap();
+    std::thread::spawn(move || {
+        while let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.write_all(b"agent-ok");
+        }
+    });
+    let policies = f.root.path().join("config/incog/policies");
+    std::fs::create_dir_all(&policies).unwrap();
+    std::fs::write(
+        policies.join("agent.toml"),
+        "name = \"agent\"\n[filesystem]\ndefault = \"allow\"\n[network]\nmode = \"host\"\n\
+         [process]\nnew_privileges = false\nallow_ssh_agent = true\n",
+    )
+    .unwrap();
+
+    let probe = "test \"$SSH_AUTH_SOCK\" = /run/incog/ssh-auth.sock || exit 10; \
+                 test -S \"$SSH_AUTH_SOCK\" || exit 11; \
+                 python3 -c 'import os,socket; s=socket.socket(socket.AF_UNIX); \
+                 s.connect(os.environ[\"SSH_AUTH_SOCK\"]); assert s.recv(8) == b\"agent-ok\"' || exit 12";
+    let out = f
+        .command()
+        .env("SSH_AUTH_SOCK", &sock_path)
+        .args(["--policy", "agent", "run", "--", "/bin/sh", "-c", probe])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "agent not reachable (exit {:?}): {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    // Default policy: no env var, no socket, no host path leaked (AC-010).
+    let host_path = sock_path.display().to_string();
+    let denied = format!(
+        "test -z \"$SSH_AUTH_SOCK\" || exit 20; test ! -e /run/incog/ssh-auth.sock || exit 21; \
+         test ! -e '{host_path}' || exit 22"
+    );
+    let out = f
+        .command()
+        .env("SSH_AUTH_SOCK", &sock_path)
+        .args(["run", "--", "/bin/sh", "-c", &denied])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "agent leaked without policy (exit {:?}): {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn profile_ssh_agent_switch_forwards_but_never_widens_restricted() {
+    let f = Fixture::new();
+    let sock_path = f.root.path().join("agent.sock");
+    let listener = std::os::unix::net::UnixListener::bind(&sock_path).unwrap();
+    std::thread::spawn(move || {
+        while let Ok((mut stream, _)) = listener.accept() {
+            let _ = stream.write_all(b"agent-ok");
+        }
+    });
+    success(f.run(&["profile", "create", "work", "--ssh-agent"]));
+    success(f.run(&["profile", "create", "plain"]));
+    let show = success(f.run(&["profile", "show", "work"]));
+    assert!(String::from_utf8_lossy(&show.stdout).contains("ssh_agent=true"));
+
+    let run = |profile: &str, policy: Option<&str>, script: &str| {
+        let mut args = vec!["--profile", profile];
+        if let Some(p) = policy {
+            args.extend(["--policy", p]);
+        }
+        args.extend(["run", "--", "/bin/sh", "-c", script]);
+        f.command()
+            .env("SSH_AUTH_SOCK", &sock_path)
+            .args(&args)
+            .output()
+            .unwrap()
+    };
+
+    let reach = "test \"$SSH_AUTH_SOCK\" = /run/incog/ssh-auth.sock || exit 10; \
+                 python3 -c 'import os,socket; s=socket.socket(socket.AF_UNIX); \
+                 s.connect(os.environ[\"SSH_AUTH_SOCK\"]); assert s.recv(8) == b\"agent-ok\"' || exit 11";
+    let none =
+        "test -z \"$SSH_AUTH_SOCK\" || exit 20; test ! -e /run/incog/ssh-auth.sock || exit 21";
+
+    success(run("work", None, reach));
+    success(run("plain", None, none));
+
+    let restricted = success(run("work", Some("restricted"), none));
+    assert!(
+        String::from_utf8_lossy(&restricted.stderr).contains("agent not forwarded"),
+        "restricted must warn that the profile switch was ignored: {}",
+        String::from_utf8_lossy(&restricted.stderr)
+    );
+
+    success(f.run(&["profile", "update", "work", "--no-ssh-agent"]));
+    success(run("work", None, none));
+}

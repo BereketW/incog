@@ -5,7 +5,7 @@ Maintainer: Incog Contributors <incog@example.com>
 Build-Depends: debhelper-compat (= 13),
                cargo,
                rustc,
-               libssl-dev,
+               libseccomp-dev,
                pkg-config,
                ca-certificates
 Standards-Version: 4.6.2
@@ -17,6 +17,7 @@ Vcs-Git: https://github.com/incog/incog.git
 Package: incog
 Architecture: any
 Depends: bubblewrap,
+         ${shlibs:Depends},
          ${misc:Depends}
 Recommends: zsh | bash
 Description: isolated terminal sessions using bubblewrap

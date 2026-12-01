@@ -47,12 +47,17 @@ pub fn add_profile_credential(
         .map_err(map_profile_error)
 }
 
-pub fn remove_profile_credential(profile: &str, cred_name: &str) -> Result<ProfileDocument, CoreError> {
+pub fn remove_profile_credential(
+    profile: &str,
+    cred_name: &str,
+) -> Result<ProfileDocument, CoreError> {
     ProfileStore::remove_credential(profile, cred_name).map_err(map_profile_error)
 }
 
 pub fn list_profile_credentials(name: &str) -> Result<Vec<CredentialReference>, CoreError> {
-    Ok(ProfileStore::load(name).map_err(map_profile_error)?.credentials)
+    Ok(ProfileStore::load(name)
+        .map_err(map_profile_error)?
+        .credentials)
 }
 
 fn map_profile_error(err: ProfileError) -> CoreError {

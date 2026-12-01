@@ -32,7 +32,10 @@ pub fn bootstrap_profile_integrations(
     Ok(())
 }
 
-pub fn runtime_env_for_profile(home: &Path, opts: IntegrationBootstrapOptions) -> Vec<(String, String)> {
+pub fn runtime_env_for_profile(
+    home: &Path,
+    opts: IntegrationBootstrapOptions,
+) -> Vec<(String, String)> {
     let mut pairs = Vec::new();
     if opts.claude_code {
         pairs.extend(claude::runtime_env(home));

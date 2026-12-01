@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install system deps
-        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap libseccomp-dev
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -29,7 +29,7 @@ jobs:
         run: cargo fmt --all -- --check
 
       - name: clippy
-        run: cargo clippy --workspace --all-targets
+        run: cargo clippy --workspace --all-targets -- -D warnings
 
       - name: unit tests
         run: cargo test --workspace
@@ -37,6 +37,11 @@ jobs:
       - name: build release binaries
         run: cargo build --release --bins
 
+      - name: Enable unprivileged namespaces on AppArmor runners
+        run: |
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
       - name: smoke doctor
         run: ./target/release/incog doctor
 
@@ -46,16 +51,18 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install bubblewrap
-        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap libseccomp-dev
 
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
 
-      - name: acceptance (optional kernel features)
+      - name: Enable unprivileged namespaces on AppArmor runners
         run: |
-          cargo test -p incog-core --test acceptance_m1_m3 -- --include-ignored --test-threads=1
-          cargo test -p incog-core --test acceptance_m4 -- --include-ignored --test-threads=1
-          cargo test -p incog-core --test acceptance_m5 -- --include-ignored --test-threads=1
-          cargo test -p incog-core --test acceptance_crosscutting -- --include-ignored --test-threads=1
-          cargo test -p incog-core --test acceptance_integrations -- --include-ignored --test-threads=1
-        continue-on-error: true
+          if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
+            sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          fi
+      - name: Build sandbox helper
+        run: cargo build --bins
+      - name: acceptance
+        run: |
+          cargo test -p incog-core --tests -- --include-ignored --test-threads=1

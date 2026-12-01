@@ -29,7 +29,7 @@ fn default_policy_name() -> String {
     "private".into()
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct PrivacyConfig {
     #[serde(default = "default_true")]
     pub show_ephemeral_disclaimer: bool,
@@ -49,10 +49,19 @@ pub fn config_path() -> PathBuf {
     PathBuf::from(".config/incog/config.toml")
 }
 
-pub fn load_config() -> IncogConfig {
+pub fn load_config() -> Result<IncogConfig, String> {
     let path = config_path();
-    let Ok(text) = std::fs::read_to_string(&path) else {
-        return IncogConfig::default();
+    let text = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(IncogConfig::default()),
+        Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    toml::from_str(&text).unwrap_or_default()
+    toml::from_str(&text).map_err(|e| format!("invalid config {}: {e}", path.display()))
+}
+impl Default for PrivacyConfig {
+    fn default() -> Self {
+        Self {
+            show_ephemeral_disclaimer: true,
+        }
+    }
 }

@@ -18,9 +18,7 @@ pub fn incog_exec_path() -> Option<PathBuf> {
     std::env::current_exe()
         .ok()
         .and_then(|exe| {
-            let sibling = exe
-                .parent()?
-                .join("incog-exec");
+            let sibling = exe.parent()?.join("incog-exec");
             if sibling.is_executable() {
                 Some(sibling)
             } else {
@@ -171,8 +169,14 @@ pub fn run_interactive(
         SandboxError::BackendUnavailable("bubblewrap (`bwrap`) not installed".into())
     })?;
 
+    let needs_exec_helper =
+        prepared.no_new_privileges || prepared.enforce_landlock || prepared.enforce_seccomp;
+    // `incog run -- vim` from a terminal needs job control too, not only shells.
+    let interactive_tty = std::io::stdin().is_terminal();
+    let share_tty = shares_host_tty(interactive_tty, needs_exec_helper);
+
     let mut cmd = Command::new(&bwrap);
-    push_base_args(&mut cmd, prepared);
+    push_base_args(&mut cmd, prepared, !share_tty);
 
     let home = prepared.home.display().to_string();
     let home_path = prepared.home.as_path();
@@ -197,11 +201,14 @@ pub fn run_interactive(
         &mut cmd,
         SandboxEnvOptions {
             sanitize_host_env: prepared.sanitize_host_env,
-            allow_ssh_agent: prepared.allow_ssh_agent,
         },
     );
 
     cmd.arg("--setenv").arg("HOME").arg(&home);
+
+    if prepared.allow_ssh_agent {
+        forward_ssh_agent(&mut cmd);
+    }
 
     if prepared.ephemeral {
         cmd.arg("--setenv").arg("INCOG_SESSION").arg("ephemeral");
@@ -235,9 +242,6 @@ pub fn run_interactive(
         cmd.arg("--setenv").arg(key).arg(value);
     }
 
-    let needs_exec_helper = prepared.no_new_privileges
-        || prepared.enforce_landlock
-        || prepared.enforce_seccomp;
     let sandbox_exec_helper = if needs_exec_helper {
         bind_dynamic_linker_deps(&mut cmd);
         let helper = prepared
@@ -248,10 +252,41 @@ pub fn run_interactive(
         let in_sandbox = "/run/incog-exec";
         cmd.arg("--dir").arg("/run");
         cmd.arg("--ro-bind").arg(&helper).arg(in_sandbox);
+        if share_tty {
+            cmd.arg("--setenv")
+                .arg(crate::harden::ENV_TTY_GUARD)
+                .arg("1");
+        }
+        cmd.arg("--setenv")
+            .arg("INCOG_LANDLOCK_REQUIRED")
+            .arg(if prepared.landlock_required { "1" } else { "0" });
+        cmd.arg("--setenv")
+            .arg("INCOG_SECCOMP_REQUIRED")
+            .arg(if prepared.seccomp_required { "1" } else { "0" });
+        let mut harden_mounts = prepared.mounts.clone();
+        if !prepared.filesystem_default_deny {
+            for path in [
+                "/usr",
+                "/bin",
+                "/sbin",
+                "/lib",
+                "/lib64",
+                "/etc",
+                "/run/systemd/resolve",
+                "/run/NetworkManager",
+                "/run/resolvconf",
+            ] {
+                harden_mounts.push(incog_domain::sandbox::MountSpec {
+                    host: path.into(),
+                    target: path.into(),
+                    read_only: true,
+                });
+            }
+        }
         crate::harden::push_harden_env(
             &mut cmd,
             Path::new(&home),
-            &prepared.mounts,
+            &harden_mounts,
             prepared.enforce_landlock,
             prepared.enforce_seccomp,
         );
@@ -268,10 +303,7 @@ pub fn run_interactive(
     for arg in &command.args {
         cmd.arg(arg);
     }
-    if !command.non_interactive
-        && command.args.is_empty()
-        && std::io::stdout().is_terminal()
-    {
+    if !command.non_interactive && command.args.is_empty() && std::io::stdout().is_terminal() {
         // Shell was invoked without `-i`; add if it looks like a typical shell path.
         let base = Path::new(&command.program)
             .file_name()
@@ -293,6 +325,15 @@ pub fn run_interactive(
         .map_err(|e| SandboxError::ExecutionFailed(e.to_string()))?;
     let pid = child.id();
     if let Some(ref session_id) = prepared.session_id {
+        let tracked = incog_storage::SessionStore::open_default()
+            .and_then(|store| store.set_supervisor_pid(session_id, pid));
+        if let Err(err) = tracked {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(SandboxError::ExecutionFailed(format!(
+                "cannot track sandbox: {err}"
+            )));
+        }
         let _ = incog_storage::write_supervisor_pid(session_id, pid);
         if prepared.ephemeral {
             let pid_file = prepared.home.join(".incog-supervisor-pid");
@@ -372,12 +413,58 @@ fn ensure_cwd_visible(cmd: &mut Command, cwd: &Path, prepared: &PreparedSandbox)
     }
 }
 
-fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox) {
+/// Fixed in-sandbox path for a forwarded agent (host layout is not exposed).
+pub const SANDBOX_SSH_AUTH_SOCK: &str = "/run/incog/ssh-auth.sock";
+
+/// Bind the host SSH agent socket read-only at a fixed path (FR-090, AC-010).
+///
+/// Only called when the policy sets `allow_ssh_agent`. Connecting to a unix
+/// socket does not need a writable mount, so `--ro-bind` is enough. Must run
+/// after `apply_sandbox_env`, which unsets `SSH_AUTH_SOCK`.
+fn forward_ssh_agent(cmd: &mut Command) {
+    let Some(host_sock) = host_ssh_agent_socket() else {
+        eprintln!(
+            "warning: policy allows the SSH agent, but SSH_AUTH_SOCK is not set to a socket on the host"
+        );
+        return;
+    };
+    cmd.arg("--ro-bind")
+        .arg(&host_sock)
+        .arg(SANDBOX_SSH_AUTH_SOCK);
+    cmd.arg("--setenv")
+        .arg("SSH_AUTH_SOCK")
+        .arg(SANDBOX_SSH_AUTH_SOCK);
+}
+
+fn host_ssh_agent_socket() -> Option<PathBuf> {
+    use std::os::unix::fs::FileTypeExt;
+    let raw = std::env::var_os("SSH_AUTH_SOCK").filter(|v| !v.is_empty())?;
+    let path = std::fs::canonicalize(raw).ok()?;
+    let is_socket = std::fs::metadata(&path)
+        .map(|m| m.file_type().is_socket())
+        .unwrap_or(false);
+    is_socket.then_some(path)
+}
+
+/// Whether the sandbox may share the host terminal session.
+///
+/// `bwrap --new-session` detaches the sandbox from the controlling tty, which
+/// blocks TIOCSTI keystroke injection but also disables job control (Ctrl-Z,
+/// `fg`, `bg`) in interactive shells (AC-012). Interactive sessions keep the
+/// tty only when `incog-exec` runs inside, because it installs a mandatory
+/// seccomp guard against TIOCSTI/TIOCLINUX instead.
+fn shares_host_tty(interactive_tty: bool, exec_helper_in_sandbox: bool) -> bool {
+    interactive_tty && exec_helper_in_sandbox
+}
+
+fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox, new_session: bool) {
     cmd.arg("--unshare-user-try");
     cmd.arg("--unshare-pid");
     cmd.arg("--unshare-ipc");
     cmd.arg("--die-with-parent");
-    cmd.arg("--new-session");
+    if new_session {
+        cmd.arg("--new-session");
+    }
 
     if prepared.network_disabled {
         cmd.arg("--unshare-net");
@@ -404,9 +491,7 @@ fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox) {
 fn apply_mounts(cmd: &mut Command, mounts: &[&incog_domain::sandbox::MountSpec]) {
     for mount in mounts {
         if mount.read_only {
-            cmd.arg("--ro-bind")
-                .arg(&mount.host)
-                .arg(&mount.target);
+            cmd.arg("--ro-bind").arg(&mount.host).arg(&mount.target);
         } else {
             cmd.arg("--bind").arg(&mount.host).arg(&mount.target);
         }
@@ -432,4 +517,3 @@ fn ro_bind_if_exists(cmd: &mut Command, path: &str) {
         cmd.arg("--ro-bind").arg(path).arg(path);
     }
 }
-

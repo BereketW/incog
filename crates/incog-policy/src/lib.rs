@@ -5,7 +5,7 @@ mod loader;
 mod paths;
 mod toml_policy;
 
-pub use config::{IncogConfig, config_path, load_config};
+pub use config::{config_path, load_config, IncogConfig};
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -32,9 +32,7 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
 
     let filesystem_default_deny = policy.filesystem_default == FilesystemDefault::Deny;
     let mut mounts = build_mounts(&expanded, filesystem_default_deny)?;
-    if filesystem_default_deny {
-        append_working_directory_mount(&mut mounts)?;
-    }
+    append_working_directory_mount(&mut mounts)?;
     validate_mounts_exist(&mounts, filesystem_default_deny)?;
 
     Ok(SandboxPlan {
@@ -57,7 +55,7 @@ fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAcces
     for rule in &policy.filesystem_rules {
         let expanded = expand_policy_path(&rule.path);
         let canonical = if rule.access != FilesystemAccess::Deny {
-            if is_well_known_system_root(&expanded) {
+            if is_well_known_system_root(&expanded) && expanded.exists() {
                 expanded.clone()
             } else {
                 match canonicalize_for_policy(&expanded) {
@@ -74,7 +72,9 @@ fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAcces
     Ok(out)
 }
 
-fn validate_no_conflicts(rules: &[(std::path::PathBuf, FilesystemAccess)]) -> Result<(), DomainError> {
+fn validate_no_conflicts(
+    rules: &[(std::path::PathBuf, FilesystemAccess)],
+) -> Result<(), DomainError> {
     let mut seen: HashMap<&std::path::Path, FilesystemAccess> = HashMap::new();
     for (path, access) in rules {
         if let Some(prev) = seen.insert(path.as_path(), *access) {
@@ -91,17 +91,34 @@ fn validate_no_conflicts(rules: &[(std::path::PathBuf, FilesystemAccess)]) -> Re
     Ok(())
 }
 
-fn is_well_known_system_root(path: &PathBuf) -> bool {
+fn is_well_known_system_root(path: &std::path::Path) -> bool {
     matches!(
         path.to_str(),
-        Some("/bin") | Some("/usr") | Some("/lib") | Some("/lib64") | Some("/etc") | Some("/sbin")
+        Some("/bin")
+            | Some("/usr")
+            | Some("/lib")
+            | Some("/lib64")
+            | Some("/etc")
+            | Some("/sbin")
+            | Some("/etc/passwd")
+            | Some("/etc/group")
+            | Some("/etc/nsswitch.conf")
+            | Some("/etc/ld.so.cache")
+            | Some("/etc/localtime")
+            | Some("/etc/ssl")
     )
 }
 
-fn optional_system_path(path: &PathBuf) -> bool {
+fn optional_system_path(path: &std::path::Path) -> bool {
     matches!(
         path.to_str(),
-        Some("/lib64") | Some("/sbin") | Some("/usr/sbin")
+        Some("/lib64")
+            | Some("/sbin")
+            | Some("/usr/sbin")
+            | Some("/etc/ld.so.cache")
+            | Some("/etc/localtime")
+            | Some("/etc/ssl")
+            | Some("/etc/nsswitch.conf")
     )
 }
 
@@ -178,7 +195,10 @@ fn validate_mounts_exist(mounts: &[MountSpec], strict: bool) -> Result<(), Domai
 }
 
 /// Ensure a deny rule does not overlap an allowed mount (fail closed on ambiguity).
-pub fn validate_deny_vs_mounts(policy: &SecurityPolicy, plan: &SandboxPlan) -> Result<(), DomainError> {
+pub fn validate_deny_vs_mounts(
+    policy: &SecurityPolicy,
+    plan: &SandboxPlan,
+) -> Result<(), DomainError> {
     for rule in &policy.filesystem_rules {
         if rule.access != FilesystemAccess::Deny {
             continue;
@@ -224,8 +244,8 @@ mod tests {
             no_new_privileges: true,
             allow_ssh_agent: false,
             sanitize_host_env: true,
-            enforce_landlock: false,
-            enforce_seccomp: false,
+            enforce_landlock: incog_domain::policy::HardeningMode::Off,
+            enforce_seccomp: incog_domain::policy::HardeningMode::Off,
         };
         assert!(compile_policy(&policy).is_err());
     }
