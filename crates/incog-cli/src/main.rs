@@ -1,7 +1,9 @@
 mod desktop;
 mod diagnostics;
+mod kitty;
 mod picker;
 mod term_ui;
+mod window;
 
 use std::ffi::OsString;
 
@@ -32,6 +34,10 @@ Terminal scrollback, swap, backups, and other host logs are outside Incog's cont
 #[derive(Parser)]
 #[command(name = "incog", version = VERSION, about = "Terminal session isolation and privacy")]
 struct Cli {
+    /// Open in a new terminal window that shows the Incog icon in the dock
+    #[arg(long, global = true)]
+    window: bool,
+
     /// Ephemeral / incognito session
     #[arg(long, global = true)]
     temporary: bool,
@@ -316,6 +322,9 @@ fn main() {
         .init();
 
     let cli = Cli::parse();
+    if cli.window {
+        open_in_window();
+    }
     wire_incog_exec_env();
     if matches!(
         cli.command,
@@ -866,6 +875,32 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
     match outcome {
         Ok(result) => std::process::exit(result.exit_code),
         Err(err) => die_core(err),
+    }
+}
+
+fn open_in_window() -> ! {
+    // The icon comes from the launcher entry (matched by app id): install it on
+    // first use, and rewrite it so it matches this binary and version.
+    if let Err(err) = desktop::install(&profile_names()) {
+        eprintln!("warning: could not install the launcher entry for the icon: {err}");
+    }
+    let args = window::args_without_window_flag(std::env::args());
+    match window::open(&args) {
+        Ok((term, true)) => {
+            eprintln!("opened in a new {term} window");
+            std::process::exit(0);
+        }
+        Ok((term, false)) => {
+            eprintln!(
+                "opened in a new {term} window ({term} cannot set a per-window icon; \
+                 kitty, wezterm, foot or alacritty can)"
+            );
+            std::process::exit(0);
+        }
+        Err(err) => {
+            eprintln!("error: {err}");
+            std::process::exit(1);
+        }
     }
 }
 

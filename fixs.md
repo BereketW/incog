@@ -305,6 +305,20 @@ ruleset = ruleset.add_rules(path_beneath_rules(path, ro_access))?;
 
 ---
 
+## 12. Sandboxes could reach host abstract unix sockets — Critical
+
+- [x] **Where:** `crates/incog-sandbox/src/harden.rs` (`apply_scope`), `bubblewrap/launch.rs` (`INCOG_SCOPE`)
+- **Problem:** policies without `--unshare-net` (`private`, `standard`, `ephemeral`) share the host network
+  namespace, which includes abstract unix sockets. Sandboxed code could connect to kitty's remote-control socket
+  (`@kitty-PID`, enabled by `allow_remote_control socket-only`) and `send-text` into unsandboxed host windows, or
+  reach Xwayland's abstract X11 socket. Verified: a `private` session connected to `@kitty-PID`.
+- **Fix:** `incog-exec` applies a Landlock ruleset scoping `AbstractUnixSocket` and `Signal` (ABI 6, Linux 6.12+)
+  in every sandbox. Sockets and signals inside the sandbox still work. Best effort on older kernels.
+- **Test:** `acceptance_regressions::host_abstract_unix_sockets_are_unreachable` (binds a host abstract socket,
+  asserts `private` and `standard` sessions get `EPERM`).
+
+---
+
 ## Suggested order
 
 1. #1 (kill) and #2 (codex auth mount): small, isolated, high impact.

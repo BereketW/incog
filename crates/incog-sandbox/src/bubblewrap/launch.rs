@@ -257,6 +257,7 @@ pub fn run_interactive(
                 .arg(crate::harden::ENV_TTY_GUARD)
                 .arg("1");
         }
+        cmd.arg("--setenv").arg(crate::harden::ENV_SCOPE).arg("1");
         cmd.arg("--setenv")
             .arg("INCOG_LANDLOCK_REQUIRED")
             .arg(if prepared.landlock_required { "1" } else { "0" });

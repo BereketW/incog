@@ -1,6 +1,7 @@
 //! Desktop launcher: an "Incog" entry in the app grid with the Incog mark and
 //! one right-click action per profile (freedesktop Desktop Entry spec).
-//! `Terminal=true` lets the desktop open each action in the user's terminal.
+//! Each action opens a terminal window with app id `dev.incog.Incog` (`--window`),
+//! so the desktop shows those windows with the Incog icon.
 
 use std::path::{Path, PathBuf};
 
@@ -63,25 +64,27 @@ pub fn render(exe: &Path, profiles: &[String]) -> String {
          GenericName=Private terminal session\n\
          Comment=Open an incognito or profile terminal session\n\
          Icon=incog\n\
-         Exec={exe} pick\n\
-         Terminal=true\n\
+         Exec={exe} --window pick\n\
+         Terminal=false\n\
+         StartupWMClass={class}\n\
          Categories=System;TerminalEmulator;Security;\n\
          Keywords=incognito;sandbox;profile;bubblewrap;terminal;\n\
          Actions={};\n",
-        actions.join(";")
+        actions.join(";"),
+        class = crate::window::WINDOW_CLASS
     );
     s.push_str(&format!(
-        "\n[Desktop Action incognito]\nName=New incognito terminal\nExec={exe} --temporary\n"
+        "\n[Desktop Action incognito]\nName=New incognito terminal\nExec={exe} --window --temporary\n"
     ));
     for (i, p) in profiles.iter().enumerate() {
         s.push_str(&format!(
-            "\n[Desktop Action profile-{}]\nName={p}\nExec={exe} --profile {}\n",
+            "\n[Desktop Action profile-{}]\nName={p}\nExec={exe} --window --profile {}\n",
             i + 1,
             exec_arg(p)
         ));
     }
     s.push_str(&format!(
-        "\n[Desktop Action restricted]\nName=Restricted terminal (untrusted code)\nExec={exe} --policy restricted\n"
+        "\n[Desktop Action restricted]\nName=Restricted terminal (untrusted code)\nExec={exe} --window --policy restricted\n"
     ));
     s
 }
@@ -157,9 +160,9 @@ mod tests {
         assert!(s.contains("Actions=incognito;profile-1;profile-2;restricted;\n"));
         assert!(s.contains("[Desktop Action profile-2]\nName=my_home\n"));
         assert!(s.contains(
-            "[Desktop Action profile-1]\nName=work\nExec=\"/usr/bin/incog\" --profile \"work\"\n"
+            "[Desktop Action profile-1]\nName=work\nExec=\"/usr/bin/incog\" --window --profile \"work\"\n"
         ));
-        assert!(s.contains("Terminal=true"));
+        assert!(s.contains("Terminal=false\nStartupWMClass=dev.incog.Incog\n"));
         assert!(s.contains("Icon=incog"));
     }
 }

@@ -12,12 +12,17 @@ const ENV_LANDLOCK_RO: &str = "INCOG_LANDLOCK_RO";
 const ENV_SECCOMP: &str = "INCOG_SECCOMP";
 /// Set when the sandbox shares the host terminal session (no `--new-session`).
 pub const ENV_TTY_GUARD: &str = "INCOG_TTY_GUARD";
+/// Set for every sandbox: Landlock scopes for abstract unix sockets and signals.
+pub const ENV_SCOPE: &str = "INCOG_SCOPE";
 
 /// Called from `incog-exec` immediately before `execvp`.
 pub fn apply_from_environment() -> Result<(), String> {
     // Never best-effort: without it a shared tty allows keystroke injection.
     if std::env::var(ENV_TTY_GUARD).as_deref() == Ok("1") {
         apply_tty_guard().map_err(|e| format!("terminal injection guard: {e}"))?;
+    }
+    if std::env::var(ENV_SCOPE).as_deref() == Ok("1") {
+        apply_scope()?;
     }
     if std::env::var(ENV_LANDLOCK).as_deref() == Ok("1") {
         let rw = parse_path_list(std::env::var(ENV_LANDLOCK_RW).ok().as_deref());
@@ -36,6 +41,27 @@ pub fn apply_from_environment() -> Result<(), String> {
             }
             eprintln!("warning: seccomp not applied: {e}");
         }
+    }
+    Ok(())
+}
+
+/// Without network isolation the sandbox shares the host's abstract unix socket
+/// namespace: it could connect to e.g. a terminal's remote-control socket
+/// (kitty `@kitty-PID`) or Xwayland and type into host windows. Landlock ABI 6+
+/// (Linux 6.12) scopes both abstract sockets and signals to the sandbox.
+/// Older kernels: best effort, the rest of the sandbox still applies.
+fn apply_scope() -> Result<(), String> {
+    use landlock::{CompatLevel, Compatible, RulesetStatus, Scope};
+    let status = Ruleset::default()
+        .set_compatibility(CompatLevel::BestEffort)
+        .scope(Scope::AbstractUnixSocket | Scope::Signal)
+        .and_then(|r| r.create())
+        .and_then(|r| r.restrict_self())
+        .map_err(|e| format!("landlock scope: {e}"))?;
+    if status.ruleset == RulesetStatus::NotEnforced
+        && std::env::var("INCOG_SCOPE_REQUIRED").as_deref() == Ok("1")
+    {
+        return Err("kernel lacks Landlock scopes (Linux 6.12+ needed)".into());
     }
     Ok(())
 }

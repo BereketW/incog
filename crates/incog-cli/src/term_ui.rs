@@ -26,6 +26,7 @@ enum Graphics {
 /// Shows the indicator for the lifetime of the value; dropping it restores the title.
 pub struct Indicator {
     title_pushed: bool,
+    _kitty: Option<crate::kitty::KittyStyle>,
 }
 
 impl Indicator {
@@ -34,6 +35,7 @@ impl Indicator {
         if !err.is_terminal() || std::env::var_os("INCOG_NO_INDICATOR").is_some() {
             return Self {
                 title_pushed: false,
+                _kitty: None,
             };
         }
         let mut out = Vec::new();
@@ -45,7 +47,13 @@ impl Indicator {
         }
         let _ = err.write_all(&out);
         let _ = err.flush();
-        Self { title_pushed: true }
+        let kitty = interactive_shell
+            .then(|| crate::kitty::KittyStyle::apply(kind))
+            .flatten();
+        Self {
+            title_pushed: true,
+            _kitty: kitty,
+        }
     }
 }
 

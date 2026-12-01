@@ -44,8 +44,10 @@ Prompt badge: `󱦰 personal` or `󱦰 incognito` (Powerlevel10k segment + `INCO
 ## Knowing where you are, and switching
 
 - **Inside a session** the prompt starts with a coloured badge (orange `incognito`, blue for a profile name), the terminal tab is titled `incog: NAME · ~/dir`, and a one-line banner with the Incog mark is shown at start. Terminals that draw images (kitty, WezTerm, Ghostty, iTerm2) show the mark as a picture. Set `INCOG_NO_INDICATOR=1` to turn the banner and title off.
+- **In kitty** (remote control on, the default `allow_remote_control socket-only` is enough) your own window changes while the session runs: the Incog logo appears in the top-right corner, the tab turns orange (incognito) or blue (profile), and the background takes a slight tint. All three go back when you exit. Only that window is touched.
+- **`--window`** opens the session in a new terminal window that the desktop shows with the **Incog icon** in the dock and Alt+Tab, grouped apart from your normal terminals: `incog --window --profile work`, `incognito --window`. On Wayland a window's icon is fixed when it opens, so this is the only way to get the real icon. Works with kitty, WezTerm, foot and Alacritty; GNOME Terminal, Ptyxis and Konsole open the window with their own icon.
 - **Ctrl+Alt+I** (with the shell helpers sourced) opens a menu: incognito, each profile, restricted, a new profile, doctor. The same menu is `incog pick`.
-- **App launcher:** `incog desktop install` adds "Incog" with its icon to your desktop's app grid. Right-click it for one entry per profile; each opens a terminal already in that session. Profiles you create or delete later are added or removed automatically. `incog desktop remove` takes it out again.
+- **App launcher:** `incog desktop install` adds "Incog" with its icon to your desktop's app grid. Right-click it for one entry per profile; each opens a new Incog-icon window (`--window`) already in that session. On GNOME, new apps go to the last page of the grid: press Super and type `incog` to find it. Profiles you create or delete later are added or removed automatically. `incog desktop remove` takes it out again.
 
 Icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).
 

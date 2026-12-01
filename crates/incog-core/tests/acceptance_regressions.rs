@@ -407,3 +407,37 @@ fn profile_ssh_agent_switch_forwards_but_never_widens_restricted() {
     success(f.run(&["profile", "update", "work", "--no-ssh-agent"]));
     success(run("work", None, none));
 }
+
+/// A sandbox without its own network namespace must not reach host abstract
+/// unix sockets (kitty remote control, Xwayland): that would let it type into
+/// host terminal windows. Requires Landlock ABI 6 (Linux 6.12+).
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn host_abstract_unix_sockets_are_unreachable() {
+    use std::os::linux::net::SocketAddrExt;
+    if incog_sandbox::landlock::abi_version().unwrap_or(0) < 6 {
+        eprintln!("skip: kernel lacks Landlock scopes");
+        return;
+    }
+    let f = Fixture::new();
+    let name = format!("incog-test-{}", std::process::id());
+    let addr = std::os::unix::net::SocketAddr::from_abstract_name(name.as_bytes()).unwrap();
+    let _listener = std::os::unix::net::UnixListener::bind_addr(&addr).unwrap();
+    let probe = format!(
+        "python3 -c \"import socket,sys\ns=socket.socket(socket.AF_UNIX)\n\
+         try:\n  s.connect('\\0{name}')\nexcept PermissionError:\n  sys.exit(0)\nsys.exit(9)\""
+    );
+    for policy in ["private", "standard"] {
+        let out = f
+            .command()
+            .args(["--policy", policy, "run", "--", "/bin/sh", "-c", &probe])
+            .output()
+            .unwrap();
+        assert!(
+            out.status.success(),
+            "{policy}: sandbox reached a host abstract socket (exit {:?}): {}",
+            out.status.code(),
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+}
