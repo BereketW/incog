@@ -1,3 +1,13 @@
+incog (0.1.3-1) unstable; urgency=high
+
+  * Oh My Zsh / Powerlevel10k load in copied-shell profiles after the first
+    session; ~/.p10k.zsh is shared read-only (no configuration wizard).
+  * Opt-in [shell] incognito_theme: host theme and plugins in incognito
+    without the host .zshrc.
+  * Includes 0.1.2, which was not published separately.
+
+ -- Incog Contributors <incog@example.com>  Tue, 01 Dec 2026 21:16:21 +0300
+
 incog (0.1.2-1) unstable; urgency=high
 
   * Security: block sandboxes from host abstract unix sockets (e.g. kitty

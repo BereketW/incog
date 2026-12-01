@@ -32,9 +32,9 @@ The installer downloads `incog-<arch>-unknown-linux-gnu.tar.gz` from the latest 
 | `~/.local/share/incog/policies/` | Bundled policies |
 | `~/.local/share/incog/integrations/` | Shell helpers |
 
-Options: `INCOG_PREFIX=/opt/incog` (install elsewhere), `INCOG_VERSION=v0.1.2` (pin a version). `INCOG_EXEC` is not needed: `incog` finds `incog-exec` next to itself.
+Options: `INCOG_PREFIX=/opt/incog` (install elsewhere), `INCOG_VERSION=v0.1.3` (pin a version). `INCOG_EXEC` is not needed: `incog` finds `incog-exec` next to itself.
 
-A `.deb` is attached to each release as well: `sudo apt install ./incog_0.1.2-1_amd64.deb`.
+A `.deb` is attached to each release as well: `sudo apt install ./incog_0.1.3-1_amd64.deb`.
 
 To uninstall (keeps your profiles and session database in `~/.local/share/incog`):
 
@@ -84,7 +84,7 @@ Copy `config.toml.example` to `~/.config/incog/config.toml` when you add global 
 
 ```bash
 ./scripts/build-deb.sh
-sudo apt install ../incog_0.1.2-1_$(dpkg --print-architecture).deb
+sudo apt install ../incog_0.1.3-1_$(dpkg --print-architecture).deb
 ```
 
 Requires `bubblewrap` (pulled in as a dependency).
