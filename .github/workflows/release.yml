@@ -1,0 +1,85 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    strategy:
+      fail-fast: true
+      matrix:
+        # 22.04 runners (glibc 2.35) so binaries run on Debian 12, Ubuntu 22.04+ and newer.
+        runner: [ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches Cargo version
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)"
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "tag ${GITHUB_REF_NAME} does not match Cargo.toml version ${version}" >&2
+            exit 1
+          fi
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bubblewrap libseccomp-dev debhelper pkg-config
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Unit tests
+        run: cargo test --workspace --locked
+
+      - name: Package tarball
+        run: ./scripts/package-release.sh
+
+      - name: Smoke test installer against the built tarball
+        run: |
+          INCOG_DOWNLOAD_URL="file://${PWD}/dist" INCOG_PREFIX="${RUNNER_TEMP}/prefix" sh ./install.sh
+          "${RUNNER_TEMP}/prefix/bin/incog" policy list | grep -qx restricted
+
+      - name: Build .deb
+        run: |
+          # Rust comes from rustup, not the apt cargo/rustc in Build-Depends.
+          ./scripts/build-deb.sh -d
+          mv ../incog_*.deb dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.runner }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="docs/development/release-notes-${GITHUB_REF_NAME#v}.md"
+          [ -f "$notes" ] || notes=/dev/null
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --draft \
+            --title "Incog ${GITHUB_REF_NAME}" \
+            --notes-file "$notes"

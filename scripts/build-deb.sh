@@ -15,7 +15,8 @@ need cargo
 
 chmod +x debian/rules
 export DEB_BUILD_OPTIONS=nocheck
-dpkg-buildpackage -b -us -uc
+# Extra args go to dpkg-buildpackage, e.g. -d when Rust comes from rustup, not apt.
+dpkg-buildpackage -b -us -uc "$@"
 
 echo
 echo "Built:"

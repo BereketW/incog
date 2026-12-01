@@ -10,20 +10,52 @@
 
 Unprivileged user namespaces must be enabled (default on most desktop distros). Run `incog doctor` to verify.
 
-## Build from source (recommended for development)
+## Prebuilt release (recommended)
 
 ```bash
-cd incog
+curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh
+```
+
+Or download and read it first:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/BereketW/incog/main/install.sh
+less install.sh
+sh install.sh
+```
+
+The installer downloads `incog-<arch>-unknown-linux-gnu.tar.gz` from the latest GitHub release, checks its SHA-256, and installs into `~/.local`:
+
+| Path | Contents |
+|------|----------|
+| `~/.local/bin/incog`, `incog-exec` | Binaries (libseccomp linked in; only glibc + `bwrap` needed) |
+| `~/.local/share/incog/policies/` | Bundled policies |
+| `~/.local/share/incog/integrations/` | Shell helpers |
+
+Options: `INCOG_PREFIX=/opt/incog` (install elsewhere), `INCOG_VERSION=v0.1.0` (pin a version). `INCOG_EXEC` is not needed: `incog` finds `incog-exec` next to itself.
+
+A `.deb` is attached to each release as well: `sudo apt install ./incog_0.1.0-1_amd64.deb`.
+
+To uninstall (keeps your profiles and session database in `~/.local/share/incog`):
+
+```bash
+rm ~/.local/bin/incog ~/.local/bin/incog-exec
+rm -r ~/.local/share/incog/policies ~/.local/share/incog/integrations ~/.local/share/doc/incog
+```
+
+## Build from source
+
+```bash
+git clone https://github.com/BereketW/incog && cd incog
+sudo apt install libseccomp-dev   # build dependency
 cargo build --release --bins
 install -m755 target/release/incog target/release/incog-exec ~/.local/bin/
-export INCOG_EXEC="$HOME/.local/bin/incog-exec"
 ```
 
 Add to `~/.zshrc` or `~/.bashrc`:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
-export INCOG_EXEC="$HOME/.local/bin/incog-exec"
 source /path/to/incog/integrations/zsh/incog.zsh   # or bash/fish
 ```
 

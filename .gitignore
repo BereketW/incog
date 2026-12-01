@@ -6,3 +6,11 @@
 /.vscode/
 *.swp
 .DS_Store
+# Release packaging output
+/dist/
+# dpkg-buildpackage output
+/debian/.debhelper/
+/debian/debhelper-build-stamp
+/debian/files
+/debian/*.substvars
+/debian/incog/

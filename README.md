@@ -8,16 +8,16 @@ Bare `incog` uses a temporary home. `--policy standard` explicitly opts into you
 
 ## Quick start
 
-**Requirements:** Linux, [Bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`), Rust 1.75+ (to build).
+**Requirements:** Linux (x86_64 or aarch64, glibc 2.35+) and [Bubblewrap](https://github.com/containers/bubblewrap) (`sudo apt install bubblewrap`).
 
 ```bash
-git clone https://github.com/BereketW/incog && cd incog
-cargo build --release --bins
-export PATH="$PWD/target/release:$PATH"
-export INCOG_EXEC="$PWD/target/release/incog-exec"
+curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh
+```
 
-# Shell helpers (zsh example)
-source integrations/zsh/incog.zsh
+This installs `incog` and `incog-exec` to `~/.local/bin` after verifying the release checksum. It does not edit your shell rc. Optionally add the shell helpers (`incognito`, `incog-profile`):
+
+```bash
+source ~/.local/share/incog/integrations/zsh/incog.zsh   # or bash/incog.bash, fish/incog.fish
 
 incog doctor
 incognito                    # ephemeral session at current directory
@@ -25,7 +25,7 @@ incog profile create work
 incog-profile work
 ```
 
-See [docs/user/install.md](docs/user/install.md) and [docs/user/guide.md](docs/user/guide.md). Release: [docs/development/release-0.1.0.md](docs/development/release-0.1.0.md).
+Prefer to read the installer first, or build from source? See [docs/user/install.md](docs/user/install.md) and [docs/user/guide.md](docs/user/guide.md). Release: [docs/development/release-0.1.0.md](docs/development/release-0.1.0.md).
 
 ## Documentation
 
