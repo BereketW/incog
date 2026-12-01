@@ -119,7 +119,7 @@ See checklist; acceptance tests in `acceptance_m1_m3.rs` (ignored by default; `-
 - Root [README.md](../../README.md), [docs/user/](../user/) install guide, user guide, threat model, compatibility matrix
 - `scripts/install-release.sh`, `cargo install` paths documented
 - GitHub Actions CI (fmt, clippy, tests, `incog doctor` smoke; sandbox acceptance optional job)
-- Session-start **warnings** when policy requests Landlock/seccomp but the kernel cannot apply them (AC-013)
+- Required Landlock/seccomp fail closed; explicit best-effort policies warn when unavailable (AC-013)
 - Formal Debian package maintenance still optional; install via build script or `cargo install`
 
 ---
@@ -151,3 +151,4 @@ Hosts without user namespaces: unit tests pass; sandbox acceptance tests stay **
 - [SRS](../../srs.md) · [SAD](../../sad.md)
 - [Implementation checklist](./implementation-checklist.md)
 - [Example profile TOML](../examples/profile-work.toml)
+Profile advisory locks now live in the application data `locks/` directory and are released by the kernel; persistent lock files are harmless. Landlock detection uses the create-ruleset version syscall.

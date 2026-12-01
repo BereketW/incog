@@ -71,4 +71,4 @@ cargo install --path crates/incog-sandbox --bin incog-exec --force
 
 - [ ] Smoke test on a clean Ubuntu VM: `apt install bubblewrap`, install `.deb` or script, `incognito`, `incog-profile test`
 - [ ] Update default branch CI badge in README (optional)
-- [ ] File follow-ups: formal signed `.deb` repo, FR-093 plugins, clippy `-D warnings`
+- [ ] File follow-ups: formal signed `.deb` repo, FR-093 plugins

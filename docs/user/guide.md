@@ -6,6 +6,10 @@
 - **Profile** (`incog-profile NAME`) — persistent managed identity: separate home, git config, optional Claude/Codex trees, credentials.
 - **Policy** — filesystem and network rules (`private`, `restricted`, …). Default: `private`.
 
+Bare `incog` and unprofiled `incog run` use a temporary home by default. `incog --policy standard` explicitly uses your real home with write access. Private sessions refuse implicit mounts that expose host identity stores, including starting from your whole home directory; start inside a project instead.
+
+The launch directory is writable unless an explicit policy mount already makes it read-only. Imported Claude workspace mounts are read-only; when the same directory is the launch directory, the launch-directory grant takes precedence and it is writable.
+
 ## Everyday commands
 
 ```bash
@@ -37,6 +41,17 @@ Prompt badge: `󱦰 personal` or `󱦰 incognito` (Powerlevel10k segment + `INCO
 - Import host sessions: `incog integrations import claude --profile NAME --from host --full`.
 - Host project paths listed in Claude `projects/` are **read-only** mounted at the same absolute path (not whole `$HOME`).
 
+## SSH agent in profiles
+
+Off by default (AC-010). To use your host agent for `git push` / `ssh` in a profile:
+
+```bash
+incog profile create work --ssh-agent        # or, for an existing profile:
+incog profile update work --ssh-agent        # --no-ssh-agent to turn it off
+```
+
+The agent socket is mounted read-only at `/run/incog/ssh-auth.sock` and `SSH_AUTH_SOCK` points there. Your private keys stay in the host agent; code in the session can *use* them while the session runs but cannot read them. Under default-deny policies such as `restricted`, the profile switch is ignored with a warning; only `allow_ssh_agent = true` in the policy itself can enable it there.
+
 ## Policies
 
 ```bash
@@ -45,7 +60,7 @@ incog policy show restricted
 incog --policy restricted --temporary
 ```
 
-`restricted` disables network and enables Landlock/seccomp when the kernel supports them. If not, Incog prints a **warning** at session start (AC-013).
+`restricted` disables network and requires Landlock and seccomp. If either cannot be applied, the session fails before the payload runs. Custom policies can use `landlock = "best_effort"` or `seccomp = "best_effort"` to allow a warning and reduced hardening, or `"off"` to disable it. Legacy `true` means `"required"`; `false` means `"off"`. Restricted system configuration mounts are limited to account, loader, timezone, and certificate files.
 
 ## Recovery
 

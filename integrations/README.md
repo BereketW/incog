@@ -21,6 +21,8 @@ incog profile update work --no-claude
 incog profile update work --no-codex
 ```
 
+SSH agent forwarding is opt-in per profile: `incog profile update work --ssh-agent` (see the [user guide](../docs/user/guide.md#ssh-agent-in-profiles)).
+
 ## Shell snippets
 
 | Shell | File |
@@ -55,6 +57,6 @@ source /path/to/incog/integrations/fish/incog.fish
 | FR-087 | Claude Code adapter + docs |
 | FR-088 | Codex adapter + docs |
 | FR-089 | Git adapter (existing) |
-| FR-090 | SSH agent policy + probe |
+| FR-090 | SSH agent: per-profile `--ssh-agent` or policy `allow_ssh_agent`, + probe |
 | FR-091 | `incog integrations list` |
 | FR-092 | Separate dirs per profile home |

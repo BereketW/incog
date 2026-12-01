@@ -32,9 +32,8 @@ incog/
 ├── docs/
 │   ├── architecture/
 │   ├── development/
-│   └── user-guide/
+│   └── user/
 ├── tests/
 │   ├── integration/
 │   ├── security/
-│   └── compatibility/
 └── scripts/

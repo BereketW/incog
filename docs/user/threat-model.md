@@ -28,7 +28,7 @@ Incog helps **separate identities and shrink accidental data mixing** on a singl
 
 1. **Over-mounted host paths** — importing Claude projects or shell config can expose host trees. Prefer narrow profiles.
 2. **Writable cwd** — starting a session in a host repo gives write access to that directory under `private` policy.
-3. **Degraded hardening** — Landlock/seccomp unavailable: Incog **warns** and falls back to mount-only isolation (AC-013).
+3. **Degraded hardening** — only explicitly best-effort policies may warn and continue without Landlock/seccomp. The bundled `restricted` policy fails closed.
 4. **Stale sessions** — use `incog recover` and `incog close --all` so locks and temp dirs do not block profiles.
 
 ## Recommendations
@@ -36,3 +36,6 @@ Incog helps **separate identities and shrink accidental data mixing** on a singl
 - Use **`restricted`** for untrusted code; **`private`** for daily dev with integrations.
 - Keep **secrets** in profile credential imports or profile-local tool login, not in shell rc copies.
 - Run `incog doctor` after kernel or distro upgrades.
+## Default home and project access
+
+Bare `incog` uses a disposable home. Only `--policy standard` without `--temporary` or a profile opts into a writable real home. The launch project directory remains writable, even if imported Claude metadata also names it as a read-only workspace. Start outside that project to retain its read-only import. Host tool mounts contain individual executables and dedicated npm packages; host Claude/Codex authentication directories are not mounted automatically.

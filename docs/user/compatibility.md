@@ -26,8 +26,8 @@ CI runs on **ubuntu-latest** with `apt install bubblewrap`.
 
 | Feature | Used when | If missing |
 |---------|-----------|------------|
-| Landlock | `restricted` policy (`landlock = true`) | Warning at session start; mounts only |
-| seccomp | `restricted` (`seccomp = true`) | Warning at session start |
+| Landlock | `restricted` policy (`landlock = "required"`) | Session rejected; best-effort custom policies warn |
+| seccomp | `restricted` (`seccomp = "required"`) | Session rejected; best-effort custom policies warn |
 | Network namespace | `network.mode = disabled` | Enforced via `bwrap --unshare-net` |
 
 Run `incog doctor` for Landlock ABI and seccomp probes.
