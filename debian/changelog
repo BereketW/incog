@@ -1,5 +1,16 @@
+incog (0.1.1-1) unstable; urgency=medium
+
+  * Security hardening from the v0.1.0 review: process termination, no host
+    Codex credentials, narrow tool mounts, ephemeral default home, Landlock
+    Execute grants, fail-closed hardening, lifecycle and cleanup fixes.
+  * Job control in interactive sessions with a TIOCSTI/TIOCLINUX guard.
+  * Working SSH agent forwarding and a per-profile --ssh-agent switch.
+  * Prebuilt releases and a one-line installer.
+
+ -- Incog Contributors <incog@example.com>  Tue, 01 Dec 2026 18:18:19 +0300
+
 incog (0.1.0-1) unstable; urgency=medium
 
   * Initial public beta: bubblewrap sessions, profiles, policies, integrations.
 
- -- Incog Contributors <incog@example.com>  Mon, 01 Dec 2026 12:00:00 +0000
+ -- Incog Contributors <incog@example.com>  Tue, 01 Dec 2026 12:00:00 +0000

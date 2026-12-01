@@ -21,4 +21,4 @@ dpkg-buildpackage -b -us -uc "$@"
 echo
 echo "Built:"
 ls -1 "${ROOT}/.."/*.deb 2>/dev/null || ls -1 "${ROOT}"/*.deb 2>/dev/null || true
-echo "Install: sudo apt install ../incog_0.1.0-1_$(dpkg --print-architecture).deb"
+echo "Install: sudo apt install ../incog_$(dpkg-parsechangelog -S Version)_$(dpkg --print-architecture).deb"
