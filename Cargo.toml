@@ -22,7 +22,7 @@ edition = "2021"
 license = "Apache-2.0 OR MIT"
 rust-version = "1.75"
 authors = ["Incog Contributors"]
-repository = "https://github.com/incog/incog"
+repository = "https://github.com/BereketW/incog"
 
 [workspace.dependencies]
 clap = { version = "4.5", features = ["derive"] }

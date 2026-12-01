@@ -11,7 +11,7 @@ Bare `incog` uses a temporary home. `--policy standard` explicitly opts into you
 **Requirements:** Linux, [Bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`), Rust 1.75+ (to build).
 
 ```bash
-git clone <your-remote> incog && cd incog
+git clone https://github.com/BereketW/incog && cd incog
 cargo build --release --bins
 export PATH="$PWD/target/release:$PATH"
 export INCOG_EXEC="$PWD/target/release/incog-exec"
@@ -44,4 +44,6 @@ Bundled presets in `policies/`: `private` (default), `standard`, `restricted`, `
 
 ## License
 
-Apache-2.0 OR MIT, at your option.
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option.
+
+Unless you explicitly state otherwise, any contribution you submit for inclusion in Incog shall be dual licensed as above, without any additional terms or conditions.

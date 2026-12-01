@@ -1,6 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: incog
-Source: https://github.com/incog/incog
+Source: https://github.com/BereketW/incog
 
 Files: *
 Copyright: Incog Contributors

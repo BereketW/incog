@@ -10,9 +10,9 @@ Build-Depends: debhelper-compat (= 13),
                ca-certificates
 Standards-Version: 4.6.2
 Rules-Requires-Root: no
-Homepage: https://github.com/incog/incog
-Vcs-Browser: https://github.com/incog/incog
-Vcs-Git: https://github.com/incog/incog.git
+Homepage: https://github.com/BereketW/incog
+Vcs-Browser: https://github.com/BereketW/incog
+Vcs-Git: https://github.com/BereketW/incog.git
 
 Package: incog
 Architecture: any
