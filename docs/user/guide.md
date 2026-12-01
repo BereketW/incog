@@ -31,9 +31,25 @@ incog integrations import claude --profile personal --from host --full
 
 Host machine (once): see [integrations/shell/README.md](../../integrations/shell/README.md).
 
-Profiles use **minimal** starters unless you pass `--copy-shell-config`. Copied zshrc gets **Oh My Zsh / p10k** via read-only host binds when you start a session.
+**Your Oh My Zsh, theme and plugins**
 
-Prompt badge: `󱦰 personal` or `󱦰 incognito` (Powerlevel10k segment + `INCOG_INDICATOR`).
+| Session | What you get |
+|---------|--------------|
+| Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
+| Other profiles | A minimal starter `.zshrc` you can edit inside the profile |
+| Incognito (default) | A clean zsh with only the Incog badge |
+| Incognito with `incognito_theme = true` | Your Oh My Zsh theme and plugin list, read-only, but **not** your `.zshrc`: its exports, aliases and tokens stay out. History is not saved. |
+
+To turn the incognito theme on, in `~/.config/incog/config.toml`:
+
+```toml
+[shell]
+incognito_theme = true
+```
+
+Sessions can use the shared theme files but cannot change them on the host. To customise a profile's shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.
+
+Prompt badge: orange `incognito` or a blue profile name (a Powerlevel10k segment when p10k is loaded).
 
 ## Claude / Codex in profiles
 

@@ -47,6 +47,7 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
         extra_env: HashMap::new(),
         profile_name: None,
         launch_cwd: None,
+        ephemeral_shell_theme: false,
     })
 }
 

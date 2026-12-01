@@ -7,6 +7,16 @@ pub struct IncogConfig {
     pub general: GeneralConfig,
     #[serde(default)]
     pub privacy: PrivacyConfig,
+    #[serde(default)]
+    pub shell: ShellConfig,
+}
+
+#[derive(Debug, Clone, Deserialize, Default)]
+pub struct ShellConfig {
+    /// Incognito zsh sessions load the host Oh My Zsh theme and plugins (read-only),
+    /// but never the host `.zshrc` itself. Off by default: incognito starts clean.
+    #[serde(default)]
+    pub incognito_theme: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]

@@ -104,6 +104,9 @@ impl<B: SandboxBackend> SessionService<B> {
         plan.ephemeral = request.temporary;
         plan.session_marker_id = Some(session.id.to_string());
         if request.temporary && request.profile_name.is_none() {
+            plan.ephemeral_shell_theme = incog_policy::load_config()
+                .map(|c| c.shell.incognito_theme)
+                .unwrap_or(false);
             plan.mounts
                 .extend(incog_adapters::tool_execution_mounts(true, true));
             plan.extra_env

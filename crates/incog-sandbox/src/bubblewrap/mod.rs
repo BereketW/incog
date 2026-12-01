@@ -102,6 +102,7 @@ impl SandboxBackend for BubblewrapBackend {
     fn prepare(&self, plan: &SandboxPlan) -> Result<PreparedSandbox, SandboxError> {
         let policy = &plan.effective_policy;
         let mut exec_helper = None;
+        let mut theme_mounts = Vec::new();
         let (home, session_home) = if plan.ephemeral {
             let dir = Builder::new()
                 .prefix("incog-")
@@ -114,6 +115,16 @@ impl SandboxBackend for BubblewrapBackend {
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
             bootstrap_ephemeral_home(&home, &session_id)
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
+            if plan.ephemeral_shell_theme {
+                // Host theme/plugins, read-only; the host .zshrc itself never enters.
+                if let Some(host_home) = std::env::var_os("HOME").map(PathBuf::from) {
+                    if incog_environment::write_incognito_theme_rc(&home, &host_home)
+                        .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?
+                    {
+                        theme_mounts = incog_environment::shell_runtime_mounts(&home, &host_home);
+                    }
+                }
+            }
             incog_environment::write_prompt_files(&home, "ephemeral", "incognito")
                 .and_then(|()| incog_environment::write_minimal_shell_rc(&home))
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
@@ -142,7 +153,7 @@ impl SandboxBackend for BubblewrapBackend {
             ephemeral: plan.ephemeral,
             no_new_privileges: policy.no_new_privileges,
             filesystem_default_deny: plan.filesystem_default_deny,
-            mounts: plan.mounts.clone(),
+            mounts: plan.mounts.iter().cloned().chain(theme_mounts).collect(),
             network_disabled: plan.network_disabled,
             session_id: plan.session_marker_id.clone(),
             exec_helper,
