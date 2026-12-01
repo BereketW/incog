@@ -1,0 +1,12 @@
+[package]
+name = "incog-credentials"
+description = "Explicit credential reference resolution"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+incog-domain.workspace = true
+incog-policy.workspace = true
+thiserror.workspace = true

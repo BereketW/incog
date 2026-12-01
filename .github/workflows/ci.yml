@@ -1,0 +1,61 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_BACKTRACE: 1
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system deps
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: fmt
+        run: cargo fmt --all -- --check
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets
+
+      - name: unit tests
+        run: cargo test --workspace
+
+      - name: build release binaries
+        run: cargo build --release --bins
+
+      - name: smoke doctor
+        run: ./target/release/incog doctor
+
+  sandbox-acceptance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install bubblewrap
+        run: sudo apt-get update && sudo apt-get install -y bubblewrap
+
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+
+      - name: acceptance (optional kernel features)
+        run: |
+          cargo test -p incog-core --test acceptance_m1_m3 -- --include-ignored --test-threads=1
+          cargo test -p incog-core --test acceptance_m4 -- --include-ignored --test-threads=1
+          cargo test -p incog-core --test acceptance_m5 -- --include-ignored --test-threads=1
+          cargo test -p incog-core --test acceptance_crosscutting -- --include-ignored --test-threads=1
+          cargo test -p incog-core --test acceptance_integrations -- --include-ignored --test-threads=1
+        continue-on-error: true

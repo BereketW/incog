@@ -1,0 +1,169 @@
+mod launch;
+
+use std::path::PathBuf;
+
+use incog_domain::sandbox::SandboxPlan;
+use incog_environment::bootstrap_ephemeral_home;
+use tempfile::Builder;
+use tracing::instrument;
+
+use crate::error::SandboxError;
+use crate::traits::{
+    ChildProcess, CommandSpec, PreparedSandbox, SandboxBackend, SandboxCapabilities,
+    ValidationReport,
+};
+
+pub use launch::{bubblewrap_path, bubblewrap_smoke, incog_exec_path};
+
+#[derive(Debug, Default)]
+pub struct BubblewrapBackend {
+    capabilities: SandboxCapabilities,
+}
+
+impl BubblewrapBackend {
+    pub fn new() -> Self {
+        Self {
+            capabilities: SandboxCapabilities {
+                user_namespaces: true,
+                mount_namespaces: true,
+                ..SandboxCapabilities::default()
+            },
+        }
+    }
+}
+
+impl SandboxBackend for BubblewrapBackend {
+    fn capabilities(&self) -> SandboxCapabilities {
+        self.capabilities.clone()
+    }
+
+    #[instrument(skip(self, plan))]
+    fn validate(&self, plan: &SandboxPlan) -> Result<ValidationReport, SandboxError> {
+        if plan.effective_policy.name.is_empty() {
+            return Err(SandboxError::ValidationFailed(
+                "policy name is required".into(),
+            ));
+        }
+        if bubblewrap_path().is_none() {
+            return Err(SandboxError::BackendUnavailable(
+                "`bwrap` (bubblewrap) not found in PATH; install bubblewrap".into(),
+            ));
+        }
+        if let Err(detail) = launch::bubblewrap_smoke() {
+            return Err(SandboxError::BackendUnavailable(detail));
+        }
+        for mount in &plan.mounts {
+            let path = std::path::Path::new(&mount.host);
+            if !path.exists() {
+                return Err(SandboxError::ValidationFailed(format!(
+                    "mount source does not exist: {}",
+                    path.display()
+                )));
+            }
+        }
+        if plan.filesystem_default_deny && plan.mounts.is_empty() {
+            return Err(SandboxError::ValidationFailed(
+                "restrictive policy has no filesystem mounts".into(),
+            ));
+        }
+        let needs_exec = plan.effective_policy.no_new_privileges
+            || plan.effective_policy.enforce_landlock
+            || plan.effective_policy.enforce_seccomp;
+        if needs_exec && incog_exec_path().is_none() {
+            return Err(SandboxError::ValidationFailed(
+                "incog-exec helper missing; required for process hardening".into(),
+            ));
+        }
+        let mut warnings = Vec::new();
+        let policy = &plan.effective_policy;
+        if policy.enforce_landlock && crate::landlock::abi_version().is_none() {
+            warnings.push(
+                "policy requests Landlock but this kernel has no Landlock ABI; \
+                 mount namespaces only (see `incog doctor`)"
+                    .into(),
+            );
+        }
+        if policy.enforce_seccomp && !crate::seccomp::kernel_supports_basic_filter() {
+            warnings.push(
+                "policy requests seccomp but the kernel probe failed; syscall filter not applied"
+                    .into(),
+            );
+        }
+        Ok(ValidationReport { warnings })
+    }
+
+    fn prepare(&self, plan: &SandboxPlan) -> Result<PreparedSandbox, SandboxError> {
+        let policy = &plan.effective_policy;
+        let mut exec_helper = None;
+        let (home, session_home) = if plan.ephemeral {
+            let dir = Builder::new()
+                .prefix("incog-")
+                .tempdir()
+                .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
+            let home = dir.path().to_path_buf();
+            let session_id = plan
+                .session_marker_id
+                .clone()
+                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
+            bootstrap_ephemeral_home(&home, &session_id)
+                .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
+            incog_environment::write_prompt_files(&home, "ephemeral", "incognito")
+                .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
+            let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
+            incog_adapters::bootstrap_profile_integrations(&home, opts)
+                .map_err(|e| SandboxError::InitializationFailed(e))?;
+            if policy.no_new_privileges || policy.enforce_landlock || policy.enforce_seccomp {
+                exec_helper = incog_exec_path();
+            }
+            (home.clone(), Some(dir))
+        } else if let Some(ref path) = plan.isolated_home {
+            (PathBuf::from(path), None)
+        } else {
+            let home = std::env::var("HOME")
+                .map(PathBuf::from)
+                .map_err(|_| {
+                    SandboxError::InitializationFailed(
+                        "HOME is not set; cannot prepare sandbox".into(),
+                    )
+                })?;
+            (home, None)
+        };
+
+        Ok(PreparedSandbox {
+            backend_tag: "bubblewrap".into(),
+            home,
+            ephemeral: plan.ephemeral,
+            no_new_privileges: policy.no_new_privileges,
+            filesystem_default_deny: plan.filesystem_default_deny,
+            mounts: plan.mounts.clone(),
+            network_disabled: plan.network_disabled,
+            session_id: plan.session_marker_id.clone(),
+            exec_helper,
+            _session_home: session_home,
+            extra_env: plan
+                .extra_env
+                .iter()
+                .map(|(k, v)| (k.clone(), v.clone()))
+                .collect(),
+            persistent_profile: plan.isolated_home.is_some() && !plan.ephemeral,
+            allow_ssh_agent: policy.allow_ssh_agent,
+            sanitize_host_env: policy.sanitize_host_env,
+            enforce_landlock: policy.enforce_landlock && crate::landlock::is_available(),
+            enforce_seccomp: policy.enforce_seccomp
+                && crate::seccomp::kernel_supports_basic_filter(),
+            launch_cwd: plan
+                .launch_cwd
+                .as_ref()
+                .map(std::path::PathBuf::from),
+        })
+    }
+
+    fn execute(
+        &self,
+        prepared: PreparedSandbox,
+        command: CommandSpec,
+    ) -> Result<ChildProcess, SandboxError> {
+        let (pid, exit_code) = launch::run_interactive(&prepared, &command)?;
+        Ok(ChildProcess { pid, exit_code })
+    }
+}

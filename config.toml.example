@@ -1,0 +1,6 @@
+[general]
+default_policy = "private"
+default_shell = "zsh"
+
+[privacy]
+show_ephemeral_disclaimer = true

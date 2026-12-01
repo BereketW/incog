@@ -1,0 +1,27 @@
+//! Application layer use cases (CreateSession, TerminateSession, etc.).
+
+pub mod close;
+pub mod doctor;
+pub mod error;
+pub mod integrations;
+pub mod profile_service;
+pub mod recovery;
+pub mod session_service;
+pub mod sessions;
+
+pub use close::{close_all_sessions, close_session};
+pub use doctor::{print_doctor, run_doctor};
+pub use integrations::{
+    import_claude_workspace_to_profile, inspect_tool, list_host_integrations,
+    list_profile_integrations,
+};
+pub use error::{die as die_error, CoreError};
+pub use profile_service::{
+    add_profile_credential, create_profile, create_profile_with_options, delete_profile,
+    import_profile_shell_config, list_profile_credentials, list_profiles, remove_profile_credential,
+    show_profile, update_profile,
+};
+pub use incog_profile::ProfileUpdate;
+pub use recovery::{RecoveryReport, recover_interrupted_sessions};
+pub use session_service::{CreateSessionRequest, SessionResult, SessionService};
+pub use sessions::{list_active_sessions, list_recent_sessions};

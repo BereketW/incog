@@ -1,0 +1,27 @@
+[package]
+name = "incog-core"
+description = "Application services and use-case coordination"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+incog-adapters.workspace = true
+incog-cleanup.workspace = true
+incog-credentials.workspace = true
+incog-domain.workspace = true
+incog-environment.workspace = true
+incog-policy.workspace = true
+incog-process.workspace = true
+incog-profile.workspace = true
+incog-sandbox.workspace = true
+incog-session.workspace = true
+incog-storage.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+rusqlite.workspace = true
+tempfile.workspace = true
+uuid.workspace = true

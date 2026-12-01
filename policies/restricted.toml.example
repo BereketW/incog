@@ -1,0 +1,26 @@
+name = "restricted"
+
+[filesystem]
+default = "deny"
+
+[[filesystem.rules]]
+path = "/usr"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib"
+access = "read"
+
+[[filesystem.rules]]
+path = "/home/USER/projects/example"
+access = "read-write"
+
+[[filesystem.rules]]
+path = "/home/USER/.ssh"
+access = "deny"
+
+[network]
+mode = "disabled"
+
+[process]
+new_privileges = false

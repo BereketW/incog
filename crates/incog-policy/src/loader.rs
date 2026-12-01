@@ -1,0 +1,78 @@
+use std::path::{Path, PathBuf};
+
+use incog_domain::policy::SecurityPolicy;
+
+use crate::toml_policy::{PolicyFile, policy_from_toml};
+
+pub fn policy_search_dirs() -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Ok(config_home) = std::env::var("XDG_CONFIG_HOME") {
+        dirs.push(PathBuf::from(config_home).join("incog/policies"));
+    } else if let Ok(home) = std::env::var("HOME") {
+        dirs.push(PathBuf::from(home).join(".config/incog/policies"));
+    }
+
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(bin) = exe.parent() {
+            let share = bin.join("../share/incog/policies");
+            if share.is_dir() {
+                dirs.push(share);
+            }
+        }
+    }
+    dirs.push(PathBuf::from("/usr/share/incog/policies"));
+
+    dirs.push(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../policies")
+            .canonicalize()
+            .unwrap_or_else(|_| PathBuf::from("policies")),
+    );
+    dirs
+}
+
+pub fn list_policy_names() -> Vec<String> {
+    let mut names = Vec::new();
+    for dir in policy_search_dirs() {
+        if !dir.is_dir() {
+            continue;
+        }
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in read.flatten() {
+            let path = entry.path();
+            if path.extension().is_some_and(|e| e == "toml") {
+                if let Some(stem) = path.file_stem().and_then(|s| s.to_str()) {
+                    if !names.contains(&stem.to_string()) {
+                        names.push(stem.to_string());
+                    }
+                }
+            }
+        }
+    }
+    names.sort();
+    names
+}
+
+pub fn resolve_policy_path(name: &str) -> Option<PathBuf> {
+    for dir in policy_search_dirs() {
+        let path = dir.join(format!("{name}.toml"));
+        if path.is_file() {
+            return Some(path);
+        }
+    }
+    None
+}
+
+pub fn load_policy_by_name(name: &str) -> Result<SecurityPolicy, String> {
+    let path = resolve_policy_path(name)
+        .ok_or_else(|| format!("policy not found: {name}"))?;
+    load_policy_file(&path)
+}
+
+pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    let document: PolicyFile = toml::from_str(&text).map_err(|e| e.to_string())?;
+    Ok(policy_from_toml(&document))
+}

@@ -1,0 +1,10 @@
+name = "standard"
+
+[filesystem]
+default = "allow"
+
+[network]
+mode = "host"
+
+[process]
+new_privileges = false

@@ -1,0 +1,13 @@
+name = "ephemeral"
+
+[filesystem]
+default = "allow"
+
+[network]
+mode = "host"
+
+[process]
+new_privileges = false
+
+# Ephemeral mode is primarily selected with `incog --temporary` (temp HOME).
+# This preset matches private isolation defaults for policy metadata.

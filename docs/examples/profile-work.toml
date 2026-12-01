@@ -1,0 +1,21 @@
+# Example: ~/.config/incog/profiles/work.toml
+id = "00000000-0000-4000-8000-000000000001"
+name = "work"
+description = "Employer identity"
+default_policy = "private"
+shell = "/bin/bash"
+
+[git]
+user_name = "Work User"
+user_email = "work@example.com"
+
+[environment]
+INCOG_ROLE = "engineer"
+
+# Reference-only credentials are mounted read-only; use `incog profile credential add --import` to copy.
+[[credentials]]
+name = "deploy-key"
+provider = "file"
+path = "/home/USER/.credentials/work-deploy.pem"
+target = ".credentials/deploy.pem"
+imported = false

@@ -1,0 +1,36 @@
+name = "restricted"
+
+[filesystem]
+default = "deny"
+
+[[filesystem.rules]]
+path = "/usr"
+access = "read"
+
+[[filesystem.rules]]
+path = "/bin"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib64"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc"
+access = "read"
+
+[[filesystem.rules]]
+path = "$HOME/.ssh"
+access = "deny"
+
+[network]
+mode = "disabled"
+
+[process]
+new_privileges = false
+landlock = true
+seccomp = true

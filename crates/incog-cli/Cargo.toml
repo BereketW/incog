@@ -1,0 +1,23 @@
+[package]
+name = "incog-cli"
+description = "Incog command-line interface"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "incog"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+incog-adapters.workspace = true
+incog-core.workspace = true
+incog-domain.workspace = true
+incog-policy.workspace = true
+incog-profile.workspace = true
+incog-credentials.workspace = true
+incog-sandbox.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true

@@ -1,0 +1,28 @@
+#!/usr/bin/make -f
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO_TARGET_DIR = $(CURDIR)/target
+
+%:
+	dh $@
+
+override_dh_auto_test:
+	# Tests run in upstream CI; skip during package build for speed/repro.
+
+override_dh_auto_build:
+	cargo build --release --bins
+
+override_dh_auto_install:
+	install -d $(CURDIR)/debian/incog/usr/bin
+	install -m 755 $(CURDIR)/target/release/incog $(CURDIR)/debian/incog/usr/bin/
+	install -m 755 $(CURDIR)/target/release/incog-exec $(CURDIR)/debian/incog/usr/bin/
+	install -d $(CURDIR)/debian/incog/usr/share/incog/policies
+	cp -a $(CURDIR)/policies/. $(CURDIR)/debian/incog/usr/share/incog/policies/
+	install -d $(CURDIR)/debian/incog/usr/share/incog/integrations
+	cp -a $(CURDIR)/integrations/. $(CURDIR)/debian/incog/usr/share/incog/integrations/
+	install -d $(CURDIR)/debian/incog/usr/share/doc/incog
+	cp $(CURDIR)/docs/user/guide.md $(CURDIR)/debian/incog/usr/share/doc/incog/
+	cp $(CURDIR)/docs/user/install.md $(CURDIR)/debian/incog/usr/share/doc/incog/
+	cp $(CURDIR)/README.md $(CURDIR)/debian/incog/usr/share/doc/incog/README
+
+override_dh_dwz:
+	:

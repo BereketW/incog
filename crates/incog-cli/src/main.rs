@@ -1,0 +1,783 @@
+mod diagnostics;
+
+use std::ffi::OsString;
+
+use clap::{Parser, Subcommand};
+use incog_core::{
+    CoreError, CreateSessionRequest, ProfileUpdate, SessionService, add_profile_credential,
+    close_session, create_profile_with_options, delete_profile, die_error,
+    import_claude_workspace_to_profile, import_profile_shell_config, list_active_sessions,
+    inspect_tool, list_host_integrations, list_profile_credentials, list_profile_integrations,
+    list_profiles,
+    list_recent_sessions, print_doctor, recover_interrupted_sessions, remove_profile_credential,
+    run_doctor, show_profile, update_profile,
+};
+use incog_adapters::IntegrationAvailability;
+use incog_domain::{redact::redact_text, ExitCode, is_sensitive_env_key};
+use incog_credentials::list_import_block_reason;
+use incog_domain::policy::{FilesystemDefault, SecurityPolicy};
+use incog_policy::{
+    compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
+    validate_deny_vs_mounts,
+};
+
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+
+const EPHEMERAL_DISCLAIMER: &str = "Privacy: ephemeral mode removes Incog-managed temp files only. \
+Terminal scrollback, swap, backups, and other host logs are outside Incog's control.";
+
+#[derive(Parser)]
+#[command(name = "incog", version = VERSION, about = "Terminal session isolation and privacy")]
+struct Cli {
+    /// Ephemeral / incognito session
+    #[arg(long, global = true)]
+    temporary: bool,
+
+    /// Identity profile name
+    #[arg(long, global = true)]
+    profile: Option<String>,
+
+    /// Shell executable
+    #[arg(long, global = true)]
+    shell: Option<OsString>,
+
+    /// Security policy preset name
+    #[arg(long, global = true, default_value = "private")]
+    policy: String,
+
+    #[command(subcommand)]
+    command: Option<Commands>,
+}
+
+#[derive(Subcommand)]
+enum Commands {
+    /// List sessions (default: active only)
+    Sessions {
+        #[arg(long)]
+        all: bool,
+    },
+    /// Close a session (or all running sessions with `--all`)
+    Close {
+        session_id: Option<String>,
+        #[arg(long)]
+        all: bool,
+    },
+    /// Diagnostics for kernel and sandbox dependencies
+    Doctor,
+    /// Show version information
+    Version,
+    /// Run a command in an isolated session
+    Run {
+        #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
+        command: Vec<String>,
+    },
+    /// Profile management
+    Profile {
+        #[command(subcommand)]
+        command: ProfileCommands,
+    },
+    /// Policy inspection
+    Policy {
+        #[command(subcommand)]
+        command: PolicyCommands,
+    },
+    /// Recover stale session metadata and temporary directories
+    Recover,
+    /// Developer tool integrations (Git, SSH, Claude Code, Codex)
+    Integrations {
+        #[command(subcommand)]
+        command: IntegrationCommands,
+    },
+}
+
+#[derive(Subcommand)]
+enum IntegrationCommands {
+    /// Detect tools on the host (FR-091)
+    List,
+    /// Show per-profile integration paths (FR-092)
+    Profile { name: String },
+    /// Resolved binary, mounts, and sandbox env for one tool
+    Inspect {
+        tool: String,
+        #[arg(long)]
+        profile: Option<String>,
+    },
+    /// Copy Claude Code sessions/projects from host or another profile (merge; never automatic)
+    Import {
+        #[arg(value_name = "TOOL")]
+        tool: String,
+        #[arg(long)]
+        profile: String,
+        /// `host` or another profile name
+        #[arg(long, default_value = "host")]
+        from: String,
+        #[arg(long, help = "Also copy .credentials.json and .claude.json (OAuth / identity)")]
+        with_auth: bool,
+        #[arg(long, help = "Merge settings.json from source")]
+        settings: bool,
+        #[arg(
+            long,
+            help = "Merge plugins, agents, themes (settings.json), IDE/session helpers, CLAUDE.md"
+        )]
+        full: bool,
+        #[arg(long)]
+        dry_run: bool,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProfileCommands {
+    Create {
+        name: String,
+        #[arg(long)]
+        description: Option<String>,
+        /// Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md
+        #[arg(long)]
+        copy_shell_config: bool,
+    },
+    /// Import or refresh shell startup from the host into a profile home
+    ImportShellConfig {
+        name: String,
+    },
+    List,
+    Show { name: String },
+    Delete { name: String },
+    Update {
+        name: String,
+        #[arg(long)]
+        description: Option<String>,
+        #[arg(long)]
+        policy: Option<String>,
+        #[arg(long)]
+        shell: Option<String>,
+        #[arg(long)]
+        git_name: Option<String>,
+        #[arg(long)]
+        git_email: Option<String>,
+        #[arg(long, value_parser = parse_kv)]
+        set_env: Vec<(String, String)>,
+        #[arg(long)]
+        unset_env: Vec<String>,
+        #[arg(long, conflicts_with = "no_claude")]
+        claude: bool,
+        #[arg(long, conflicts_with = "claude")]
+        no_claude: bool,
+        #[arg(long, conflicts_with = "no_codex")]
+        codex: bool,
+        #[arg(long, conflicts_with = "codex")]
+        no_codex: bool,
+        /// Re-copy host shell rc into the profile home
+        #[arg(long)]
+        copy_shell_config: bool,
+    },
+    Credential {
+        #[command(subcommand)]
+        command: ProfileCredentialCommands,
+    },
+}
+
+#[derive(Subcommand)]
+enum ProfileCredentialCommands {
+    List { profile: String },
+    Add {
+        profile: String,
+        name: String,
+        #[arg(long)]
+        file: String,
+        #[arg(long)]
+        target: Option<String>,
+        #[arg(long)]
+        import: bool,
+    },
+    Remove { profile: String, name: String },
+}
+
+fn print_integration_inspect(report: &incog_adapters::IntegrationInspectReport) {
+    println!("integration: {}", report.name);
+    if let Some(ref p) = report.profile {
+        println!("profile: {p}");
+    }
+    if let Some(ref b) = report.resolved_binary {
+        println!("binary: {}", b.display());
+    }
+    if let Some(ref v) = report.version_line {
+        println!("version: {v}");
+    }
+    if let Some(ref root) = report.profile_config_root {
+        println!("profile config root: {root}");
+    }
+    if !report.execution_mounts.is_empty() {
+        println!("execution mounts (host → sandbox, read-only):");
+        for m in &report.execution_mounts {
+            println!("  [{}] {} → {}", m.access, m.host, m.target);
+        }
+    }
+    if !report.sandbox_environment.is_empty() {
+        println!("sandbox environment:");
+        for (k, v) in &report.sandbox_environment {
+            let shown = if is_sensitive_env_key(k) {
+                "[set]".to_string()
+            } else {
+                v.clone()
+            };
+            println!("  {k}={shown}");
+        }
+    }
+    for note in &report.notes {
+        println!("note: {note}");
+    }
+}
+
+fn integration_id_label(id: incog_adapters::IntegrationId) -> &'static str {
+    use incog_adapters::IntegrationId;
+    match id {
+        IntegrationId::Git => "git",
+        IntegrationId::SshAgent => "ssh_agent",
+        IntegrationId::ClaudeCode => "claude_code",
+        IntegrationId::Codex => "codex",
+    }
+}
+
+fn parse_kv(arg: &str) -> Result<(String, String), String> {
+    let (k, v) = arg
+        .split_once('=')
+        .ok_or_else(|| "expected KEY=VALUE".to_string())?;
+    Ok((k.to_string(), v.to_string()))
+}
+
+#[derive(Subcommand)]
+enum PolicyCommands {
+    List,
+    Show { name: String },
+    Validate { name: String },
+    Inspect { name: String },
+}
+
+fn die_core(err: CoreError) -> ! {
+    die_error(err);
+}
+
+fn die_usage(msg: &str) -> ! {
+    eprintln!("error: {}", redact_text(msg));
+    std::process::exit(ExitCode::Usage.as_i32());
+}
+
+fn die_policy(msg: &str) -> ! {
+    eprintln!("error: {}", redact_text(msg));
+    std::process::exit(ExitCode::Policy.as_i32());
+}
+
+fn main() {
+    tracing_subscriber::fmt()
+        .with_writer(diagnostics::RedactingStderr)
+        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
+        .init();
+
+    let cli = Cli::parse();
+    wire_incog_exec_env();
+    let _ = recover_interrupted_sessions();
+
+    if let Some(ref cmd) = cli.command {
+        dispatch_subcommand(&cli, cmd);
+        return;
+    }
+
+    run_interactive_session(&cli);
+}
+
+fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
+    match cmd {
+        Commands::Sessions { all } => match if *all {
+            list_recent_sessions(50)
+        } else {
+            list_active_sessions()
+        } {
+            Ok(rows) if rows.is_empty() => println!("no sessions recorded yet"),
+            Ok(rows) => {
+                for row in rows {
+                    println!(
+                        "{}  {}  {}  policy={}  state={}  started={}{}",
+                        row.id,
+                        row.session_type,
+                        row.shell,
+                        row.policy_name,
+                        row.lifecycle_state,
+                        row.created_at,
+                        row.profile_name
+                            .as_ref()
+                            .map(|p| format!("  profile={p}"))
+                            .unwrap_or_default()
+                    );
+                }
+            }
+            Err(err) => die_core(err),
+        },
+        Commands::Close { session_id, all } => {
+            if *all {
+                match incog_core::close_all_sessions() {
+                    Ok(n) => println!("closed {n} session(s)"),
+                    Err(err) => die_core(err),
+                }
+            } else {
+                let Some(session_id) = session_id else {
+                    die_usage("pass SESSION_ID or use --all");
+                };
+                match close_session(&session_id) {
+                    Ok(()) => println!("session {session_id} closed"),
+                    Err(err) => die_core(err),
+                }
+            }
+        }
+        Commands::Integrations { command } => match command {
+            IntegrationCommands::List => {
+                for probe in list_host_integrations() {
+                    let state = match &probe.availability {
+                        IntegrationAvailability::Installed => "installed",
+                        IntegrationAvailability::NotFound => "missing",
+                        IntegrationAvailability::Optional { .. } => "optional",
+                    };
+                    let bin = probe
+                        .binary
+                        .as_ref()
+                        .map(|p| format!("  bin={}", p.display()))
+                        .unwrap_or_default();
+                    let note = match &probe.availability {
+                        IntegrationAvailability::Optional { note } => format!("  ({note})"),
+                        _ => String::new(),
+                    };
+                    println!(
+                        "{:<14} {:<10}{}{}",
+                        probe.name, state, bin, note
+                    );
+                    println!("  {}", probe.isolation_summary);
+                }
+            }
+            IntegrationCommands::Profile { name } => {
+                match list_profile_integrations(&name) {
+                    Ok(rows) => {
+                        println!("profile `{name}` integration paths:");
+                        for row in rows {
+                            let mark = if row.configured { "ok" } else { "missing" };
+                            let label = integration_id_label(row.id);
+                            println!("  {label:<14} [{mark}] {}", row.path);
+                        }
+                    }
+                    Err(err) => die_core(err),
+                }
+            }
+            IntegrationCommands::Inspect { tool, profile } => match inspect_tool(tool, profile.as_deref()) {
+                Ok(report) => print_integration_inspect(&report),
+                Err(err) => die_core(err),
+            },
+            IntegrationCommands::Import {
+                tool,
+                profile,
+                from,
+                with_auth,
+                settings,
+                full,
+                dry_run,
+            } => {
+                if tool != "claude" {
+                    die_usage("only `claude` is supported for integrations import (codex: coming soon)");
+                }
+                use incog_adapters::ClaudeImportOptions;
+                let opts = ClaudeImportOptions {
+                    with_auth: *with_auth,
+                    with_settings: *settings || *full,
+                    full: *full,
+                    dry_run: *dry_run,
+                };
+                match import_claude_workspace_to_profile(&profile, from, opts) {
+                    Ok(report) => {
+                        println!(
+                            "claude import: {} → {}",
+                            report.source.display(),
+                            report.dest.display()
+                        );
+                        println!(
+                            "files={} bytes={}{}",
+                            report.files_copied,
+                            report.bytes_copied,
+                            if *dry_run { " (dry run)" } else { "" }
+                        );
+                        if !report.skipped.is_empty() {
+                            println!("skipped:");
+                            for line in &report.skipped {
+                                println!("  {line}");
+                            }
+                        }
+                        if !with_auth {
+                            eprintln!(
+                                "note: auth not copied; run claude in the profile to sign in, or pass --with-auth"
+                            );
+                        }
+                    }
+                    Err(err) => die_core(err),
+                }
+            }
+        },
+        Commands::Recover => match recover_interrupted_sessions() {
+            Ok(report) => {
+                println!(
+                    "marked={} terminated={} dirs_removed={} orphan_tmp={}",
+                    report.stale_marked,
+                    report.processes_terminated,
+                    report.directories_removed,
+                    report.orphan_tmp_removed
+                );
+            }
+            Err(err) => die_core(err),
+        },
+        Commands::Doctor => {
+            let report = run_doctor();
+            print_doctor(&report);
+            if let Ok(recovery) = recover_interrupted_sessions() {
+                if recovery.stale_marked > 0 || recovery.orphan_tmp_removed > 0 {
+                    println!(
+                        "recover: marked={} orphan_tmp={}",
+                        recovery.stale_marked, recovery.orphan_tmp_removed
+                    );
+                }
+            }
+            if report.has_failures() {
+                std::process::exit(ExitCode::Sandbox.as_i32());
+            }
+        }
+        Commands::Version => {
+            println!("incog {}", VERSION);
+            println!("sandbox backend: bubblewrap");
+            if let Some(path) = incog_sandbox::bubblewrap::bubblewrap_path() {
+                println!("bubblewrap: {}", path.display());
+            }
+        }
+        Commands::Run { command } => {
+            run_session(cli, Some(command.clone()));
+        }
+        Commands::Profile { command } => match command {
+            ProfileCommands::Create {
+                name,
+                description,
+                copy_shell_config,
+            } => {
+                match create_profile_with_options(&name, description.as_deref(), *copy_shell_config) {
+                    Ok(doc) => {
+                        let home = incog_profile::ProfileStore::home_path(&doc.name);
+                        println!("created profile `{}` ({})", doc.name, doc.id);
+                        println!("config: {}", incog_profile::profile_config_path(&doc.name).display());
+                        println!("home:   {}", home.display());
+                        if doc.shell_bootstrap.mode == incog_profile::ShellBootstrapMode::CopyHost {
+                            eprintln!("shell: copied host rc into profile (omz paths may need reinstall under profile HOME)");
+                        } else {
+                            eprintln!("shell: minimal zsh/bash/fish templates — edit under profile home or run `incog profile import-shell-config {name}`");
+                        }
+                    }
+                    Err(err) => die_core(err),
+                }
+            }
+            ProfileCommands::ImportShellConfig { name } => {
+                match import_profile_shell_config(&name) {
+                    Ok(doc) => println!(
+                        "imported host shell config into profile `{}` ({})",
+                        doc.name, incog_profile::ProfileStore::home_path(&doc.name).display()
+                    ),
+                    Err(err) => die_core(err),
+                }
+            }
+            ProfileCommands::List => match list_profiles() {
+                Ok(rows) if rows.is_empty() => println!("no profiles yet"),
+                Ok(rows) => {
+                    for row in rows {
+                        let desc = row.description.unwrap_or_default();
+                        println!(
+                            "{:<16}  policy={}  home={}{}{}",
+                            row.name,
+                            row.default_policy,
+                            row.home.display(),
+                            if desc.is_empty() { "" } else { "  " },
+                            desc
+                        );
+                    }
+                }
+                Err(err) => die_core(err),
+            },
+            ProfileCommands::Show { name } => match show_profile(&name) {
+                Ok(doc) => {
+                    let home = incog_profile::ProfileStore::home_path(&doc.name);
+                    println!("name: {}", doc.name);
+                    println!("id: {}", doc.id);
+                    if let Some(d) = &doc.description {
+                        println!("description: {d}");
+                    }
+                    println!("default_policy: {}", doc.default_policy);
+                    println!("home: {}", home.display());
+                    if let Some(shell) = &doc.shell {
+                        println!("shell: {shell}");
+                    }
+                    if !doc.environment.is_empty() {
+                        println!("environment:");
+                        for (k, v) in &doc.environment {
+                            let shown = if is_sensitive_env_key(k) {
+                                "[REDACTED]"
+                            } else {
+                                v.as_str()
+                            };
+                            println!("  {k}={shown}");
+                        }
+                    }
+                    if !doc.credentials.is_empty() {
+                        println!("credentials:");
+                        for cred in &doc.credentials {
+                            println!(
+                                "  {} -> {} ({})",
+                                cred.name,
+                                cred.target,
+                                if cred.imported { "imported" } else { "reference" }
+                            );
+                        }
+                    }
+                    println!(
+                        "integrations: claude_code={} codex={}",
+                        doc.integrations.claude_code, doc.integrations.codex
+                    );
+                    println!(
+                        "shell_bootstrap: {:?}",
+                        doc.shell_bootstrap.mode
+                    );
+                }
+                Err(err) => die_core(err),
+            },
+            ProfileCommands::Delete { name } => match delete_profile(&name) {
+                Ok(()) => println!("deleted profile `{name}`"),
+                Err(err) => die_core(err),
+            },
+            ProfileCommands::Update {
+                name,
+                description,
+                policy,
+                shell,
+                git_name,
+                git_email,
+                set_env,
+                unset_env,
+                claude,
+                no_claude,
+                codex,
+                no_codex,
+                copy_shell_config,
+            } => {
+                let patch = ProfileUpdate {
+                    description: description.clone().map(Some),
+                    default_policy: policy.clone(),
+                    shell: shell.clone().map(Some),
+                    git_user_name: git_name.clone().map(Some),
+                    git_user_email: git_email.clone().map(Some),
+                    environment_set: set_env.to_vec(),
+                    environment_unset: unset_env.to_vec(),
+                    claude_code: if *no_claude {
+                        Some(false)
+                    } else if *claude {
+                        Some(true)
+                    } else {
+                        None
+                    },
+                    codex: if *no_codex {
+                        Some(false)
+                    } else if *codex {
+                        Some(true)
+                    } else {
+                        None
+                    },
+                    copy_shell_config: if *copy_shell_config {
+                        Some(true)
+                    } else {
+                        None
+                    },
+                };
+                match update_profile(&name, patch) {
+                    Ok(doc) => println!("updated profile `{}`", doc.name),
+                    Err(err) => die_core(err),
+                }
+            }
+            ProfileCommands::Credential { command } => match command {
+                ProfileCredentialCommands::List { profile } => {
+                    match list_profile_credentials(&profile) {
+                        Ok(rows) if rows.is_empty() => {
+                            println!("no credential references on `{profile}`");
+                            eprintln!("note: {}", list_import_block_reason());
+                        }
+                        Ok(rows) => {
+                            for cred in rows {
+                                let mode = if cred.imported { "imported" } else { "reference" };
+                                println!(
+                                    "{}  provider={}  path={}  target={}  ({mode})",
+                                    cred.name, cred.provider, cred.path, cred.target
+                                );
+                            }
+                        }
+                        Err(err) => die_core(err),
+                    }
+                }
+                ProfileCredentialCommands::Add {
+                    profile,
+                    name,
+                    file,
+                    target,
+                    import,
+                } => match add_profile_credential(&profile, &name, &file, target.as_deref(), *import)
+                {
+                    Ok(_) => println!(
+                        "credential `{name}` on profile `{profile}`{}",
+                        if *import { " (imported into profile home)" } else { "" }
+                    ),
+                    Err(err) => die_core(err),
+                },
+                ProfileCredentialCommands::Remove { profile, name } => {
+                    match remove_profile_credential(&profile, &name) {
+                        Ok(_) => println!("removed credential `{name}` from `{profile}`"),
+                        Err(err) => die_core(err),
+                    }
+                }
+            },
+        },
+        Commands::Policy { command } => match command {
+            PolicyCommands::List => {
+                for name in list_policy_names() {
+                    println!("{name}");
+                }
+            }
+            PolicyCommands::Show { name } => {
+                let Some(path) = resolve_policy_path(name) else {
+                    die_policy(&format!("policy not found: {name}"));
+                };
+                let text = std::fs::read_to_string(path).expect("read policy");
+                print!("{text}");
+            }
+            PolicyCommands::Validate { name } => match load_policy_by_name(&name) {
+                Ok(policy) => match compile_policy(&policy).and_then(|plan| {
+                    validate_deny_vs_mounts(&policy, &plan).map_err(|e| e)?;
+                    Ok(plan)
+                }) {
+                    Ok(_) => println!("policy {name}: valid"),
+                    Err(e) => die_policy(&format!("policy {name}: invalid — {e}")),
+                },
+                Err(e) => die_policy(&e.to_string()),
+            },
+            PolicyCommands::Inspect { name } => match load_policy_by_name(&name).and_then(|p| {
+                compile_policy(&p).map_err(|e| e.to_string())
+            }) {
+                Ok(plan) => {
+                    println!("policy: {}", plan.effective_policy.name);
+                    println!("filesystem default deny: {}", plan.filesystem_default_deny);
+                    println!("network disabled: {}", plan.network_disabled);
+                    for m in &plan.mounts {
+                        let mode = if m.read_only { "ro" } else { "rw" };
+                        println!("mount [{mode}]: {} -> {}", m.host, m.target);
+                    }
+                }
+                Err(e) => die_policy(&e),
+            },
+        },
+    }
+}
+
+fn wire_incog_exec_env() {
+    if std::env::var_os("INCOG_EXEC").is_some() {
+        return;
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let candidate = exe.parent().map(|dir| dir.join("incog-exec"));
+        if let Some(path) = candidate {
+            if path.is_file() {
+                unsafe {
+                    std::env::set_var("INCOG_EXEC", path);
+                }
+            }
+        }
+    }
+}
+
+fn run_interactive_session(cli: &Cli) {
+    let config = load_config();
+    if cli.temporary {
+        eprintln!("incognito: ephemeral HOME and history isolation; exit the shell when done");
+        if config.privacy.show_ephemeral_disclaimer {
+            eprintln!("{EPHEMERAL_DISCLAIMER}");
+        }
+    }
+    if let Some(ref name) = cli.profile {
+        eprintln!("profile: {name} (managed home)");
+    }
+    run_session(cli, None);
+}
+
+fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
+    let config = load_config();
+    if cli.temporary && cli.profile.is_some() {
+        die_usage("`--profile` uses a persistent managed home; omit `--temporary`");
+    }
+    let temporary = if cli.profile.is_some() {
+        false
+    } else {
+        cli.temporary || run_command.is_some()
+    };
+    let service = SessionService::new();
+    let policy_name = resolve_policy_name(cli, &config);
+    let policy = load_session_policy(&policy_name);
+    let shell = cli.shell.clone().or_else(|| {
+        config
+            .general
+            .default_shell
+            .as_ref()
+            .map(|s| OsString::from(s.as_str()))
+    });
+    let request = CreateSessionRequest {
+        temporary,
+        shell,
+        policy,
+        policy_name,
+        profile_name: cli.profile.clone(),
+        run_command,
+    };
+
+    match service.create(request) {
+        Ok(result) => std::process::exit(result.exit_code),
+        Err(err) => die_core(err),
+    }
+}
+
+fn resolve_policy_name(cli: &Cli, config: &incog_policy::IncogConfig) -> String {
+    if let Some(ref profile_name) = cli.profile {
+        if cli.policy != "private" {
+            return cli.policy.clone();
+        }
+        if let Ok(doc) = show_profile(profile_name) {
+            return doc.default_policy;
+        }
+    }
+    if cli.policy == "private" {
+        config.general.default_policy.clone()
+    } else {
+        cli.policy.clone()
+    }
+}
+
+fn load_session_policy(name: &str) -> SecurityPolicy {
+    load_policy_by_name(name).unwrap_or_else(|err| die_policy(&err.to_string()))
+}
+
+#[allow(dead_code)]
+fn fallback_private_policy() -> SecurityPolicy {
+    SecurityPolicy {
+        id: incog_domain::ids::PolicyId::new_v4(),
+        name: "private".into(),
+        filesystem_default: FilesystemDefault::Allow,
+        filesystem_rules: vec![],
+        network_disabled: false,
+        no_new_privileges: true,
+        allow_ssh_agent: false,
+        sanitize_host_env: true,
+        enforce_landlock: false,
+        enforce_seccomp: false,
+    }
+}

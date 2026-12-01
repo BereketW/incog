@@ -1,0 +1,22 @@
+[package]
+name = "incog-profile"
+description = "Identity profile management"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+incog-adapters.workspace = true
+incog-credentials.workspace = true
+incog-domain.workspace = true
+incog-environment.workspace = true
+incog-storage.workspace = true
+serde.workspace = true
+thiserror.workspace = true
+toml.workspace = true
+uuid.workspace = true
+libc = "0.2"
+
+[dev-dependencies]
+tempfile.workspace = true

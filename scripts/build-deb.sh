@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Build a binary .deb from debian/ (native package).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+need() {
+  command -v "$1" >/dev/null || {
+    echo "missing: $1 (try: sudo apt install debhelper cargo rustc)" >&2
+    exit 1
+  }
+}
+need dpkg-buildpackage
+need cargo
+
+chmod +x debian/rules
+export DEB_BUILD_OPTIONS=nocheck
+dpkg-buildpackage -b -us -uc
+
+echo
+echo "Built:"
+ls -1 "${ROOT}/.."/*.deb 2>/dev/null || ls -1 "${ROOT}"/*.deb 2>/dev/null || true
+echo "Install: sudo apt install ../incog_0.1.0-1_$(dpkg --print-architecture).deb"

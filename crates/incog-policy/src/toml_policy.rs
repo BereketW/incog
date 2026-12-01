@@ -1,0 +1,125 @@
+use serde::Deserialize;
+
+use incog_domain::ids::PolicyId;
+use incog_domain::policy::{FilesystemAccess, FilesystemDefault, FilesystemRule, SecurityPolicy};
+
+#[derive(Debug, Deserialize)]
+pub struct PolicyFile {
+    pub name: String,
+    #[serde(default)]
+    pub filesystem: FilesystemSection,
+    #[serde(default)]
+    pub network: NetworkSection,
+    #[serde(default)]
+    pub process: ProcessSection,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct FilesystemSection {
+    #[serde(default)]
+    pub default: FilesystemDefaultToml,
+    #[serde(default)]
+    pub rules: Vec<RuleToml>,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FilesystemDefaultToml {
+    #[default]
+    Allow,
+    Deny,
+}
+
+impl From<FilesystemDefaultToml> for FilesystemDefault {
+    fn from(value: FilesystemDefaultToml) -> Self {
+        match value {
+            FilesystemDefaultToml::Allow => FilesystemDefault::Allow,
+            FilesystemDefaultToml::Deny => FilesystemDefault::Deny,
+        }
+    }
+}
+
+#[derive(Debug, Deserialize)]
+pub struct RuleToml {
+    pub path: String,
+    pub access: AccessToml,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AccessToml {
+    Deny,
+    Read,
+    #[serde(alias = "read-write")]
+    ReadWrite,
+}
+
+impl From<AccessToml> for FilesystemAccess {
+    fn from(value: AccessToml) -> Self {
+        match value {
+            AccessToml::Deny => FilesystemAccess::Deny,
+            AccessToml::Read => FilesystemAccess::Read,
+            AccessToml::ReadWrite => FilesystemAccess::ReadWrite,
+        }
+    }
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct NetworkSection {
+    #[serde(default)]
+    pub mode: NetworkModeToml,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NetworkModeToml {
+    #[default]
+    Host,
+    Disabled,
+}
+
+#[derive(Debug, Default, Deserialize)]
+pub struct ProcessSection {
+    #[serde(default)]
+    pub new_privileges: bool,
+    #[serde(default)]
+    pub allow_ssh_agent: bool,
+    #[serde(default = "default_sanitize_host_env")]
+    pub sanitize_host_env: bool,
+    #[serde(default)]
+    pub landlock: bool,
+    #[serde(default)]
+    pub seccomp: bool,
+}
+
+pub fn policy_from_toml(document: &PolicyFile) -> SecurityPolicy {
+    let rules = document
+        .filesystem
+        .rules
+        .iter()
+        .map(|r| FilesystemRule {
+            path: r.path.clone(),
+            access: r.access.clone().into(),
+        })
+        .collect();
+
+    SecurityPolicy {
+        id: PolicyId::new_v4(),
+        name: document.name.clone(),
+        filesystem_default: document.filesystem.default.into(),
+        filesystem_rules: rules,
+        network_disabled: matches!(
+            document.network.mode,
+            NetworkModeToml::Disabled
+        ),
+        no_new_privileges: !document.process.new_privileges,
+        allow_ssh_agent: document.process.allow_ssh_agent,
+        sanitize_host_env: document.process.sanitize_host_env,
+        enforce_landlock: document.process.landlock,
+        enforce_seccomp: document.process.seccomp,
+    }
+}
+
+fn default_sanitize_host_env() -> bool {
+    true
+}

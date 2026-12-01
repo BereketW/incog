@@ -1,0 +1,435 @@
+use std::io::IsTerminal;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+
+use tracing::debug;
+
+use crate::env_filter::{apply_sandbox_env, SandboxEnvOptions};
+use crate::error::SandboxError;
+use crate::traits::{CommandSpec, PreparedSandbox};
+
+pub fn incog_exec_path() -> Option<PathBuf> {
+    if let Ok(path) = std::env::var("INCOG_EXEC") {
+        let path = PathBuf::from(path);
+        if path.is_executable() {
+            return Some(path);
+        }
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| {
+            let sibling = exe
+                .parent()?
+                .join("incog-exec");
+            if sibling.is_executable() {
+                Some(sibling)
+            } else {
+                which_incog_exec_via_path()
+            }
+        })
+        .or_else(which_incog_exec_via_path)
+}
+
+fn which_incog_exec_via_path() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join("incog-exec");
+        if candidate.is_executable() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+const BWRAP_SMOKE_HINT: &str = "Unprivileged user namespaces may be disabled. On many systems: \
+    `sudo sysctl -w kernel.unprivileged_userns_clone=1` (persist in sysctl.d) or use a \
+    setuid-capable bubblewrap package. See https://github.com/containers/bubblewrap/blob/main/INSTALL.md";
+
+/// Same read-only host roots as a `private` sandbox launch (`push_base_args`).
+fn append_open_policy_ro_binds(cmd: &mut Command) {
+    ro_bind_if_exists(cmd, "/usr");
+    ro_bind_if_exists(cmd, "/bin");
+    ro_bind_if_exists(cmd, "/sbin");
+    ro_bind_if_exists(cmd, "/lib");
+    ro_bind_if_exists(cmd, "/lib64");
+    ro_bind_if_exists(cmd, "/etc");
+    bind_dynamic_linker_deps(cmd);
+}
+
+/// Host DNS often lives under `/run` (e.g. systemd-resolved stub at `127.0.0.53`) while
+/// `/etc` alone is bind-mounted; without this, name resolution fails inside the sandbox.
+fn append_host_dns_binds(cmd: &mut Command) {
+    for path in [
+        "/run/systemd/resolve",
+        "/var/run/systemd/resolve",
+        "/run/NetworkManager",
+        "/run/resolvconf",
+    ] {
+        ro_bind_if_exists(cmd, path);
+    }
+}
+
+/// Runs a minimal sandboxed `true`. Mirrors namespace flags and binds for `private` policy.
+pub fn bubblewrap_smoke() -> Result<(), String> {
+    let bwrap = bubblewrap_path().ok_or_else(|| "bwrap not found".to_string())?;
+    let true_bin = if Path::new("/usr/bin/true").is_executable() {
+        "/usr/bin/true"
+    } else if Path::new("/bin/true").is_executable() {
+        "/bin/true"
+    } else {
+        return Err("no `true` binary found for smoke test".into());
+    };
+
+    let mut cmd = Command::new(&bwrap);
+    cmd.arg("--unshare-user-try")
+        .arg("--unshare-pid")
+        .arg("--unshare-ipc")
+        .arg("--die-with-parent")
+        .arg("--new-session")
+        .arg("--proc")
+        .arg("/proc")
+        .arg("--dev-bind")
+        .arg("/dev")
+        .arg("/dev")
+        .arg("--tmpfs")
+        .arg("/tmp");
+    append_open_policy_ro_binds(&mut cmd);
+    if let Ok(cwd) = std::env::current_dir() {
+        cmd.arg("--bind").arg(&cwd).arg(&cwd);
+    }
+    cmd.arg("--").arg(true_bin);
+
+    let output = cmd
+        .output()
+        .map_err(|e| format!("failed to run bwrap: {e}"))?;
+
+    if output.status.success() {
+        return Ok(());
+    }
+    let stderr = String::from_utf8_lossy(&output.stderr).trim().to_string();
+    if stderr.is_empty() {
+        Err(format!(
+            "bubblewrap exited with {}; {BWRAP_SMOKE_HINT}",
+            output.status
+        ))
+    } else {
+        Err(format!("{stderr}. {BWRAP_SMOKE_HINT}"))
+    }
+}
+
+pub fn bubblewrap_path() -> Option<PathBuf> {
+    if let Ok(path) = which_bwrap_via_env_path() {
+        return Some(path);
+    }
+    for candidate in ["/usr/bin/bwrap", "/bin/bwrap"] {
+        if Path::new(candidate).is_executable() {
+            return Some(PathBuf::from(candidate));
+        }
+    }
+    None
+}
+
+fn which_bwrap_via_env_path() -> Result<PathBuf, ()> {
+    let path = std::env::var_os("PATH").ok_or(())?;
+    for dir in std::env::split_paths(&path) {
+        let candidate = dir.join("bwrap");
+        if candidate.is_executable() {
+            return Ok(candidate);
+        }
+    }
+    Err(())
+}
+
+trait IsExecutable {
+    fn is_executable(&self) -> bool;
+}
+
+impl IsExecutable for Path {
+    fn is_executable(&self) -> bool {
+        self.is_file() && nix_access_ok(self)
+    }
+}
+
+#[cfg(unix)]
+fn nix_access_ok(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    path.metadata()
+        .map(|m| m.permissions().mode() & 0o111 != 0)
+        .unwrap_or(false)
+}
+
+#[cfg(not(unix))]
+fn nix_access_ok(path: &Path) -> bool {
+    path.is_file()
+}
+
+pub fn run_interactive(
+    prepared: &PreparedSandbox,
+    command: &CommandSpec,
+) -> Result<(u32, i32), SandboxError> {
+    let bwrap = bubblewrap_path().ok_or_else(|| {
+        SandboxError::BackendUnavailable("bubblewrap (`bwrap`) not installed".into())
+    })?;
+
+    let mut cmd = Command::new(&bwrap);
+    push_base_args(&mut cmd, prepared);
+
+    let home = prepared.home.display().to_string();
+    let home_path = prepared.home.as_path();
+    let (under_home, other): (Vec<_>, Vec<_>) = prepared
+        .mounts
+        .iter()
+        .partition(|m| Path::new(&m.target).starts_with(home_path));
+    apply_mounts(&mut cmd, &other);
+
+    cmd.arg("--bind").arg(&home).arg(&home);
+    apply_mounts(&mut cmd, &under_home);
+
+    let start_dir = prepared
+        .launch_cwd
+        .as_ref()
+        .filter(|p| p.is_dir())
+        .unwrap_or(&prepared.home);
+    ensure_cwd_visible(&mut cmd, start_dir, prepared);
+    cmd.arg("--chdir").arg(start_dir);
+
+    apply_sandbox_env(
+        &mut cmd,
+        SandboxEnvOptions {
+            sanitize_host_env: prepared.sanitize_host_env,
+            allow_ssh_agent: prepared.allow_ssh_agent,
+        },
+    );
+
+    cmd.arg("--setenv").arg("HOME").arg(&home);
+
+    if prepared.ephemeral {
+        cmd.arg("--setenv").arg("INCOG_SESSION").arg("ephemeral");
+        cmd.arg("--setenv").arg("INCOG_INDICATOR").arg("incognito");
+        cmd.arg("--setenv").arg("INCOG_SANDBOX").arg("1");
+    } else if prepared.persistent_profile {
+        if let Some((_, profile)) = prepared
+            .extra_env
+            .iter()
+            .find(|(k, _)| k == "INCOG_PROFILE")
+        {
+            cmd.arg("--setenv").arg("INCOG_SESSION").arg("profile");
+            cmd.arg("--setenv").arg("INCOG_INDICATOR").arg(profile);
+            cmd.arg("--setenv").arg("INCOG_SANDBOX").arg("1");
+        }
+    }
+
+    if prepared.ephemeral {
+        apply_ephemeral_privacy_env(&mut cmd, &home);
+    } else if prepared.persistent_profile {
+        apply_profile_persistent_env(&mut cmd, &home);
+    }
+
+    if !prepared.ephemeral {
+        cmd.arg("--setenv")
+            .arg("GIT_CONFIG_GLOBAL")
+            .arg(format!("{home}/.gitconfig"));
+    }
+
+    for (key, value) in &prepared.extra_env {
+        cmd.arg("--setenv").arg(key).arg(value);
+    }
+
+    let needs_exec_helper = prepared.no_new_privileges
+        || prepared.enforce_landlock
+        || prepared.enforce_seccomp;
+    let sandbox_exec_helper = if needs_exec_helper {
+        bind_dynamic_linker_deps(&mut cmd);
+        let helper = prepared
+            .exec_helper
+            .clone()
+            .or_else(incog_exec_path)
+            .ok_or_else(|| SandboxError::ExecutionFailed("incog-exec helper not found".into()))?;
+        let in_sandbox = "/run/incog-exec";
+        cmd.arg("--dir").arg("/run");
+        cmd.arg("--ro-bind").arg(&helper).arg(in_sandbox);
+        crate::harden::push_harden_env(
+            &mut cmd,
+            Path::new(&home),
+            &prepared.mounts,
+            prepared.enforce_landlock,
+            prepared.enforce_seccomp,
+        );
+        Some(in_sandbox.to_string())
+    } else {
+        None
+    };
+
+    cmd.arg("--");
+    if let Some(helper) = sandbox_exec_helper {
+        cmd.arg(&helper);
+    }
+    cmd.arg(&command.program);
+    for arg in &command.args {
+        cmd.arg(arg);
+    }
+    if !command.non_interactive
+        && command.args.is_empty()
+        && std::io::stdout().is_terminal()
+    {
+        // Shell was invoked without `-i`; add if it looks like a typical shell path.
+        let base = Path::new(&command.program)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        if matches!(base, "bash" | "zsh" | "fish" | "sh") {
+            cmd.arg("-i");
+        }
+    }
+
+    cmd.stdin(Stdio::inherit());
+    cmd.stdout(Stdio::inherit());
+    cmd.stderr(Stdio::inherit());
+
+    debug!(?bwrap, "spawning bubblewrap sandbox");
+
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| SandboxError::ExecutionFailed(e.to_string()))?;
+    let pid = child.id();
+    if let Some(ref session_id) = prepared.session_id {
+        let _ = incog_storage::write_supervisor_pid(session_id, pid);
+        if prepared.ephemeral {
+            let pid_file = prepared.home.join(".incog-supervisor-pid");
+            let _ = std::fs::write(pid_file, pid.to_string());
+        }
+    }
+    let status = incog_process::supervise_wait(&mut child)
+        .map_err(|e| SandboxError::ExecutionFailed(e.to_string()))?;
+    let exit_code = incog_process::exit_code(status);
+    Ok((pid, exit_code))
+}
+
+fn apply_profile_persistent_env(cmd: &mut Command, home: &str) {
+    let hist = format!("{home}/.bash_history");
+    cmd.arg("--setenv").arg("HISTFILE").arg(hist);
+    cmd.arg("--setenv")
+        .arg("fish_history")
+        .arg(format!("{home}/.local/share/fish/fish_history"));
+    cmd.arg("--setenv").arg("HISTSIZE").arg("5000");
+    cmd.arg("--setenv")
+        .arg("XDG_CONFIG_HOME")
+        .arg(format!("{home}/.config"));
+    cmd.arg("--setenv")
+        .arg("XDG_DATA_HOME")
+        .arg(format!("{home}/.local/share"));
+    cmd.arg("--setenv")
+        .arg("XDG_CACHE_HOME")
+        .arg(format!("{home}/.cache"));
+    cmd.arg("--setenv")
+        .arg("XDG_STATE_HOME")
+        .arg(format!("{home}/.local/state"));
+    cmd.arg("--setenv")
+        .arg("XDG_RUNTIME_DIR")
+        .arg(format!("{home}/.local/run"));
+}
+
+fn apply_ephemeral_privacy_env(cmd: &mut Command, home: &str) {
+    cmd.arg("--setenv").arg("HISTFILE").arg("/dev/null");
+    cmd.arg("--setenv").arg("SAVEHIST").arg("0");
+    cmd.arg("--setenv").arg("HISTSIZE").arg("0");
+    cmd.arg("--setenv").arg("fish_history").arg("");
+    cmd.arg("--setenv")
+        .arg("XDG_CONFIG_HOME")
+        .arg(format!("{home}/.config"));
+    cmd.arg("--setenv")
+        .arg("XDG_DATA_HOME")
+        .arg(format!("{home}/.local/share"));
+    cmd.arg("--setenv")
+        .arg("XDG_CACHE_HOME")
+        .arg(format!("{home}/.cache"));
+    cmd.arg("--setenv")
+        .arg("XDG_STATE_HOME")
+        .arg(format!("{home}/.local/state"));
+    cmd.arg("--setenv")
+        .arg("XDG_RUNTIME_DIR")
+        .arg(format!("{home}/.local/run"));
+    cmd.arg("--setenv")
+        .arg(incog_adapters::claude::ENV_CONFIG_DIR)
+        .arg(format!("{home}/.config/claude"));
+    cmd.arg("--setenv")
+        .arg(incog_adapters::codex::ENV_HOME)
+        .arg(format!("{home}/.codex"));
+}
+
+/// Bind launch cwd when it is outside `$HOME` so `--chdir` succeeds (incognito / profile).
+fn ensure_cwd_visible(cmd: &mut Command, cwd: &Path, prepared: &PreparedSandbox) {
+    if cwd.starts_with(&prepared.home) {
+        return;
+    }
+    let cwd_s = cwd.display().to_string();
+    let already = prepared
+        .mounts
+        .iter()
+        .any(|m| m.target == cwd_s || cwd.starts_with(Path::new(&m.target)));
+    if !already && cwd.is_dir() {
+        cmd.arg("--bind").arg(&cwd_s).arg(&cwd_s);
+    }
+}
+
+fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox) {
+    cmd.arg("--unshare-user-try");
+    cmd.arg("--unshare-pid");
+    cmd.arg("--unshare-ipc");
+    cmd.arg("--die-with-parent");
+    cmd.arg("--new-session");
+
+    if prepared.network_disabled {
+        cmd.arg("--unshare-net");
+    }
+
+    if !prepared.filesystem_default_deny {
+        append_open_policy_ro_binds(cmd);
+        if !prepared.network_disabled {
+            append_host_dns_binds(cmd);
+        }
+    }
+
+    cmd.arg("--proc").arg("/proc");
+    cmd.arg("--dev-bind").arg("/dev").arg("/dev");
+    cmd.arg("--tmpfs").arg("/tmp");
+
+    if !prepared.filesystem_default_deny {
+        if let Ok(cwd) = std::env::current_dir() {
+            cmd.arg("--bind").arg(&cwd).arg(&cwd);
+        }
+    }
+}
+
+fn apply_mounts(cmd: &mut Command, mounts: &[&incog_domain::sandbox::MountSpec]) {
+    for mount in mounts {
+        if mount.read_only {
+            cmd.arg("--ro-bind")
+                .arg(&mount.host)
+                .arg(&mount.target);
+        } else {
+            cmd.arg("--bind").arg(&mount.host).arg(&mount.target);
+        }
+    }
+}
+
+fn bind_dynamic_linker_deps(cmd: &mut Command) {
+    const LINKER_CANDIDATES: &[&str] = &[
+        "/lib64/ld-linux-x86-64.so.2",
+        "/lib/x86_64-linux-gnu/ld-linux-x86-64.so.2",
+        "/lib/ld-linux-x86-64.so.2",
+    ];
+    for path in LINKER_CANDIDATES {
+        ro_bind_if_exists(cmd, path);
+    }
+    ro_bind_if_exists(cmd, "/lib/x86_64-linux-gnu");
+    ro_bind_if_exists(cmd, "/usr/lib/x86_64-linux-gnu");
+    ro_bind_if_exists(cmd, "/lib64");
+}
+
+fn ro_bind_if_exists(cmd: &mut Command, path: &str) {
+    if Path::new(path).exists() {
+        cmd.arg("--ro-bind").arg(path).arg(path);
+    }
+}
+

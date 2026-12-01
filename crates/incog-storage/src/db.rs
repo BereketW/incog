@@ -1,0 +1,216 @@
+use std::path::Path;
+
+use incog_domain::session::SessionLifecycleState;
+use rusqlite::{Connection, params};
+use thiserror::Error;
+
+use crate::paths::data_dir;
+
+#[derive(Debug, Error)]
+pub enum StorageError {
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+
+    #[error("{0}")]
+    Message(String),
+}
+
+#[derive(Debug, Clone)]
+pub struct SessionRecord {
+    pub id: String,
+    pub session_type: String,
+    pub shell: String,
+    pub policy_name: String,
+    pub lifecycle_state: String,
+    pub created_at: String,
+    pub supervisor_pid: Option<u32>,
+    pub ephemeral_home: Option<String>,
+    pub profile_name: Option<String>,
+}
+
+pub struct SessionStore {
+    conn: Connection,
+}
+
+impl SessionStore {
+    pub fn open_default() -> Result<Self, StorageError> {
+        let dir = data_dir();
+        std::fs::create_dir_all(&dir).map_err(|e| StorageError::Message(e.to_string()))?;
+        let path = dir.join("incog.db");
+        Self::open(&path)
+    }
+
+    pub fn open(path: &Path) -> Result<Self, StorageError> {
+        let conn = Connection::open(path)?;
+        let store = Self { conn };
+        store.migrate()?;
+        Ok(store)
+    }
+
+    fn migrate(&self) -> Result<(), StorageError> {
+        self.conn.execute_batch(
+            "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
+             INSERT INTO schema_version (version)
+             SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM schema_version);
+             CREATE TABLE IF NOT EXISTS sessions (
+                id TEXT PRIMARY KEY,
+                session_type TEXT NOT NULL,
+                shell TEXT NOT NULL,
+                policy_name TEXT NOT NULL,
+                lifecycle_state TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                ended_at TEXT,
+                supervisor_pid INTEGER,
+                ephemeral_home TEXT
+             );",
+        )?;
+        self.ensure_columns()?;
+        Ok(())
+    }
+
+    fn ensure_columns(&self) -> Result<(), StorageError> {
+        let mut has_pid = false;
+        let mut has_home = false;
+        let mut has_profile = false;
+        let mut stmt = self.conn.prepare("PRAGMA table_info(sessions)")?;
+        let rows = stmt.query_map([], |row| {
+            let name: String = row.get(1)?;
+            Ok(name)
+        })?;
+        for name in rows.flatten() {
+            if name == "supervisor_pid" {
+                has_pid = true;
+            }
+            if name == "ephemeral_home" {
+                has_home = true;
+            }
+            if name == "profile_name" {
+                has_profile = true;
+            }
+        }
+        if !has_pid {
+            self.conn
+                .execute("ALTER TABLE sessions ADD COLUMN supervisor_pid INTEGER", [])?;
+        }
+        if !has_home {
+            self.conn
+                .execute("ALTER TABLE sessions ADD COLUMN ephemeral_home TEXT", [])?;
+        }
+        if !has_profile {
+            self.conn
+                .execute("ALTER TABLE sessions ADD COLUMN profile_name TEXT", [])?;
+        }
+        Ok(())
+    }
+
+    pub fn upsert_running(
+        &self,
+        record: &RunningSessionInsert,
+    ) -> Result<(), StorageError> {
+        let now = time_now();
+        self.conn.execute(
+            "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             ON CONFLICT(id) DO UPDATE SET
+               lifecycle_state=excluded.lifecycle_state,
+               supervisor_pid=excluded.supervisor_pid,
+               ephemeral_home=excluded.ephemeral_home,
+               profile_name=excluded.profile_name",
+            params![
+                record.id,
+                record.session_type,
+                record.shell,
+                record.policy_name,
+                lifecycle_label(SessionLifecycleState::Running),
+                now,
+                record.supervisor_pid.map(|p| p as i64),
+                record.ephemeral_home,
+                record.profile_name,
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn mark_completed(&self, id: &str, state: SessionLifecycleState) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sessions SET lifecycle_state = ?1, ended_at = ?2, supervisor_pid = NULL WHERE id = ?3",
+            params![lifecycle_label(state), time_now(), id],
+        )?;
+        Ok(())
+    }
+
+    pub fn get_session(&self, id: &str) -> Result<Option<SessionRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+             FROM sessions WHERE id = ?1",
+        )?;
+        let mut rows = stmt.query([id])?;
+        if let Some(row) = rows.next()? {
+            Ok(Some(row_to_record(row)?))
+        } else {
+            Ok(None)
+        }
+    }
+
+    pub fn list_recent(&self, limit: usize) -> Result<Vec<SessionRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+             FROM sessions ORDER BY created_at DESC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map([limit as i64], row_to_record)?;
+        Ok(rows.filter_map(Result::ok).collect())
+    }
+
+    pub fn list_running(&self) -> Result<Vec<SessionRecord>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+             FROM sessions WHERE lifecycle_state = 'running' ORDER BY created_at DESC",
+        )?;
+        let rows = stmt.query_map([], row_to_record)?;
+        Ok(rows.filter_map(Result::ok).collect())
+    }
+}
+
+pub struct RunningSessionInsert<'a> {
+    pub id: &'a str,
+    pub session_type: &'a str,
+    pub shell: &'a str,
+    pub policy_name: &'a str,
+    pub supervisor_pid: Option<u32>,
+    pub ephemeral_home: Option<&'a str>,
+    pub profile_name: Option<&'a str>,
+}
+
+fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRecord> {
+    let pid: Option<i64> = row.get(6)?;
+    Ok(SessionRecord {
+        id: row.get(0)?,
+        session_type: row.get(1)?,
+        shell: row.get(2)?,
+        policy_name: row.get(3)?,
+        lifecycle_state: row.get(4)?,
+        created_at: row.get(5)?,
+        supervisor_pid: pid.map(|p| p as u32),
+        ephemeral_home: row.get(7)?,
+        profile_name: row.get(8)?,
+    })
+}
+
+fn lifecycle_label(state: SessionLifecycleState) -> &'static str {
+    match state {
+        SessionLifecycleState::Running => "running",
+        SessionLifecycleState::Completed => "completed",
+        SessionLifecycleState::Failed => "failed",
+        SessionLifecycleState::Interrupted => "interrupted",
+        _ => "unknown",
+    }
+}
+
+fn time_now() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    secs.to_string()
+}

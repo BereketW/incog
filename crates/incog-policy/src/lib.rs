@@ -1,0 +1,232 @@
+//! Converts user-defined security policies into validated `SandboxPlan` values.
+
+mod config;
+mod loader;
+mod paths;
+mod toml_policy;
+
+pub use config::{IncogConfig, config_path, load_config};
+
+use std::collections::HashMap;
+use std::path::PathBuf;
+
+use incog_domain::error::DomainError;
+use incog_domain::policy::{FilesystemAccess, FilesystemDefault, SecurityPolicy};
+use incog_domain::sandbox::{MountSpec, SandboxPlan};
+
+pub use loader::{
+    list_policy_names, load_policy_by_name, load_policy_file, policy_search_dirs,
+    resolve_policy_path,
+};
+pub use paths::{canonicalize_for_policy, expand_policy_path};
+
+pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainError> {
+    if policy.filesystem_rules.iter().any(|r| r.path.is_empty()) {
+        return Err(DomainError::PolicyValidation(
+            "filesystem rule path must not be empty".into(),
+        ));
+    }
+
+    let expanded = expand_rules(policy)?;
+    validate_no_conflicts(&expanded)?;
+
+    let filesystem_default_deny = policy.filesystem_default == FilesystemDefault::Deny;
+    let mut mounts = build_mounts(&expanded, filesystem_default_deny)?;
+    if filesystem_default_deny {
+        append_working_directory_mount(&mut mounts)?;
+    }
+    validate_mounts_exist(&mounts, filesystem_default_deny)?;
+
+    Ok(SandboxPlan {
+        effective_policy: policy.clone(),
+        ephemeral: false,
+        isolated_home: None,
+        allowed_env_keys: vec!["PATH".into(), "HOME".into(), "TERM".into()],
+        filesystem_default_deny,
+        mounts,
+        network_disabled: policy.network_disabled,
+        session_marker_id: None,
+        extra_env: HashMap::new(),
+        profile_name: None,
+        launch_cwd: None,
+    })
+}
+
+fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAccess)>, DomainError> {
+    let mut out = Vec::new();
+    for rule in &policy.filesystem_rules {
+        let expanded = expand_policy_path(&rule.path);
+        let canonical = if rule.access != FilesystemAccess::Deny {
+            if is_well_known_system_root(&expanded) {
+                expanded.clone()
+            } else {
+                match canonicalize_for_policy(&expanded) {
+                    Ok(path) => path,
+                    Err(_) if optional_system_path(&expanded) => continue,
+                    Err(err) => return Err(DomainError::PolicyValidation(err)),
+                }
+            }
+        } else {
+            expanded
+        };
+        out.push((canonical, rule.access));
+    }
+    Ok(out)
+}
+
+fn validate_no_conflicts(rules: &[(std::path::PathBuf, FilesystemAccess)]) -> Result<(), DomainError> {
+    let mut seen: HashMap<&std::path::Path, FilesystemAccess> = HashMap::new();
+    for (path, access) in rules {
+        if let Some(prev) = seen.insert(path.as_path(), *access) {
+            if prev != *access {
+                return Err(DomainError::AmbiguousPolicy(format!(
+                    "conflicting access for {}: {:?} vs {:?}",
+                    path.display(),
+                    prev,
+                    access
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_well_known_system_root(path: &PathBuf) -> bool {
+    matches!(
+        path.to_str(),
+        Some("/bin") | Some("/usr") | Some("/lib") | Some("/lib64") | Some("/etc") | Some("/sbin")
+    )
+}
+
+fn optional_system_path(path: &PathBuf) -> bool {
+    matches!(
+        path.to_str(),
+        Some("/lib64") | Some("/sbin") | Some("/usr/sbin")
+    )
+}
+
+fn build_mounts(
+    rules: &[(std::path::PathBuf, FilesystemAccess)],
+    default_deny: bool,
+) -> Result<Vec<MountSpec>, DomainError> {
+    let mut mounts = Vec::new();
+    for (path, access) in rules {
+        match access {
+            FilesystemAccess::Deny => {}
+            FilesystemAccess::Read => {
+                mounts.push(MountSpec {
+                    host: path.display().to_string(),
+                    target: path.display().to_string(),
+                    read_only: true,
+                });
+            }
+            FilesystemAccess::ReadWrite => {
+                mounts.push(MountSpec {
+                    host: path.display().to_string(),
+                    target: path.display().to_string(),
+                    read_only: false,
+                });
+            }
+        }
+    }
+
+    if !default_deny && mounts.is_empty() {
+        // Private/open policy: system paths added at launch when no explicit rules.
+        return Ok(mounts);
+    }
+
+    if default_deny && mounts.is_empty() {
+        return Err(DomainError::PolicyValidation(
+            "restrictive policy must grant at least one readable path (e.g. /usr)".into(),
+        ));
+    }
+
+    Ok(mounts)
+}
+
+fn append_working_directory_mount(mounts: &mut Vec<MountSpec>) -> Result<(), DomainError> {
+    let cwd = std::env::current_dir().map_err(|e| DomainError::PolicyValidation(e.to_string()))?;
+    let canonical = canonicalize_for_policy(&cwd).map_err(DomainError::PolicyValidation)?;
+    let cwd_display = canonical.display().to_string();
+    if mounts.iter().any(|m| m.host == cwd_display) {
+        return Ok(());
+    }
+    mounts.push(MountSpec {
+        host: cwd_display.clone(),
+        target: cwd_display,
+        read_only: false,
+    });
+    Ok(())
+}
+
+fn validate_mounts_exist(mounts: &[MountSpec], strict: bool) -> Result<(), DomainError> {
+    for mount in mounts {
+        let path = PathBuf::from(&mount.host);
+        if !path.exists() {
+            return Err(DomainError::PolicyValidation(format!(
+                "mandatory mount path missing: {}",
+                path.display()
+            )));
+        }
+    }
+    if strict && mounts.is_empty() {
+        return Err(DomainError::PolicyValidation(
+            "restrictive policy produced no mounts".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Ensure a deny rule does not overlap an allowed mount (fail closed on ambiguity).
+pub fn validate_deny_vs_mounts(policy: &SecurityPolicy, plan: &SandboxPlan) -> Result<(), DomainError> {
+    for rule in &policy.filesystem_rules {
+        if rule.access != FilesystemAccess::Deny {
+            continue;
+        }
+        let denied = expand_policy_path(&rule.path);
+        for mount in &plan.mounts {
+            let mount_path = PathBuf::from(&mount.host);
+            if mount_path.starts_with(&denied) || denied.starts_with(&mount_path) {
+                return Err(DomainError::AmbiguousPolicy(format!(
+                    "deny rule covers mounted path: {} vs {}",
+                    denied.display(),
+                    mount.host
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use incog_domain::ids::PolicyId;
+    use incog_domain::policy::FilesystemRule;
+
+    #[test]
+    fn rejects_conflicting_rules() {
+        let policy = SecurityPolicy {
+            id: PolicyId::new_v4(),
+            name: "test".into(),
+            filesystem_default: FilesystemDefault::Deny,
+            filesystem_rules: vec![
+                FilesystemRule {
+                    path: "/usr".into(),
+                    access: FilesystemAccess::Read,
+                },
+                FilesystemRule {
+                    path: "/usr".into(),
+                    access: FilesystemAccess::ReadWrite,
+                },
+            ],
+            network_disabled: false,
+            no_new_privileges: true,
+            allow_ssh_agent: false,
+            sanitize_host_env: true,
+            enforce_landlock: false,
+            enforce_seccomp: false,
+        };
+        assert!(compile_policy(&policy).is_err());
+    }
+}

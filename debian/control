@@ -1,0 +1,26 @@
+Source: incog
+Section: utils
+Priority: optional
+Maintainer: Incog Contributors <incog@example.com>
+Build-Depends: debhelper-compat (= 13),
+               cargo,
+               rustc,
+               libssl-dev,
+               pkg-config,
+               ca-certificates
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+Homepage: https://github.com/incog/incog
+Vcs-Browser: https://github.com/incog/incog
+Vcs-Git: https://github.com/incog/incog.git
+
+Package: incog
+Architecture: any
+Depends: bubblewrap,
+         ${misc:Depends}
+Recommends: zsh | bash
+Description: isolated terminal sessions using bubblewrap
+ Incog runs shells and commands in mount namespaces with optional
+ ephemeral homes or managed identity profiles. Policies control
+ filesystem and network exposure; developer tool adapters isolate
+ Claude Code, Codex, and git config per profile.
