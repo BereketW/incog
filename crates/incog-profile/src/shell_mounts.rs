@@ -8,6 +8,10 @@ use incog_domain::sandbox::MountSpec;
 /// Paths under host `HOME` that a copied shell rc often references but does not vendor.
 const HOST_HOME_BINDS: &[&str] = &[".oh-my-zsh", "powerlevel10k", ".zsh", ".zshrc.d"];
 
+/// Single files a copied rc sources from host `HOME` (theme configuration).
+/// Without `.p10k.zsh`, Powerlevel10k starts its configuration wizard.
+const HOST_HOME_FILE_BINDS: &[&str] = &[".p10k.zsh"];
+
 /// Additional binds for zsh when the profile rc mentions autosuggestions / highlighting.
 const ZSH_PLUGIN_DIR_NAMES: &[&str] = &[
     "zsh-autosuggestions",
@@ -27,6 +31,15 @@ pub fn shell_runtime_mounts(profile_home: &Path, host_home: &Path) -> Vec<MountS
         push_host_home_bind(&mut mounts, host_home, profile_home, rel);
     }
 
+    for rel in HOST_HOME_FILE_BINDS {
+        let host = host_home.join(rel);
+        let target = profile_home.join(rel);
+        if shell_rc_references(rel, &zshrc, &bashrc) && host.is_file() && file_target_free(&target)
+        {
+            mounts.push(mount_ro(&host, &target));
+        }
+    }
+
     if zshrc.contains("oh-my-zsh") || zshrc.contains("$ZSH") {
         for name in ZSH_PLUGIN_DIR_NAMES {
             let host_custom = host_home
@@ -39,7 +52,7 @@ pub fn shell_runtime_mounts(profile_home: &Path, host_home: &Path) -> Vec<MountS
                 .join("custom")
                 .join("plugins")
                 .join(name);
-            if host_custom.is_dir() && !target.exists() {
+            if host_custom.is_dir() && mount_target_free(&target) {
                 mounts.push(mount_ro(&host_custom, &target));
             }
         }
@@ -53,7 +66,7 @@ pub fn shell_runtime_mounts(profile_home: &Path, host_home: &Path) -> Vec<MountS
                     continue;
                 }
                 let target = profile_home.join(rel);
-                if abs.is_dir() && !target.exists() {
+                if abs.is_dir() && mount_target_free(&target) {
                     mounts.push(mount_ro(&abs, &target));
                 }
             }
@@ -83,9 +96,44 @@ fn push_host_home_bind(
 ) {
     let host = host_home.join(rel);
     let target = profile_home.join(rel);
-    if host.is_dir() && !target.exists() {
+    if host.is_dir() && mount_target_free(&target) {
         mounts.push(mount_ro(&host, &target));
     }
+}
+
+/// bwrap leaves an empty directory behind for every bind target in a persistent
+/// profile home. Only a non-empty directory (or a file) means the profile has its
+/// own copy; an empty one is a leftover mount point and must be bound again.
+fn mount_target_free(target: &Path) -> bool {
+    if !target.exists() {
+        return true;
+    }
+    only_empty_dirs(target, 6)
+}
+
+/// A file bind leaves an empty file behind; anything with content is the profile's own.
+fn file_target_free(target: &Path) -> bool {
+    match fs::symlink_metadata(target) {
+        Ok(meta) => meta.is_file() && meta.len() == 0,
+        Err(_) => true,
+    }
+}
+
+/// True when `dir` holds nothing but (nested) empty directories: the mount
+/// points bwrap created for this bind and for binds nested inside it.
+fn only_empty_dirs(dir: &Path, depth: u8) -> bool {
+    let Ok(meta) = fs::symlink_metadata(dir) else {
+        return false;
+    };
+    if !meta.is_dir() || depth == 0 {
+        return false;
+    }
+    let Ok(entries) = fs::read_dir(dir) else {
+        return false;
+    };
+    entries
+        .flatten()
+        .all(|e| only_empty_dirs(&e.path(), depth - 1))
 }
 
 fn mount_ro(host: &Path, target: &Path) -> MountSpec {
@@ -113,6 +161,49 @@ fn absolute_paths_in_rc(rc: &str) -> Vec<PathBuf> {
 mod tests {
     use super::*;
     use tempfile::TempDir;
+
+    #[test]
+    fn empty_leftover_mount_point_is_bound_again() {
+        let host = TempDir::new().unwrap();
+        let prof = TempDir::new().unwrap();
+        fs::create_dir_all(host.path().join(".oh-my-zsh")).unwrap();
+        fs::write(host.path().join(".oh-my-zsh/oh-my-zsh.sh"), "").unwrap();
+        fs::write(
+            prof.path().join(".zshrc"),
+            "export ZSH=\"$HOME/.oh-my-zsh\"\nsource $ZSH/oh-my-zsh.sh",
+        )
+        .unwrap();
+        // What bwrap leaves after the first session, including nested plugin binds.
+        fs::create_dir_all(
+            prof.path()
+                .join(".oh-my-zsh/custom/plugins/zsh-autosuggestions"),
+        )
+        .unwrap();
+        let mounts = shell_runtime_mounts(prof.path(), host.path());
+        assert!(mounts.iter().any(|m| m.target.ends_with(".oh-my-zsh")));
+        // A real per-profile install is respected.
+        fs::write(prof.path().join(".oh-my-zsh/oh-my-zsh.sh"), "").unwrap();
+        let mounts = shell_runtime_mounts(prof.path(), host.path());
+        assert!(!mounts.iter().any(|m| m.target.ends_with(".oh-my-zsh")));
+    }
+
+    #[test]
+    fn p10k_config_file_is_shared_unless_profile_has_its_own() {
+        let host = TempDir::new().unwrap();
+        let prof = TempDir::new().unwrap();
+        fs::write(host.path().join(".p10k.zsh"), "# host config").unwrap();
+        fs::write(
+            prof.path().join(".zshrc"),
+            "[[ ! -f ~/.p10k.zsh ]] || source ~/.p10k.zsh",
+        )
+        .unwrap();
+        let has = |m: &[MountSpec]| m.iter().any(|m| m.target.ends_with(".p10k.zsh"));
+        assert!(has(&shell_runtime_mounts(prof.path(), host.path())));
+        fs::write(prof.path().join(".p10k.zsh"), "").unwrap(); // leftover mount point
+        assert!(has(&shell_runtime_mounts(prof.path(), host.path())));
+        fs::write(prof.path().join(".p10k.zsh"), "# profile's own").unwrap();
+        assert!(!has(&shell_runtime_mounts(prof.path(), host.path())));
+    }
 
     #[test]
     fn omz_mount_when_zshrc_references_it() {
