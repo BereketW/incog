@@ -32,6 +32,26 @@ pub fn update_profile(name: &str, patch: ProfileUpdate) -> Result<ProfileDocumen
     ProfileStore::update(name, patch).map_err(map_profile_error)
 }
 
+pub fn set_profile_tool(
+    profile: &str,
+    tool: incog_profile::ToolAdapter,
+) -> Result<ProfileDocument, CoreError> {
+    ProfileStore::set_tool(profile, tool).map_err(map_profile_error)
+}
+
+pub fn remove_profile_tool(profile: &str, name: &str) -> Result<ProfileDocument, CoreError> {
+    ProfileStore::remove_tool(profile, name).map_err(map_profile_error)
+}
+
+/// FR-072: the variables a profile session gets from Incog and the profile.
+pub fn profile_runtime_env(name: &str) -> Result<Vec<(String, String)>, CoreError> {
+    let doc = ProfileStore::load(name).map_err(map_profile_error)?;
+    let mut pairs = ProfileStore::apply_runtime_env(&doc);
+    pairs.sort();
+    pairs.dedup_by(|a, b| a.0 == b.0);
+    Ok(pairs)
+}
+
 pub fn delete_profile(name: &str) -> Result<(), CoreError> {
     ProfileStore::delete(name).map_err(map_profile_error)
 }

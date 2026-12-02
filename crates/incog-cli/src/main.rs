@@ -217,6 +217,15 @@ enum ProfileCommands {
     Edit {
         name: String,
     },
+    /// Environment a session of this profile gets (secret values hidden)
+    Env {
+        name: String,
+    },
+    /// Keep a CLI tool's config inside the profile: VAR=path-in-profile-home
+    Tool {
+        #[command(subcommand)]
+        command: ProfileToolCommands,
+    },
     Update {
         name: String,
         #[arg(long)]
@@ -229,6 +238,17 @@ enum ProfileCommands {
         git_name: Option<String>,
         #[arg(long)]
         git_email: Option<String>,
+        /// Git signing key: a GPG key id, or `key::ssh-ed25519 AAAA...` (works with the forwarded agent)
+        #[arg(long)]
+        git_signing_key: Option<String>,
+        /// Git signing format: openpgp, ssh or x509
+        #[arg(long, value_parser = ["openpgp", "ssh", "x509"])]
+        git_signing_format: Option<String>,
+        /// Sign commits and tags
+        #[arg(long, conflicts_with = "no_sign_commits")]
+        sign_commits: bool,
+        #[arg(long, conflicts_with = "sign_commits")]
+        no_sign_commits: bool,
         #[arg(long, value_parser = parse_kv)]
         set_env: Vec<(String, String)>,
         #[arg(long)]
@@ -327,7 +347,32 @@ fn parse_kv(arg: &str) -> Result<(String, String), String> {
     let (k, v) = arg
         .split_once('=')
         .ok_or_else(|| "expected KEY=VALUE".to_string())?;
+    incog_domain::redact::validate_env_entry(k, v)?;
     Ok((k.to_string(), v.to_string()))
+}
+
+#[derive(Subcommand)]
+enum ProfileToolCommands {
+    /// e.g. `incog profile tool add work gh GH_CONFIG_DIR=.config/gh`
+    Add {
+        profile: String,
+        tool: String,
+        #[arg(required = true, value_parser = parse_tool_env)]
+        env: Vec<(String, String)>,
+    },
+    Remove {
+        profile: String,
+        tool: String,
+    },
+    List {
+        profile: String,
+    },
+}
+
+fn parse_tool_env(arg: &str) -> Result<(String, String), String> {
+    let (k, v) = parse_kv(arg)?;
+    incog_profile::validate_home_relative(&v)?;
+    Ok((k, v))
 }
 
 #[derive(Subcommand)]
@@ -677,6 +722,51 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 Err(err) => die_core(err),
             },
             ProfileCommands::Edit { name } => edit_profile(name),
+            ProfileCommands::Env { name } => match incog_core::profile_runtime_env(name) {
+                Ok(pairs) => {
+                    for (k, v) in pairs {
+                        let shown = if is_sensitive_env_key(&k) {
+                            "[REDACTED]"
+                        } else {
+                            v.as_str()
+                        };
+                        println!("{k}={shown}");
+                    }
+                    println!("# plus TERM/LANG/locale from your terminal; other host variables are not passed");
+                }
+                Err(err) => die_core(err),
+            },
+            ProfileCommands::Tool { command } => match command {
+                ProfileToolCommands::Add { profile, tool, env } => {
+                    let adapter = incog_profile::ToolAdapter {
+                        name: tool.clone(),
+                        env: env.iter().cloned().collect(),
+                    };
+                    match incog_core::set_profile_tool(profile, adapter) {
+                        Ok(_) => println!(
+                            "profile `{profile}`: {tool} keeps its config in the profile home"
+                        ),
+                        Err(err) => die_core(err),
+                    }
+                }
+                ProfileToolCommands::Remove { profile, tool } => {
+                    match incog_core::remove_profile_tool(profile, tool) {
+                        Ok(_) => println!("profile `{profile}`: removed {tool}"),
+                        Err(err) => die_core(err),
+                    }
+                }
+                ProfileToolCommands::List { profile } => match show_profile(profile) {
+                    Ok(doc) if doc.tools.is_empty() => println!("no tools"),
+                    Ok(doc) => {
+                        for tool in &doc.tools {
+                            let vars: Vec<String> =
+                                tool.env.iter().map(|(k, v)| format!("{k}=~/{v}")).collect();
+                            println!("{}  {}", tool.name, vars.join(" "));
+                        }
+                    }
+                    Err(err) => die_core(err),
+                },
+            },
             ProfileCommands::Show { name } => match show_profile(name) {
                 Ok(doc) => {
                     let home = incog_profile::ProfileStore::home_path(&doc.name);
@@ -722,6 +812,18 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         doc.integrations.codex,
                         doc.integrations.ssh_agent
                     );
+                    if doc.git.signing_key.is_some() || doc.git.sign_commits {
+                        println!(
+                            "git signing: key={} format={} sign_commits={}",
+                            doc.git.signing_key.as_deref().unwrap_or("-"),
+                            doc.git.signing_format.as_deref().unwrap_or("openpgp"),
+                            doc.git.sign_commits
+                        );
+                    }
+                    for tool in &doc.tools {
+                        let vars: Vec<String> = tool.env.keys().cloned().collect();
+                        println!("tool: {} ({})", tool.name, vars.join(", "));
+                    }
                     println!("shell_bootstrap: {:?}", doc.shell_bootstrap.mode);
                 }
                 Err(err) => die_core(err),
@@ -740,6 +842,10 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 shell,
                 git_name,
                 git_email,
+                git_signing_key,
+                git_signing_format,
+                sign_commits,
+                no_sign_commits,
                 set_env,
                 unset_env,
                 claude,
@@ -756,6 +862,15 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     shell: shell.clone().map(Some),
                     git_user_name: git_name.clone().map(Some),
                     git_user_email: git_email.clone().map(Some),
+                    git_signing_key: git_signing_key.clone().map(Some),
+                    git_signing_format: git_signing_format.clone().map(Some),
+                    git_sign_commits: if *no_sign_commits {
+                        Some(false)
+                    } else if *sign_commits {
+                        Some(true)
+                    } else {
+                        None
+                    },
                     environment_set: set_env.to_vec(),
                     environment_unset: unset_env.to_vec(),
                     claude_code: if *no_claude {

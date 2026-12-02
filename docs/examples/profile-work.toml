@@ -10,7 +10,7 @@ user_name = "Work User"
 user_email = "work@example.com"
 
 [environment]
-INCOG_ROLE = "engineer"
+TEAM_ROLE = "engineer"
 
 # Reference-only credentials are mounted read-only; use `incog profile credential add --import` to copy.
 [[credentials]]

@@ -9,6 +9,9 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Incog's data dir, profile homes, locks and runtime files are owner-only (`0700`, database `0600`); existing installs are tightened on the next run.
 - Incognito sessions leave no row in the session history once cleaned up.
 
+### Changed
+- Profile environment entries are validated: shell variable names only, and Incog-managed names (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) are rejected. A profile that sets one of these no longer loads until the entry is removed.
+
 ### Added
 - `incog inspect <session>`, `incog completion <shell>`, `incog profile edit <name>`.
 - `--name` to label a session and `--project DIR` to start in a project; `close` and `inspect` take an id, id prefix or name.
@@ -22,6 +25,9 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `--preview` shows what a session would be allowed to do without starting it; `policy inspect` prints the same summary.
 - Default-deny policies with network get the resolver files (`/etc/resolv.conf`, `/etc/hosts`) explicitly.
 - Session expiry: `--max-age` and `--idle-timeout` (and `max_session_age` / `idle_timeout` in config for incognito sessions) close the session and clean up.
+- Git signing in profiles: `--git-signing-key`, `--git-signing-format`, `--sign-commits` (SSH signing works through the forwarded agent).
+- `incog profile tool add|remove|list`: keep a CLI tool's config inside the profile home via an env var.
+- `incog profile env <name>`: the environment a profile session gets, secrets redacted.
 - Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
 
 ## 0.1.4 — 2026-12-02

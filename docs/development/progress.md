@@ -50,7 +50,7 @@ cargo run -p incog-cli -- run -- npm test
 cargo run -p incog-cli -- profile create work --description "day job"
 cargo run -p incog-cli -- profile list
 cargo run -p incog-cli -- profile show work
-cargo run -p incog-cli -- profile update work --git-email you@corp.example --set-env INCOG_ROLE=eng
+cargo run -p incog-cli -- profile update work --git-email you@corp.example --set-env TEAM_ROLE=eng
 cargo run -p incog-cli -- profile credential list work
 cargo run -p incog-cli -- profile credential add work deploy --file ./key.pem --import
 cargo run -p incog-cli -- profile delete work

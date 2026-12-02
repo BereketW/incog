@@ -10,8 +10,8 @@ mod store;
 pub mod testing;
 
 pub use document::{
-    GitProfileSettings, ProfileDocument, ProfileIntegrations, ProfileShellBootstrap, ProfileUpdate,
-    ShellBootstrapMode,
+    validate_home_relative, GitProfileSettings, ProfileDocument, ProfileIntegrations,
+    ProfileShellBootstrap, ProfileUpdate, ShellBootstrapMode, ToolAdapter,
 };
 pub use incog_environment::shell_runtime_mounts;
 pub use lock::{LockError, ProfileLock};

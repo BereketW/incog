@@ -77,6 +77,22 @@ Prompt badge: orange `incognito` or a blue profile name (a Powerlevel10k segment
 
 Icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).
 
+## Git signing and tool configs in profiles
+
+```bash
+# SSH commit signing through the forwarded agent (needs --ssh-agent):
+incog profile update work --ssh-agent --git-signing-format ssh \
+  --git-signing-key "key::$(cat ~/.ssh/id_ed25519.pub)" --sign-commits
+
+# Keep a tool's config in the profile home even if it ignores $HOME/XDG dirs:
+incog profile tool add work gh GH_CONFIG_DIR=.config/gh
+incog profile tool list work
+
+incog profile env work      # what a session gets; secret values shown as [REDACTED]
+```
+
+OpenPGP signing needs a gpg-agent, which is not forwarded into sessions; use SSH signing. Profile environment names must be valid shell names, and Incog's own variables (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) cannot be overridden.
+
 ## SSH agent in profiles
 
 Off by default (AC-010). To use your host agent for `git push` / `ssh` in a profile:

@@ -120,6 +120,7 @@ impl ProfileStore {
     pub fn update(name: &str, patch: ProfileUpdate) -> Result<ProfileDocument, ProfileError> {
         let mut doc = Self::load(name)?;
         doc.apply_update(&patch);
+        doc.validate().map_err(ProfileError::Invalid)?;
         validate_references(&doc.credentials)?;
         let home = profile_home(name);
         bootstrap_profile_tree(&home, &doc)?;
@@ -158,6 +159,31 @@ impl ProfileStore {
             }
         }
         validate_references(&doc.credentials)?;
+        Self::save(&doc)?;
+        Ok(doc)
+    }
+
+    /// FR-093: register a tool whose config lives inside the profile home.
+    pub fn set_tool(
+        profile: &str,
+        tool: crate::document::ToolAdapter,
+    ) -> Result<ProfileDocument, ProfileError> {
+        let mut doc = Self::load(profile)?;
+        doc.tools.retain(|t| t.name != tool.name);
+        doc.tools.push(tool);
+        doc.validate().map_err(ProfileError::Invalid)?;
+        bootstrap_profile_tree(&profile_home(profile), &doc)?;
+        Self::save(&doc)?;
+        Ok(doc)
+    }
+
+    pub fn remove_tool(profile: &str, name: &str) -> Result<ProfileDocument, ProfileError> {
+        let mut doc = Self::load(profile)?;
+        let before = doc.tools.len();
+        doc.tools.retain(|t| t.name != name);
+        if doc.tools.len() == before {
+            return Err(ProfileError::Invalid(format!("tool not found: {name}")));
+        }
         Self::save(&doc)?;
         Ok(doc)
     }
@@ -216,6 +242,11 @@ impl ProfileStore {
         let opts = doc.integration_options();
         pairs.extend(incog_adapters::git::runtime_env(&home));
         pairs.extend(incog_adapters::runtime_env_for_profile(&home, opts));
+        for tool in &doc.tools {
+            for (var, path) in &tool.env {
+                pairs.push((var.clone(), home.join(path).display().to_string()));
+            }
+        }
         pairs
     }
 }
@@ -228,7 +259,17 @@ fn bootstrap_profile_tree(
     let git = GitIdentity {
         user_name: doc.git.user_name.clone(),
         user_email: doc.git.user_email.clone(),
+        signing_key: doc.git.signing_key.clone(),
+        signing_format: doc.git.signing_format.clone(),
+        sign_commits: doc.git.sign_commits,
     };
+    for tool in &doc.tools {
+        for path in tool.env.values() {
+            if let Some(parent) = home.join(path).parent() {
+                fs::create_dir_all(parent).map_err(|e| ProfileError::Io(e.to_string()))?;
+            }
+        }
+    }
     write_profile_git_config(home, &git).map_err(|e| ProfileError::Io(e.to_string()))?;
     incog_adapters::bootstrap_profile_integrations(home, doc.integration_options())
         .map_err(ProfileError::Io)?;
@@ -259,6 +300,8 @@ fn load_document(path: &std::path::Path) -> Result<ProfileDocument, ProfileError
         toml::from_str(&text).map_err(|e| ProfileError::Invalid(e.to_string()))?;
     incog_domain::format::check_format_version(&format!("profile {}", doc.name), Some(doc.version))
         .map_err(ProfileError::Invalid)?;
+    doc.validate()
+        .map_err(|e| ProfileError::Invalid(format!("profile {}: {e}", doc.name)))?;
     Ok(doc)
 }
 
@@ -306,12 +349,13 @@ mod tests {
             shell: None,
             git_user_name: None,
             git_user_email: Some(Some("work@example.com".into())),
-            environment_set: vec![("INCOG_ROLE".into(), "engineer".into())],
+            environment_set: vec![("TEAM_ROLE".into(), "engineer".into())],
             environment_unset: vec![],
             claude_code: None,
             codex: None,
             ssh_agent: Some(true),
             copy_shell_config: None,
+            ..ProfileUpdate::default()
         };
         let updated = ProfileStore::update("work", patch).expect("update");
         assert_eq!(updated.default_policy, "restricted");

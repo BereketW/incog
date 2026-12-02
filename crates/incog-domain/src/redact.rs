@@ -37,6 +37,31 @@ pub fn is_sensitive_env_key(key: &str) -> bool {
         || upper.contains("API_KEY")
 }
 
+/// Variables Incog sets itself; a profile may not override them.
+const MANAGED_ENV_KEYS: &[&str] = &["HOME", "SSH_AUTH_SOCK", "GIT_CONFIG_GLOBAL", "HISTFILE"];
+
+/// FR-073: a profile environment entry must be a valid shell variable name,
+/// not one Incog manages, and its value must not contain NUL.
+pub fn validate_env_entry(key: &str, value: &str) -> Result<(), String> {
+    let mut chars = key.chars();
+    let valid_name = chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_');
+    if !valid_name {
+        return Err(format!(
+            "invalid environment variable name {key:?} (letters, digits and _; not starting with a digit)"
+        ));
+    }
+    if key.starts_with("INCOG_") || MANAGED_ENV_KEYS.contains(&key) {
+        return Err(format!("{key} is set by Incog and cannot be overridden"));
+    }
+    if value.contains('\0') {
+        return Err(format!("value of {key} contains a NUL byte"));
+    }
+    Ok(())
+}
+
 /// Redact sensitive `KEY=value` segments and obvious bearer tokens in free text.
 pub fn redact_text(input: &str) -> String {
     let mut out = input.to_string();

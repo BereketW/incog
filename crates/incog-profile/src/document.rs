@@ -64,6 +64,25 @@ pub struct GitProfileSettings {
     pub user_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub user_email: Option<String>,
+    /// `user.signingkey`: a GPG key id, or for SSH a public key (`key::ssh-ed25519 ...`)
+    /// or a path inside the profile home.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_key: Option<String>,
+    /// `gpg.format`: `openpgp`, `ssh` or `x509`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_format: Option<String>,
+    /// `commit.gpgsign` and `tag.gpgsign`.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub sign_commits: bool,
+}
+
+/// FR-093: a CLI tool whose configuration lives inside the profile home.
+/// Each env var points at a path relative to the profile home.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ToolAdapter {
+    pub name: String,
+    #[serde(default)]
+    pub env: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -89,6 +108,8 @@ pub struct ProfileDocument {
     pub integrations: ProfileIntegrations,
     #[serde(default)]
     pub shell_bootstrap: ProfileShellBootstrap,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<ToolAdapter>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -98,12 +119,31 @@ pub struct ProfileUpdate {
     pub shell: Option<Option<String>>,
     pub git_user_name: Option<Option<String>>,
     pub git_user_email: Option<Option<String>>,
+    pub git_signing_key: Option<Option<String>>,
+    pub git_signing_format: Option<Option<String>>,
+    pub git_sign_commits: Option<bool>,
     pub environment_set: Vec<(String, String)>,
     pub environment_unset: Vec<String>,
     pub claude_code: Option<bool>,
     pub codex: Option<bool>,
     pub ssh_agent: Option<bool>,
     pub copy_shell_config: Option<bool>,
+}
+
+/// A path that stays inside the profile home: relative, no `..`.
+pub fn validate_home_relative(path: &str) -> Result<(), String> {
+    let p = std::path::Path::new(path);
+    if path.is_empty() || p.is_absolute() {
+        return Err(format!(
+            "{path:?} must be a path relative to the profile home"
+        ));
+    }
+    if p.components()
+        .any(|c| !matches!(c, std::path::Component::Normal(_)))
+    {
+        return Err(format!("{path:?} must not contain `..` or `.`"));
+    }
+    Ok(())
 }
 
 fn default_policy_name() -> String {
@@ -127,11 +167,12 @@ impl ProfileDocument {
             environment: HashMap::new(),
             git: GitProfileSettings {
                 user_name: Some(name.to_string()),
-                user_email: None,
+                ..GitProfileSettings::default()
             },
             credentials: Vec::new(),
             integrations: ProfileIntegrations::default(),
             shell_bootstrap: ProfileShellBootstrap::default(),
+            tools: Vec::new(),
         })
     }
 
@@ -146,6 +187,35 @@ impl ProfileDocument {
             claude_code: self.integrations.claude_code,
             codex: self.integrations.codex,
         }
+    }
+
+    /// Checks what serde cannot: env names, signing format, tool paths.
+    pub fn validate(&self) -> Result<(), String> {
+        for (k, v) in &self.environment {
+            incog_domain::redact::validate_env_entry(k, v)?;
+        }
+        if let Some(format) = &self.git.signing_format {
+            if !matches!(format.as_str(), "openpgp" | "ssh" | "x509") {
+                return Err(format!(
+                    "git signing_format {format:?}: use openpgp, ssh or x509"
+                ));
+            }
+        }
+        let mut names = std::collections::HashSet::new();
+        for tool in &self.tools {
+            if tool.name.is_empty() || !names.insert(tool.name.as_str()) {
+                return Err(format!("tool name {:?} is empty or repeated", tool.name));
+            }
+            if tool.env.is_empty() {
+                return Err(format!("tool {}: give at least one VAR=path", tool.name));
+            }
+            for (var, path) in &tool.env {
+                incog_domain::redact::validate_env_entry(var, path)?;
+                validate_home_relative(path)
+                    .map_err(|e| format!("tool {} {var}: {e}", tool.name))?;
+            }
+        }
+        Ok(())
     }
 
     pub fn apply_update(&mut self, patch: &ProfileUpdate) {
@@ -163,6 +233,15 @@ impl ProfileDocument {
         }
         if let Some(ref e) = patch.git_user_email {
             self.git.user_email = e.clone();
+        }
+        if let Some(ref k) = patch.git_signing_key {
+            self.git.signing_key = k.clone();
+        }
+        if let Some(ref f) = patch.git_signing_format {
+            self.git.signing_format = f.clone();
+        }
+        if let Some(on) = patch.git_sign_commits {
+            self.git.sign_commits = on;
         }
         for key in &patch.environment_unset {
             self.environment.remove(key);
@@ -187,5 +266,33 @@ impl ProfileDocument {
 
     pub fn profile_id(&self) -> Result<ProfileId, String> {
         ProfileId::parse_str(&self.id).map_err(|e| e.to_string())
+    }
+}
+
+#[cfg(test)]
+mod validation_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_bad_env_tools_and_signing_format() {
+        let mut doc = ProfileDocument::new("work", None).unwrap();
+        assert!(doc.validate().is_ok());
+        doc.environment.insert("INCOG_PROFILE".into(), "x".into());
+        assert!(doc.validate().is_err());
+        doc.environment.clear();
+        doc.environment.insert("GOOD_NAME".into(), "x".into());
+        assert!(doc.validate().is_ok());
+        doc.git.signing_format = Some("pgp".into());
+        assert!(doc.validate().is_err());
+        doc.git.signing_format = Some("ssh".into());
+        for path in ["../x", "/etc", "a/../b", "./a", ""] {
+            doc.tools = vec![ToolAdapter {
+                name: "t".into(),
+                env: [("T_DIR".to_string(), path.to_string())].into(),
+            }];
+            assert!(doc.validate().is_err(), "{path}");
+        }
+        doc.tools[0].env = [("T_DIR".to_string(), ".config/t".to_string())].into();
+        assert!(doc.validate().is_ok());
     }
 }
