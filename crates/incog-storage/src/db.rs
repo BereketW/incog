@@ -35,9 +35,12 @@ pub struct SessionStore {
 impl SessionStore {
     pub fn open_default() -> Result<Self, StorageError> {
         let dir = data_dir();
-        std::fs::create_dir_all(&dir).map_err(|e| StorageError::Message(e.to_string()))?;
+        crate::paths::ensure_private_dir(&dir).map_err(|e| StorageError::Message(e.to_string()))?;
         let path = dir.join("incog.db");
-        Self::open(&path)
+        let store = Self::open(&path)?;
+        // Session history (paths, profile names) is private too.
+        let _ = crate::paths::make_private_file(&path);
+        Ok(store)
     }
 
     pub fn open(path: &Path) -> Result<Self, StorageError> {

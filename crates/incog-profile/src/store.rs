@@ -72,7 +72,7 @@ impl ProfileStore {
             doc = doc.with_copy_host_shell();
         }
         let home = profile_home(name);
-        fs::create_dir_all(&home).map_err(|e| ProfileError::Io(e.to_string()))?;
+        incog_storage::ensure_private_dir(&home).map_err(|e| ProfileError::Io(e.to_string()))?;
         bootstrap_profile_tree(&home, &doc)?;
         save_document(&path, &doc)?;
         Ok(doc)

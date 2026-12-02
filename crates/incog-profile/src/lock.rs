@@ -1,4 +1,4 @@
-use std::fs::{self, File, OpenOptions};
+use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::os::unix::io::AsRawFd;
 
@@ -24,7 +24,7 @@ impl ProfileLock {
     pub fn try_acquire(profile_name: &str, session_id: &str) -> Result<Self, LockError> {
         let path = profile_active_lock(profile_name);
         if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).map_err(|e| LockError::Io(e.to_string()))?;
+            incog_storage::ensure_private_dir(parent).map_err(|e| LockError::Io(e.to_string()))?;
         }
 
         let file = OpenOptions::new()
@@ -69,7 +69,7 @@ mod tests {
             std::env::set_var("XDG_DATA_HOME", tmp.path().join("data"));
             std::env::set_var("XDG_CONFIG_HOME", tmp.path().join("config"));
         }
-        fs::create_dir_all(crate::paths::profile_home("work")).unwrap();
+        std::fs::create_dir_all(crate::paths::profile_home("work")).unwrap();
         let first = ProfileLock::try_acquire("work", "session-a").expect("first lock");
         let second = ProfileLock::try_acquire("work", "session-b");
         assert!(matches!(second, Err(LockError::AlreadyActive { .. })));

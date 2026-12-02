@@ -72,7 +72,17 @@ pub fn validate_profile_name(name: &str) -> Result<(), String> {
 }
 
 pub fn ensure_profile_dirs() -> std::io::Result<()> {
-    std::fs::create_dir_all(profile_config_dir())?;
-    std::fs::create_dir_all(profile_data_root())?;
+    use incog_storage::ensure_private_dir;
+    ensure_private_dir(&profile_config_dir())?;
+    ensure_private_dir(&data_dir())?;
+    ensure_private_dir(&profile_data_root())?;
+    // Tighten profile homes made by older versions.
+    if let Ok(entries) = std::fs::read_dir(profile_data_root()) {
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) {
+                ensure_private_dir(&entry.path())?;
+            }
+        }
+    }
     Ok(())
 }

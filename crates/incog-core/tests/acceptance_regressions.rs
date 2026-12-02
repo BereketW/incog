@@ -486,3 +486,29 @@ fn deny_rules_hide_paths_under_allow_by_default_policies() {
     );
     assert!(!f.project.join("secrets/new").exists());
 }
+
+#[test]
+#[ignore = "requires built incog binaries"]
+fn profile_and_session_data_are_owner_only() {
+    let f = Fixture::new();
+    // An older install left world-readable directories behind.
+    let data = f.root.path().join("data/incog");
+    let old_home = data.join("profiles/old");
+    std::fs::create_dir_all(&old_home).unwrap();
+    for d in [&data, &data.join("profiles"), &old_home] {
+        std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o775)).unwrap();
+    }
+    success(f.run(&["profile", "create", "work"]));
+    success(f.run(&["sessions", "--all"]));
+    let mode = |p: &std::path::Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+    for dir in [
+        data.clone(),
+        data.join("profiles"),
+        data.join("profiles/work"),
+        old_home.clone(),
+        f.root.path().join("config/incog/profiles"),
+    ] {
+        assert_eq!(mode(&dir), 0o700, "{}", dir.display());
+    }
+    assert_eq!(mode(&data.join("incog.db")), 0o600);
+}

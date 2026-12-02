@@ -709,6 +709,7 @@ dependencies = [
  "incog-domain",
  "rusqlite",
  "serde",
+ "tempfile",
  "thiserror",
  "toml",
  "tracing",

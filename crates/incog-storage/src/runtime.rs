@@ -11,8 +11,8 @@ pub fn supervisor_pid_path(session_id: &str) -> PathBuf {
 }
 
 pub fn write_supervisor_pid(session_id: &str, pid: u32) -> std::io::Result<()> {
-    let dir = runtime_dir();
-    std::fs::create_dir_all(&dir)?;
+    crate::paths::ensure_private_dir(&data_dir())?;
+    crate::paths::ensure_private_dir(&runtime_dir())?;
     std::fs::write(supervisor_pid_path(session_id), pid.to_string())
 }
 
