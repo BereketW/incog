@@ -255,7 +255,11 @@ fn escape_single(value: &str) -> String {
 
 fn load_document(path: &std::path::Path) -> Result<ProfileDocument, ProfileError> {
     let text = fs::read_to_string(path).map_err(|e| ProfileError::Io(e.to_string()))?;
-    toml::from_str(&text).map_err(|e| ProfileError::Invalid(e.to_string()))
+    let doc: ProfileDocument =
+        toml::from_str(&text).map_err(|e| ProfileError::Invalid(e.to_string()))?;
+    incog_domain::format::check_format_version(&format!("profile {}", doc.name), Some(doc.version))
+        .map_err(ProfileError::Invalid)?;
+    Ok(doc)
 }
 
 fn save_document(path: &std::path::Path, doc: &ProfileDocument) -> Result<(), ProfileError> {

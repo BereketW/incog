@@ -5,6 +5,9 @@ use incog_domain::policy::{FilesystemAccess, FilesystemDefault, FilesystemRule, 
 
 #[derive(Debug, Deserialize)]
 pub struct PolicyFile {
+    /// File format version (NFR-033); absent means 1.
+    #[serde(default)]
+    pub version: Option<u32>,
     pub name: String,
     #[serde(default)]
     pub filesystem: FilesystemSection,

@@ -233,6 +233,20 @@ impl SessionStore {
         Ok(rows.filter_map(Result::ok).collect())
     }
 
+    /// Ended incognito sessions whose temporary home still exists on purpose
+    /// (`cleanup_on_exit = false`); recovery must not sweep these.
+    pub fn list_kept_homes(&self) -> Result<Vec<(String, String)>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, ephemeral_home FROM sessions
+             WHERE lifecycle_state IN ('completed', 'failed') AND ephemeral_home IS NOT NULL",
+        )?;
+        let rows = stmt.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows
+            .filter_map(Result::ok)
+            .filter(|(_, home): &(String, String)| Path::new(home).exists())
+            .collect())
+    }
+
     pub fn list_running(&self) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at

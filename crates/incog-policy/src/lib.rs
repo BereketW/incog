@@ -5,7 +5,7 @@ mod loader;
 mod paths;
 mod toml_policy;
 
-pub use config::{config_path, load_config, IncogConfig};
+pub use config::{config_path, load_config, DefaultNetwork, IncogConfig};
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -50,6 +50,7 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
         launch_cwd: None,
         ephemeral_shell_theme: false,
         masked_paths,
+        keep_ephemeral_home: false,
     })
 }
 

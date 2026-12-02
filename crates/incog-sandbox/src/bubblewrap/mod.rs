@@ -137,7 +137,13 @@ impl SandboxBackend for BubblewrapBackend {
             {
                 exec_helper = incog_exec_path();
             }
-            (home.clone(), Some(dir))
+            if plan.keep_ephemeral_home {
+                // `cleanup_on_exit = false`: the directory outlives the session.
+                let _ = dir.keep();
+                (home.clone(), None)
+            } else {
+                (home.clone(), Some(dir))
+            }
         } else if let Some(ref path) = plan.isolated_home {
             (PathBuf::from(path), None)
         } else {

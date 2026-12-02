@@ -109,6 +109,33 @@ path = "~/.aws"
 access = "deny"
 ```
 
+## Configuration
+
+`~/.config/incog/config.toml` (all keys optional):
+
+```toml
+version = 1                      # file format; newer files are refused, not half-read
+
+[general]
+default_policy = "private"
+default_shell = "zsh"
+cleanup_on_exit = true           # false: keep an incognito home after exit (path is printed)
+
+[privacy]
+show_ephemeral_disclaimer = true
+persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
+
+[shell]
+incognito_theme = false          # load your Oh My Zsh theme/plugins in incognito
+
+[defaults]
+network = "host"                 # "disabled": no network in any session
+history = "isolated"             # the only supported value
+environment = "allowlist"        # the only supported value
+```
+
+Profile files (`~/.config/incog/profiles/*.toml`) and policy files carry the same `version` key. Files without it are version 1.
+
 ## Recovery
 
 After a crash or killed sandbox:

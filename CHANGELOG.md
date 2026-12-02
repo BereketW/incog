@@ -15,6 +15,8 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `incog sessions` shows the name and working directory.
 - `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
 - Completion scripts in the release tarball, `.deb` and AUR package.
+- Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).
+- Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
 
 ## 0.1.4 — 2026-12-02
 

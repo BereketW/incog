@@ -1240,6 +1240,7 @@ fn check_profile_draft(name: &str, draft: &std::path::Path) -> Result<(), String
     let text = std::fs::read_to_string(draft).map_err(|e| e.to_string())?;
     let doc: incog_profile::ProfileDocument =
         toml::from_str(&text).map_err(|e| format!("invalid profile: {e}"))?;
+    incog_domain::format::check_format_version("profile", Some(doc.version))?;
     if doc.name != name {
         return Err(format!(
             "`name` must stay \"{name}\" (create a new profile to rename)"

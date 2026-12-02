@@ -68,6 +68,9 @@ pub struct GitProfileSettings {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProfileDocument {
+    /// File format version (NFR-033); absent in files from 0.1.x, meaning 1.
+    #[serde(default = "format_version")]
+    pub version: u32,
     pub id: String,
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -107,10 +110,15 @@ fn default_policy_name() -> String {
     "private".into()
 }
 
+fn format_version() -> u32 {
+    incog_domain::format::FORMAT_VERSION
+}
+
 impl ProfileDocument {
     pub fn new(name: &str, description: Option<String>) -> Result<Self, String> {
         validate_profile_name(name)?;
         Ok(Self {
+            version: format_version(),
             id: ProfileId::new_v4().as_uuid().to_string(),
             name: name.to_string(),
             description,

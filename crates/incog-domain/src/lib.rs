@@ -4,6 +4,7 @@
 pub mod credentials;
 pub mod error;
 pub mod exit;
+pub mod format;
 pub mod ids;
 pub mod policy;
 pub mod profile;

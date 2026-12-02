@@ -99,16 +99,21 @@ impl<B: SandboxBackend> SessionService<B> {
             None
         };
 
+        let config = incog_policy::load_config().unwrap_or_default();
         let mut plan = compile_policy(&request.policy)?;
+        if config.defaults.network == incog_policy::DefaultNetwork::Disabled {
+            // A global default can only take network away, never grant it.
+            plan.network_disabled = true;
+        }
+        let keep_home = request.temporary && !config.general.cleanup_on_exit;
+        plan.keep_ephemeral_home = keep_home;
         plan.launch_cwd = std::env::current_dir()
             .ok()
             .map(|p| p.display().to_string());
         plan.ephemeral = request.temporary;
         plan.session_marker_id = Some(session.id.to_string());
         if request.temporary && request.profile_name.is_none() {
-            plan.ephemeral_shell_theme = incog_policy::load_config()
-                .map(|c| c.shell.incognito_theme)
-                .unwrap_or(false);
+            plan.ephemeral_shell_theme = config.shell.incognito_theme;
             plan.mounts
                 .extend(incog_adapters::tool_execution_mounts(true, true));
             plan.extra_env
@@ -201,8 +206,9 @@ impl<B: SandboxBackend> SessionService<B> {
             working_dir: plan.launch_cwd.as_deref(),
         })?;
 
+        let prepared_home = prepared.home.clone();
         let execution = self.backend.execute(prepared, command);
-        let cleanup = if let Some(home) = ephemeral_home {
+        let cleanup = if let Some(home) = ephemeral_home.filter(|_| !keep_home) {
             let path = PathBuf::from(home);
             if path.exists() {
                 incog_cleanup::cleanup_if_owned(&path, &session.id.to_string())
@@ -231,7 +237,17 @@ impl<B: SandboxBackend> SessionService<B> {
             SessionLifecycleState::Completed
         };
         SessionManager::transition(&mut session, state)?;
-        store.finish_session(&session.id.to_string(), state)?;
+        if keep_home {
+            store.mark_completed(&session.id.to_string(), state)?;
+            eprintln!(
+                "incog: cleanup_on_exit = false; temporary home kept at {}",
+                prepared_home.display()
+            );
+        } else if request.temporary && config.privacy.persist_ephemeral_metadata {
+            store.mark_completed(&session.id.to_string(), state)?;
+        } else {
+            store.finish_session(&session.id.to_string(), state)?;
+        }
         incog_storage::remove_supervisor_pid(&session.id.to_string());
         cleanup?;
         let child = execution?;

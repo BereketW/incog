@@ -53,6 +53,9 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
         report.stale_marked += 1;
     }
 
+    for (id, _) in store.list_kept_homes()? {
+        still_running.insert(id);
+    }
     report.orphan_tmp_removed = cleanup_orphan_tmp_dirs(&std::env::temp_dir(), &still_running);
     Ok(report)
 }

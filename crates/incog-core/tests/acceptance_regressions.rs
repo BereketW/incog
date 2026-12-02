@@ -590,3 +590,47 @@ fn named_project_sessions_can_be_listed_inspected_and_closed() {
         std::thread::sleep(Duration::from_millis(10));
     }
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn config_versions_defaults_and_cleanup_options() {
+    let f = Fixture::new();
+    let config = f.root.path().join("config/incog/config.toml");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    let write = |text: &str| std::fs::write(&config, text).unwrap();
+
+    write("version = 2\n");
+    let out = f.run(&["run", "--", "/bin/true"]);
+    assert!(!out.status.success());
+    assert!(String::from_utf8_lossy(&out.stderr).contains("upgrade Incog"));
+
+    write("[defaults]\nhistory = \"shared\"\n");
+    assert!(!f.run(&["run", "--", "/bin/true"]).status.success());
+
+    // A global default can take the network away from a host-network policy.
+    write("version = 1\n[defaults]\nnetwork = \"disabled\"\n");
+    success(f.run(&[
+        "--policy",
+        "standard",
+        "run",
+        "--",
+        "/bin/sh",
+        "-c",
+        "test \"$(tail -n +3 /proc/net/dev | cut -d: -f1 | tr -d ' ')\" = lo",
+    ]));
+
+    // cleanup_on_exit = false keeps the temporary home, and recover leaves it.
+    write("[general]\ncleanup_on_exit = false\n");
+    success(f.run(&["run", "--", "/bin/sh", "-c", "echo kept > \"$HOME/note\""]));
+    success(f.run(&["recover"]));
+    let homes: Vec<_> = std::fs::read_dir(f.root.path().join("tmp"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    assert_eq!(homes.len(), 1, "{homes:?}");
+    assert_eq!(
+        std::fs::read_to_string(homes[0].join("note")).unwrap(),
+        "kept\n"
+    );
+}

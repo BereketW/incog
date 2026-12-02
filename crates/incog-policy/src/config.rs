@@ -3,12 +3,56 @@ use std::path::PathBuf;
 
 #[derive(Debug, Clone, Deserialize, Default)]
 pub struct IncogConfig {
+    /// File format version (NFR-033); absent means 1.
+    #[serde(default)]
+    pub version: Option<u32>,
     #[serde(default)]
     pub general: GeneralConfig,
     #[serde(default)]
     pub privacy: PrivacyConfig,
     #[serde(default)]
     pub shell: ShellConfig,
+    #[serde(default)]
+    pub defaults: DefaultsConfig,
+}
+
+/// `[defaults]`: settings applied to every session. Only values Incog
+/// implements are accepted, so a typo or an unsupported mode is an error
+/// rather than a silent no-op.
+#[derive(Debug, Clone, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct DefaultsConfig {
+    /// `"host"` (policy decides) or `"disabled"` (no network in any session).
+    #[serde(default)]
+    pub network: DefaultNetwork,
+    /// Shell history is always per session or per profile.
+    #[serde(default)]
+    pub history: HistoryMode,
+    /// Host environment is always filtered through an allowlist.
+    #[serde(default)]
+    pub environment: EnvironmentMode,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Default, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum DefaultNetwork {
+    #[default]
+    Host,
+    Disabled,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryMode {
+    #[default]
+    Isolated,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum EnvironmentMode {
+    #[default]
+    Allowlist,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -24,6 +68,10 @@ pub struct GeneralConfig {
     #[serde(default = "default_policy_name")]
     pub default_policy: String,
     pub default_shell: Option<String>,
+    /// Remove an incognito session's temporary home when it ends. `false` keeps
+    /// it for debugging; Incog prints where it is.
+    #[serde(default = "default_true")]
+    pub cleanup_on_exit: bool,
 }
 
 impl Default for GeneralConfig {
@@ -31,6 +79,7 @@ impl Default for GeneralConfig {
         Self {
             default_policy: default_policy_name(),
             default_shell: None,
+            cleanup_on_exit: true,
         }
     }
 }
@@ -43,6 +92,9 @@ fn default_policy_name() -> String {
 pub struct PrivacyConfig {
     #[serde(default = "default_true")]
     pub show_ephemeral_disclaimer: bool,
+    /// Keep incognito sessions in `incog sessions --all` after they end (FR-033 opt-in).
+    #[serde(default)]
+    pub persist_ephemeral_metadata: bool,
 }
 
 fn default_true() -> bool {
@@ -66,12 +118,19 @@ pub fn load_config() -> Result<IncogConfig, String> {
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(IncogConfig::default()),
         Err(e) => return Err(format!("cannot read {}: {e}", path.display())),
     };
-    toml::from_str(&text).map_err(|e| format!("invalid config {}: {e}", path.display()))
+    let config: IncogConfig =
+        toml::from_str(&text).map_err(|e| format!("invalid config {}: {e}", path.display()))?;
+    incog_domain::format::check_format_version(
+        &format!("config {}", path.display()),
+        config.version,
+    )?;
+    Ok(config)
 }
 impl Default for PrivacyConfig {
     fn default() -> Self {
         Self {
             show_ephemeral_disclaimer: true,
+            persist_ephemeral_metadata: false,
         }
     }
 }

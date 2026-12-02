@@ -73,5 +73,9 @@ pub fn load_policy_by_name(name: &str) -> Result<SecurityPolicy, String> {
 pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
     let document: PolicyFile = toml::from_str(&text).map_err(|e| e.to_string())?;
+    incog_domain::format::check_format_version(
+        &format!("policy {}", document.name),
+        document.version,
+    )?;
     Ok(policy_from_toml(&document))
 }

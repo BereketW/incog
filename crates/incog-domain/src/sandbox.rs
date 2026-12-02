@@ -41,4 +41,7 @@ pub struct SandboxPlan {
     /// would expose them.
     #[serde(default)]
     pub masked_paths: Vec<String>,
+    /// Incognito with `cleanup_on_exit = false`: leave the temporary home behind.
+    #[serde(default)]
+    pub keep_ephemeral_home: bool,
 }
