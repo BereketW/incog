@@ -1,6 +1,6 @@
 # Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
 pkgname=incog-bin
-pkgver=0.1.4
+pkgver=0.1.5
 pkgrel=1
 pkgdesc="Private and per-identity terminal sessions (Bubblewrap, Landlock, seccomp)"
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,8 @@ provides=('incog')
 conflicts=('incog')
 source_x86_64=("$url/releases/download/v$pkgver/incog-x86_64-unknown-linux-gnu.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/incog-aarch64-unknown-linux-gnu.tar.gz")
-sha256sums_x86_64=('894dbf85be1d89211f32d11153f492af5ce01497d370175185c2a19d8ac68946')
-sha256sums_aarch64=('6ee87273c41f7f64325b0aeecc94192b3a4275abef06bdc21126606fdb3e5f15')
+sha256sums_x86_64=('219bb7c050b04058a67b228ac8b89c769b464aae42a4d4936541e8b7b1bf7f58')
+sha256sums_aarch64=('6ea38a377bc7f0a9cfcaaade7b470ccbd86fdef1be91ff17241d7a57904797b2')
 
 package() {
   cd "incog-${CARCH}-unknown-linux-gnu"
@@ -21,4 +21,9 @@ package() {
   cp -R share/incog/policies share/incog/integrations "$pkgdir/usr/share/incog/"
   install -Dm644 share/doc/incog/LICENSE-APACHE share/doc/incog/LICENSE-MIT -t "$pkgdir/usr/share/licenses/$pkgname/"
   install -Dm644 share/doc/incog/README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  if [ -d share/bash-completion ]; then
+    install -Dm644 share/bash-completion/completions/incog -t "$pkgdir/usr/share/bash-completion/completions/"
+    install -Dm644 share/zsh/site-functions/_incog -t "$pkgdir/usr/share/zsh/site-functions/"
+    install -Dm644 share/fish/vendor_completions.d/incog.fish -t "$pkgdir/usr/share/fish/vendor_completions.d/"
+  fi
 }
