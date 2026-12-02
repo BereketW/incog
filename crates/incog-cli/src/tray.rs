@@ -265,11 +265,7 @@ fn toggle_autostart() -> std::io::Result<bool> {
 
 /// One tray per user session.
 fn single_instance_lock() -> Option<std::fs::File> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(std::env::temp_dir)
-        .join("incog");
-    std::fs::create_dir_all(&dir).ok()?;
+    let dir = crate::user_runtime_dir()?;
     let file = std::fs::File::create(dir.join("tray.lock")).ok()?;
     let rc = unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) };
     (rc == 0).then_some(file)

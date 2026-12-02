@@ -57,6 +57,9 @@ Prefer to read the installer first, or build from source? See [docs/user/install
 | Doc | Purpose |
 |-----|---------|
 | [User guide](docs/user/guide.md) | Day-to-day usage |
+| [CLI reference](docs/user/cli.md) | Every command and flag |
+| [Troubleshooting](docs/user/troubleshooting.md) | Errors and fixes |
+| [Contributing](CONTRIBUTING.md) | Build, test, rules for changes |
 | [Install](docs/user/install.md) | `cargo install`, PATH, shell setup |
 | [Compatibility](docs/user/compatibility.md) | Distros, kernel, namespaces |
 | [Threat model](docs/user/threat-model.md) | What Incog does and does not protect |

@@ -10,6 +10,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Incognito sessions leave no row in the session history once cleaned up.
 
 ### Changed
+- Supervisor PID files live in `$XDG_RUNTIME_DIR/incog` (falling back to the data dir); the tray lock and kitty logo use an owner-only runtime dir that refuses symlinks or other owners, instead of a shared `/tmp/incog`.
 - Profile environment entries are validated: shell variable names only, and Incog-managed names (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) are rejected. A profile that sets one of these no longer loads until the entry is removed.
 
 ### Added
@@ -18,6 +19,8 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `incog sessions` shows the name and working directory.
 - `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
 - Completion scripts in the release tarball, `.deb` and AUR package.
+- RPM packaging (`packaging/rpm/incog.spec`, `scripts/build-rpm.sh`).
+- Docs: generated CLI reference (`docs/user/cli.md`), troubleshooting guide, `CONTRIBUTING.md`.
 - Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).
 - `project` policy preset: only system files (read-only) and the project directory (writable), with network.
 - Restricted network: `[network] mode = "restricted"` with `allow_tcp_ports` (Landlock, Linux 6.7+; fails closed).

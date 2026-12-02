@@ -133,12 +133,7 @@ impl Drop for KittyStyle {
 
 /// The logo has to be a file kitty can read; keep it in the user's runtime dir.
 fn logo_file() -> Option<PathBuf> {
-    let dir = std::env::var_os("XDG_RUNTIME_DIR")
-        .map(PathBuf::from)
-        .filter(|p| p.is_dir())
-        .unwrap_or_else(std::env::temp_dir)
-        .join("incog");
-    std::fs::create_dir_all(&dir).ok()?;
+    let dir = crate::user_runtime_dir()?;
     let path = dir.join("incog-logo.png");
     if std::fs::read(&path).ok().as_deref() != Some(LOGO_PNG) {
         std::fs::write(&path, LOGO_PNG).ok()?;

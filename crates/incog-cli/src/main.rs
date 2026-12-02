@@ -1558,3 +1558,28 @@ fn print_effective_permissions(
         println!("limits:      {}", parts.join(", "));
     }
 }
+
+/// Owner-only runtime directory for the tray lock and the kitty logo:
+/// `$XDG_RUNTIME_DIR/incog`, else `$TMPDIR/incog-<uid>`. Refuses a directory
+/// that is a symlink, owned by someone else or open to others, so another
+/// local user cannot plant one in a shared `/tmp`.
+fn user_runtime_dir() -> Option<std::path::PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, MetadataExt, PermissionsExt};
+    let uid = unsafe { libc::getuid() };
+    let dir = match std::env::var_os("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute() && p.is_dir())
+    {
+        Some(run) => run.join("incog"),
+        None => std::env::temp_dir().join(format!("incog-{uid}")),
+    };
+    let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
+    let meta = std::fs::symlink_metadata(&dir).ok()?;
+    if !meta.is_dir() || meta.uid() != uid {
+        return None;
+    }
+    if meta.permissions().mode() & 0o077 != 0 {
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).ok()?;
+    }
+    Some(dir)
+}
