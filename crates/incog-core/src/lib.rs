@@ -18,9 +18,10 @@ pub use integrations::{
     list_profile_integrations,
 };
 pub use profile_service::{
-    add_profile_credential, create_profile, create_profile_with_options, delete_profile,
-    import_profile_shell_config, list_profile_credentials, list_profiles, profile_runtime_env,
-    remove_profile_credential, remove_profile_tool, set_profile_tool, show_profile, update_profile,
+    add_profile_command_credential, add_profile_credential, create_profile,
+    create_profile_with_options, delete_profile, import_profile_shell_config,
+    list_profile_credentials, list_profiles, profile_runtime_env, remove_profile_credential,
+    remove_profile_tool, set_profile_tool, show_profile, update_profile,
 };
 pub use recovery::{recover_interrupted_sessions, RecoveryReport};
 pub use session_service::{CreateSessionRequest, SessionDetails, SessionResult, SessionService};

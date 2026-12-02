@@ -16,12 +16,12 @@ use incog_core::policy::{
 use incog_core::tools::list_import_block_reason;
 use incog_core::tools::IntegrationAvailability;
 use incog_core::{
-    add_profile_credential, close_session, create_profile_with_options, delete_profile, die_error,
-    import_claude_workspace_to_profile, import_profile_shell_config, inspect_tool,
-    list_active_sessions, list_host_integrations, list_profile_credentials,
-    list_profile_integrations, list_profiles, print_doctor, recover_interrupted_sessions,
-    remove_profile_credential, run_doctor, show_profile, update_profile, CoreError,
-    CreateSessionRequest, ProfileUpdate, SessionService,
+    add_profile_command_credential, add_profile_credential, close_session,
+    create_profile_with_options, delete_profile, die_error, import_claude_workspace_to_profile,
+    import_profile_shell_config, inspect_tool, list_active_sessions, list_host_integrations,
+    list_profile_credentials, list_profile_integrations, list_profiles, print_doctor,
+    recover_interrupted_sessions, remove_profile_credential, run_doctor, show_profile,
+    update_profile, CoreError, CreateSessionRequest, ProfileUpdate, SessionService,
 };
 use incog_domain::policy::{FilesystemDefault, SecurityPolicy};
 use incog_domain::{is_sensitive_env_key, redact::redact_text, ExitCode};
@@ -285,15 +285,25 @@ enum ProfileCredentialCommands {
     List {
         profile: String,
     },
+    /// Reference a secret: a host file (`--file`, mounted read-only) or a
+    /// secret manager command (`--env VAR -- pass show work/token`), run on
+    /// the host at session start; the secret only lives in that session's
+    /// environment.
     Add {
         profile: String,
         name: String,
-        #[arg(long)]
-        file: String,
-        #[arg(long)]
+        #[arg(long, conflicts_with_all = ["env", "command"], required_unless_present = "env")]
+        file: Option<String>,
+        #[arg(long, requires = "file")]
         target: Option<String>,
-        #[arg(long)]
+        #[arg(long, requires = "file")]
         import: bool,
+        /// Session environment variable that receives the secret.
+        #[arg(long, requires = "command")]
+        env: Option<String>,
+        /// Secret manager command, after `--` (no shell).
+        #[arg(last = true)]
+        command: Vec<String>,
     },
     Remove {
         profile: String,
@@ -960,6 +970,15 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                                 } else {
                                     "reference"
                                 };
+                                if cred.provider == "command" {
+                                    println!(
+                                        "{}  provider=command  env={}  command={}",
+                                        cred.name,
+                                        cred.env.as_deref().unwrap_or(""),
+                                        cred.command.join(" ")
+                                    );
+                                    continue;
+                                }
                                 println!(
                                     "{}  provider={}  path={}  target={}  ({mode})",
                                     cred.name, cred.provider, cred.path, cred.target
@@ -975,8 +994,24 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     file,
                     target,
                     import,
+                    env,
+                    command,
                 } => {
-                    match add_profile_credential(profile, name, file, target.as_deref(), *import) {
+                    let result = match (file, env) {
+                        (Some(file), _) => {
+                            add_profile_credential(profile, name, file, target.as_deref(), *import)
+                        }
+                        (None, Some(env)) => {
+                            add_profile_command_credential(profile, name, command.clone(), env)
+                        }
+                        (None, None) => die_usage("give --file PATH or --env VAR -- COMMAND"),
+                    };
+                    match result {
+                        Ok(_) if env.is_some() => println!(
+                            "credential `{name}` on profile `{profile}`: `{}` runs at session start and sets {}",
+                            command.join(" "),
+                            env.as_deref().unwrap_or("")
+                        ),
                         Ok(_) => println!(
                             "credential `{name}` on profile `{profile}`{}",
                             if *import {

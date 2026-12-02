@@ -67,6 +67,16 @@ pub fn add_profile_credential(
         .map_err(map_profile_error)
 }
 
+pub fn add_profile_command_credential(
+    profile: &str,
+    cred_name: &str,
+    command: Vec<String>,
+    env: &str,
+) -> Result<ProfileDocument, CoreError> {
+    ProfileStore::add_command_credential(profile, cred_name, command, env)
+        .map_err(map_profile_error)
+}
+
 pub fn remove_profile_credential(
     profile: &str,
     cred_name: &str,

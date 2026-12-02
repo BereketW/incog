@@ -183,6 +183,18 @@ environment = "allowlist"        # the only supported value
 
 Profile files (`~/.config/incog/profiles/*.toml`) and policy files carry the same `version` key. Files without it are version 1.
 
+## Secrets from a password manager
+
+Instead of storing a token in a profile, reference the command that prints it. Incog runs it on the host when a profile session starts and puts the output into one environment variable of that session; the secret is never written to disk, the profile file or the session database, and is gone when the session ends.
+
+```bash
+incog profile credential add work github --env GH_TOKEN -- pass show work/github
+incog profile credential add work npm --env NPM_TOKEN -- secret-tool lookup service npm
+incog profile credential list work
+```
+
+The command runs without a shell and can prompt in your terminal (for example for a GPG passphrase). If it fails or prints nothing, the session does not start. Processes of your own user on the host can read a running session's environment, as with any environment variable.
+
 ## Diagnostics
 
 Errors name a diagnostic id, the operation that failed and a safe next step:

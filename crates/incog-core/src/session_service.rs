@@ -2,7 +2,7 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::path::PathBuf;
 
-use incog_credentials::{mounts_for_references, validate_references};
+use incog_credentials::{mounts_for_references, resolve_command_references, validate_references};
 use incog_domain::ids::SessionId;
 use incog_domain::policy::SecurityPolicy;
 use incog_domain::session::{SessionLifecycleState, SessionType};
@@ -161,6 +161,10 @@ impl<B: SandboxBackend> SessionService<B> {
             let home_path = ProfileStore::home_path(&doc.name);
             let cred_mounts = mounts_for_references(&home_path, &doc.credentials)?;
             plan.mounts.extend(cred_mounts);
+            // FR-044/046: secrets from external managers go only into this
+            // session's environment, never to disk or the session database.
+            plan.extra_env
+                .extend(resolve_command_references(&doc.credentials)?);
             match profile_ssh_agent(
                 doc.integrations.ssh_agent,
                 plan.effective_policy.allow_ssh_agent,

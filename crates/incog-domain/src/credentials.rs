@@ -4,10 +4,18 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CredentialReference {
     pub name: String,
-    /// `file` is the only supported provider in MVP.
+    /// `file` (a host file, mounted read-only) or `command` (a secret manager
+    /// command run on the host at session start; FR-044).
     pub provider: String,
-    /// Host path to the secret material.
+    /// Host path to the secret material (`file` provider).
+    #[serde(default)]
     pub path: String,
+    /// `command` provider: argv run on the host, no shell.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub command: Vec<String>,
+    /// `command` provider: the session environment variable that receives the secret.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub env: Option<String>,
     /// Path inside profile `HOME` when mounted or imported.
     #[serde(default = "default_cred_target")]
     pub target: String,

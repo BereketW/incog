@@ -7,7 +7,8 @@ use serde::Serialize;
 use thiserror::Error;
 
 use incog_credentials::{
-    add_reference, import_file_to_profile, validate_references, CredentialError,
+    add_command_reference, add_reference, import_file_to_profile, validate_references,
+    CredentialError,
 };
 
 use crate::document::{ProfileDocument, ProfileUpdate};
@@ -158,6 +159,25 @@ impl ProfileStore {
                 entry.imported = true;
             }
         }
+        validate_references(&doc.credentials)?;
+        Self::save(&doc)?;
+        Ok(doc)
+    }
+
+    /// FR-044: a secret fetched at session start by a host command.
+    pub fn add_command_credential(
+        name: &str,
+        cred_name: &str,
+        command: Vec<String>,
+        env: &str,
+    ) -> Result<ProfileDocument, ProfileError> {
+        let mut doc = Self::load(name)?;
+        if doc.environment.contains_key(env) {
+            return Err(ProfileError::Invalid(format!(
+                "{env} is already a plain profile environment variable"
+            )));
+        }
+        add_command_reference(&mut doc.credentials, cred_name, command, env)?;
         validate_references(&doc.credentials)?;
         Self::save(&doc)?;
         Ok(doc)

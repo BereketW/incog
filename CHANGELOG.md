@@ -19,6 +19,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `incog sessions` shows the name and working directory.
 - `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
 - Completion scripts in the release tarball, `.deb` and AUR package.
+- Credentials from secret managers: `incog profile credential add PROFILE NAME --env VAR -- COMMAND` runs the command at session start and passes the secret only through that session's environment (FR-044, FR-046).
 - RPM packaging (`packaging/rpm/incog.spec`, `scripts/build-rpm.sh`).
 - Docs: generated CLI reference (`docs/user/cli.md`), troubleshooting guide, `CONTRIBUTING.md`.
 - Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).

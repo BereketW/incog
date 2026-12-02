@@ -538,7 +538,7 @@ Usage: incog profile credential [OPTIONS] <COMMAND>
 
 Commands:
   list
-  add
+  add     Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session's environment
   remove
   help    Print this message or the help of the given subcommand(s)
 
