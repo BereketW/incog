@@ -1,7 +1,7 @@
 use std::path::Path;
 
 use incog_domain::session::SessionLifecycleState;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use thiserror::Error;
 
 use crate::paths::data_dir;
@@ -45,6 +45,8 @@ impl SessionStore {
 
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let conn = Connection::open(path)?;
+        // Deleted incognito rows are overwritten, not left in free pages.
+        conn.execute_batch("PRAGMA secure_delete = ON;")?;
         let store = Self { conn };
         store.migrate()?;
         Ok(store)
@@ -152,6 +154,33 @@ impl SessionStore {
             params![lifecycle_label(state), time_now(), id],
         )?;
         Ok(())
+    }
+
+    /// Ends a session. Incognito sessions whose temporary home is gone are
+    /// deleted rather than kept as history (FR-033); one whose home could not
+    /// be removed stays recorded so `incog recover` can find it.
+    pub fn finish_session(
+        &self,
+        id: &str,
+        state: SessionLifecycleState,
+    ) -> Result<(), StorageError> {
+        let home: Option<String> = self
+            .conn
+            .query_row(
+                "SELECT ephemeral_home FROM sessions WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()?
+            .flatten();
+        match home {
+            Some(home) if !Path::new(&home).exists() => {
+                self.conn
+                    .execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
+                Ok(())
+            }
+            _ => self.mark_completed(id, state),
+        }
     }
 
     pub fn get_session(&self, id: &str) -> Result<Option<SessionRecord>, StorageError> {

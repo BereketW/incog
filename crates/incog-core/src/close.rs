@@ -47,7 +47,7 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
         let _ = cleanup_if_owned(&path, session_id);
     }
 
-    store.mark_completed(session_id, SessionLifecycleState::Interrupted)?;
+    store.finish_session(session_id, SessionLifecycleState::Interrupted)?;
     incog_storage::remove_supervisor_pid(session_id);
     Ok(())
 }

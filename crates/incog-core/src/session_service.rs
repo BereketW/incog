@@ -227,7 +227,7 @@ impl<B: SandboxBackend> SessionService<B> {
             SessionLifecycleState::Completed
         };
         SessionManager::transition(&mut session, state)?;
-        store.mark_completed(&session.id.to_string(), state)?;
+        store.finish_session(&session.id.to_string(), state)?;
         incog_storage::remove_supervisor_pid(&session.id.to_string());
         cleanup?;
         let child = execution?;

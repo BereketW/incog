@@ -48,7 +48,7 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
                 report.directories_removed += 1;
             }
         }
-        store.mark_completed(&record.id, SessionLifecycleState::Interrupted)?;
+        store.finish_session(&record.id, SessionLifecycleState::Interrupted)?;
         incog_storage::remove_supervisor_pid(&record.id);
         report.stale_marked += 1;
     }

@@ -105,26 +105,27 @@ sandbox_test! {
 sandbox_test! {
     ephemeral_claude_and_codex_env_under_session_home {
         ensure_sandbox();
-        let policy = load_policy_by_name("private").expect("policy");
-        let script = r#"
-test -n "$CLAUDE_CONFIG_DIR" || exit 1
-test -n "$CODEX_HOME" || exit 2
-echo "$CLAUDE_CONFIG_DIR" | grep -q '.config/claude' || exit 3
-echo "$CODEX_HOME" | grep -q '.codex' || exit 4
-exit 0
-"#;
-        let code = SessionService::new()
-            .create(CreateSessionRequest {
-                temporary: true,
-                shell: Some("/usr/bin/sh".into()),
-                policy,
-                policy_name: "private".into(),
-                profile_name: None,
-                run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
-            })
-            .map(|r| r.exit_code)
-            .unwrap_or(99);
-        assert_eq!(code, 0, "ephemeral session must scope tool config under temp HOME");
+        with_temp_profiles(|_tmp| {
+            let policy = load_policy_by_name("private").expect("policy");
+            let script = r#"
+    test -n "$CLAUDE_CONFIG_DIR" || exit 1
+    test -n "$CODEX_HOME" || exit 2
+    echo "$CLAUDE_CONFIG_DIR" | grep -q '.config/claude' || exit 3
+    echo "$CODEX_HOME" | grep -q '.codex' || exit 4
+    exit 0
+    "#;
+            let code = SessionService::new()
+                .create(CreateSessionRequest {
+                    temporary: true,
+                    shell: Some("/usr/bin/sh".into()),
+                    policy,
+                    policy_name: "private".into(),
+                    profile_name: None,
+                    run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
+                })
+                .map(|r| r.exit_code);
+            assert!(matches!(code, Ok(0)), "ephemeral session must scope tool config under temp HOME: {code:?}");
+        });
     }
 }
 

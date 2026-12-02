@@ -78,10 +78,8 @@ fn default_home_and_binary_mounts_do_not_expose_host_secrets() {
     let output = success(f.command().arg("--shell").arg(shell).output().unwrap());
     let temporary_home = PathBuf::from(String::from_utf8(output.stdout).unwrap());
     assert!(!temporary_home.exists());
-    assert_eq!(
-        f.db().list_recent(1).unwrap()[0].lifecycle_state,
-        "completed"
-    );
+    // Incognito sessions leave no history (FR-033).
+    assert!(f.db().list_recent(1).unwrap().is_empty());
     // Standard is an explicit real-home opt-in.
     let shell = f.project.join("standard-shell");
     std::fs::write(&shell, "#!/bin/sh\nprintf '%s' \"$HOME\"").unwrap();
@@ -104,7 +102,8 @@ fn default_home_and_binary_mounts_do_not_expose_host_secrets() {
 fn restricted_executes_system_tools_and_writes_temporary_storage() {
     let f = Fixture::new();
     success(f.run(&["--policy", "restricted", "run", "--", "/bin/sh", "-c", "ls /usr >/dev/null && echo ok > /tmp/check && test $(cat /tmp/check) = ok && test ! -e /etc/ssh && test -z \"$DISPLAY$WAYLAND_DISPLAY\""]));
-    assert_eq!(f.db().list_recent(1).unwrap()[0].session_type, "restricted");
+    // Restricted runs in a temporary home, so it leaves no history either.
+    assert!(f.db().list_recent(1).unwrap().is_empty());
 }
 
 #[test]
@@ -127,15 +126,30 @@ fn malformed_config_fails_and_read_only_commands_do_not_recover() {
 
 #[test]
 #[ignore = "requires bubblewrap and built incog binaries"]
-fn execution_failure_is_recorded_and_home_is_removed() {
+fn incognito_failure_removes_home_and_leaves_no_history() {
     let f = Fixture::new();
     assert!(!f
         .run(&["run", "--", "/nonexistent-incog-program"])
         .status
         .success());
-    let rows = f.db().list_recent(1).unwrap();
-    assert_eq!(rows[0].lifecycle_state, "failed");
-    assert!(!std::path::Path::new(rows[0].ephemeral_home.as_ref().unwrap()).exists());
+    // FR-033: nothing about the incognito session is kept once it is cleaned.
+    assert!(f.db().list_recent(10).unwrap().is_empty());
+    let leftovers: Vec<_> = std::fs::read_dir(f.root.path().join("tmp"))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name())
+        .collect();
+    assert!(
+        leftovers.is_empty(),
+        "temporary home left behind: {leftovers:?}"
+    );
+
+    // Profile sessions are still history.
+    success(f.run(&["profile", "create", "work"]));
+    success(f.run(&["--profile", "work", "run", "--", "/bin/true"]));
+    let rows = f.db().list_recent(10).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].lifecycle_state, "completed");
 }
 
 struct ManagedChild(Child);
@@ -180,6 +194,7 @@ fn close_terminates_tracked_sandbox_and_cleans_home() {
     }
     assert!(!incog_process::is_alive(pid));
     assert!(!std::path::Path::new(row.ephemeral_home.as_ref().unwrap()).exists());
+    assert!(f.db().get_session(&row.id).unwrap().is_none());
 }
 
 #[test]
