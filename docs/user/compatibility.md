@@ -6,8 +6,8 @@ What Incog does for each shell and where that has been checked. "Checked" means 
 
 | | bash | zsh | fish | other (`sh`, `dash`, ...) |
 |---|---|---|---|---|
-| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | expected (`fish_history=""`) | no history to begin with |
-| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | expected (`~/.local/share/fish/fish_history`) | n/a |
+| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | checked (`fish_history=""`) | no history to begin with |
+| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | checked (`~/.local/share/fish/fish_history`) | n/a |
 | Profile rc template | `.bashrc` | `.zshrc` | `config.fish` | none; runs as given |
 | `import-shell-config` (copy host rc) | yes | yes, incl. Oh My Zsh / Powerlevel10k | yes | no |
 | Session indicator in the prompt | yes | yes | yes | `INCOG_*` variables only |
@@ -17,13 +17,15 @@ What Incog does for each shell and where that has been checked. "Checked" means 
 
 ## Distributions
 
+"Checked": sessions start under `private`, `standard`, `project` and `restricted`, and `incog doctor` reports no failures (containers have no systemd user session, so `[limits]` was not checked there).
+
 Release binaries are built on Ubuntu 22.04 (glibc 2.35, libseccomp linked statically) and need `bubblewrap` and unprivileged user namespaces.
 
-| | Package | Notes |
-|---|---|---|
-| Ubuntu 22.04+, Debian 12+ | `.deb`, `install.sh` | Ubuntu 24.04+: use the distro `bubblewrap` (AppArmor allows it) |
-| Fedora, RHEL 9 clones | RPM (`scripts/build-rpm.sh`), `install.sh` | |
-| Arch Linux | AUR `incog-bin`, `install.sh` | |
+| | Package | Checked | Notes |
+|---|---|---|---|
+| Ubuntu 22.04+, Debian 12+ | `.deb`, `install.sh` | Ubuntu (host), Debian 12 (container) | Ubuntu 24.04+: use the distro `bubblewrap` (AppArmor allows it) |
+| Fedora, RHEL 9 clones | RPM (`scripts/build-rpm.sh`), `install.sh` | Fedora 41 (container) | |
+| Arch Linux | AUR `incog-bin`, `install.sh` | Arch (container) | |
 
 Landlock needs Linux 5.13+ (6.7+ for restricted network). `incog doctor` reports what the running kernel supports.
 
