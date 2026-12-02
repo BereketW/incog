@@ -83,6 +83,42 @@ pub struct SecurityPolicy {
     /// Apply seccomp syscall filter inside the sandbox.
     #[serde(default)]
     pub enforce_seccomp: HardeningMode,
+    /// Restricted network (FR-083): `Some(ports)` allows outgoing TCP only to
+    /// these ports and no TCP listening, enforced with Landlock (Linux 6.7+).
+    #[serde(default)]
+    pub allowed_tcp_ports: Option<Vec<u16>>,
+    /// Resource limits (FR-068).
+    #[serde(default)]
+    pub limits: ResourceLimits,
+}
+
+/// Per-session resource limits. Processes, memory and CPU use a systemd user
+/// scope (cgroup); open files use `RLIMIT_NOFILE`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceLimits {
+    #[serde(default)]
+    pub max_processes: Option<u32>,
+    #[serde(default)]
+    pub max_memory_mb: Option<u64>,
+    /// 100 = one full core.
+    #[serde(default)]
+    pub max_cpu_percent: Option<u32>,
+    #[serde(default)]
+    pub max_open_files: Option<u64>,
+}
+
+impl ResourceLimits {
+    /// Limits that need a cgroup (systemd scope).
+    pub fn needs_scope(&self) -> bool {
+        self.max_processes.is_some()
+            || self.max_memory_mb.is_some()
+            || self.max_cpu_percent.is_some()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        !self.needs_scope() && self.max_open_files.is_none()
+    }
 }
 
 fn default_sanitize_host_env() -> bool {

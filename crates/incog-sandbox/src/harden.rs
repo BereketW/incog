@@ -14,6 +14,8 @@ const ENV_SECCOMP: &str = "INCOG_SECCOMP";
 pub const ENV_TTY_GUARD: &str = "INCOG_TTY_GUARD";
 /// Set for every sandbox: Landlock scopes for abstract unix sockets and signals.
 pub const ENV_SCOPE: &str = "INCOG_SCOPE";
+/// Restricted network: comma-separated TCP ports the session may connect to.
+pub const ENV_NET_TCP_PORTS: &str = "INCOG_NET_TCP_PORTS";
 
 /// Called from `incog-exec` immediately before `execvp`.
 pub fn apply_from_environment() -> Result<(), String> {
@@ -23,6 +25,12 @@ pub fn apply_from_environment() -> Result<(), String> {
     }
     if std::env::var(ENV_SCOPE).as_deref() == Ok("1") {
         apply_scope()?;
+    }
+    // Always required: a policy that asks for a restricted network must not
+    // silently get the full one.
+    if let Ok(list) = std::env::var(ENV_NET_TCP_PORTS) {
+        let ports = parse_ports(&list)?;
+        apply_network_restriction(&ports).map_err(|e| format!("restricted network: {e}"))?;
     }
     if std::env::var(ENV_LANDLOCK).as_deref() == Ok("1") {
         let rw = parse_path_list(std::env::var(ENV_LANDLOCK_RW).ok().as_deref());
@@ -62,6 +70,45 @@ fn apply_scope() -> Result<(), String> {
         && std::env::var("INCOG_SCOPE_REQUIRED").as_deref() == Ok("1")
     {
         return Err("kernel lacks Landlock scopes (Linux 6.12+ needed)".into());
+    }
+    Ok(())
+}
+
+fn parse_ports(list: &str) -> Result<Vec<u16>, String> {
+    list.split(',')
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| {
+            p.trim()
+                .parse::<u16>()
+                .map_err(|_| format!("bad port {p:?}"))
+        })
+        .collect()
+}
+
+/// Landlock ABI 4 (Linux 6.7): TCP `connect` only to `ports`, no TCP `bind`.
+/// UDP (so DNS) and unix sockets are not covered by Landlock.
+fn apply_network_restriction(ports: &[u16]) -> Result<(), String> {
+    use landlock::{AccessNet, CompatLevel, Compatible, NetPort, RulesetStatus};
+    let abi = crate::landlock::abi_version().unwrap_or(0);
+    if abi < 4 {
+        return Err(format!(
+            "needs Landlock ABI 4 (Linux 6.7+); this kernel has {abi}"
+        ));
+    }
+    let mut ruleset = Ruleset::default()
+        .set_compatibility(CompatLevel::HardRequirement)
+        .handle_access(AccessNet::BindTcp | AccessNet::ConnectTcp)
+        .map_err(|e| e.to_string())?
+        .create()
+        .map_err(|e| e.to_string())?;
+    for port in ports {
+        ruleset = ruleset
+            .add_rule(NetPort::new(*port, AccessNet::ConnectTcp))
+            .map_err(|e| e.to_string())?;
+    }
+    let status = ruleset.restrict_self().map_err(|e| e.to_string())?;
+    if status.ruleset != RulesetStatus::FullyEnforced {
+        return Err(format!("not enforced ({:?})", status.ruleset));
     }
     Ok(())
 }

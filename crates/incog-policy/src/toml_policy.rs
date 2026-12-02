@@ -15,6 +15,8 @@ pub struct PolicyFile {
     pub network: NetworkSection,
     #[serde(default)]
     pub process: ProcessSection,
+    #[serde(default)]
+    pub limits: incog_domain::policy::ResourceLimits,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -71,6 +73,9 @@ impl From<AccessToml> for FilesystemAccess {
 pub struct NetworkSection {
     #[serde(default)]
     pub mode: NetworkModeToml,
+    /// `mode = "restricted"`: TCP ports the session may connect to.
+    #[serde(default)]
+    pub allow_tcp_ports: Vec<u16>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -79,6 +84,7 @@ pub enum NetworkModeToml {
     #[default]
     Host,
     Disabled,
+    Restricted,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -117,6 +123,9 @@ pub fn policy_from_toml(document: &PolicyFile) -> SecurityPolicy {
         sanitize_host_env: document.process.sanitize_host_env,
         enforce_landlock: document.process.landlock,
         enforce_seccomp: document.process.seccomp,
+        allowed_tcp_ports: matches!(document.network.mode, NetworkModeToml::Restricted)
+            .then(|| document.network.allow_tcp_ports.clone()),
+        limits: document.limits.clone(),
     }
 }
 

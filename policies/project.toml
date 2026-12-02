@@ -1,0 +1,68 @@
+# Project sandbox: only system files (read-only) and the project directory
+# (writable; the working directory, or --project DIR). No host home, no
+# keys, no host sockets. Network on, so package managers work; use
+# `restricted` for untrusted code that should not reach the network.
+name = "project"
+
+[filesystem]
+default = "deny"
+
+[[filesystem.rules]]
+path = "/usr"
+access = "read"
+
+[[filesystem.rules]]
+path = "/bin"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib64"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/passwd"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/group"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/nsswitch.conf"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ld.so.cache"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/localtime"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ssl"
+access = "read"
+
+[[filesystem.rules]]
+path = "$HOME/.ssh"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.gnupg"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.aws"
+access = "deny"
+
+[network]
+mode = "host"
+
+[process]
+new_privileges = false
+landlock = "required"
+seccomp = "required"

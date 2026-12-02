@@ -16,6 +16,11 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
 - Completion scripts in the release tarball, `.deb` and AUR package.
 - Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).
+- `project` policy preset: only system files (read-only) and the project directory (writable), with network.
+- Restricted network: `[network] mode = "restricted"` with `allow_tcp_ports` (Landlock, Linux 6.7+; fails closed).
+- `[limits]` in policies: `max_processes`, `max_memory_mb`, `max_cpu_percent` (systemd user scope) and `max_open_files`.
+- `--preview` shows what a session would be allowed to do without starting it; `policy inspect` prints the same summary.
+- Default-deny policies with network get the resolver files (`/etc/resolv.conf`, `/etc/hosts`) explicitly.
 - Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
 
 ## 0.1.4 — 2026-12-02

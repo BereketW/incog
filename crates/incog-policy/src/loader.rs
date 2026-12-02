@@ -77,5 +77,26 @@ pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
         &format!("policy {}", document.name),
         document.version,
     )?;
+    let restricted = matches!(
+        document.network.mode,
+        crate::toml_policy::NetworkModeToml::Restricted
+    );
+    if !document.network.allow_tcp_ports.is_empty() && !restricted {
+        return Err(format!(
+            "policy {}: allow_tcp_ports needs [network] mode = \"restricted\"",
+            document.name
+        ));
+    }
+    let limits = &document.limits;
+    if limits.max_processes == Some(0)
+        || limits.max_memory_mb == Some(0)
+        || limits.max_cpu_percent == Some(0)
+        || limits.max_open_files.is_some_and(|n| n < 16)
+    {
+        return Err(format!(
+            "policy {}: [limits] values must be positive (max_open_files at least 16)",
+            document.name
+        ));
+    }
     Ok(policy_from_toml(&document))
 }

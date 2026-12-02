@@ -56,15 +56,36 @@ fn append_open_policy_ro_binds(cmd: &mut Command) {
 
 /// Host DNS often lives under `/run` (e.g. systemd-resolved stub at `127.0.0.53`) while
 /// `/etc` alone is bind-mounted; without this, name resolution fails inside the sandbox.
+const DNS_RUNTIME_DIRS: [&str; 4] = [
+    "/run/systemd/resolve",
+    "/var/run/systemd/resolve",
+    "/run/NetworkManager",
+    "/run/resolvconf",
+];
+
+/// Name-resolution files a default-deny policy needs once it has network
+/// (FR-084). Binding the path follows the `/etc/resolv.conf` symlink, so the
+/// sandbox sees the resolver config at the usual place.
+const DNS_ETC_FILES: [&str; 4] = [
+    "/etc/resolv.conf",
+    "/etc/hosts",
+    "/etc/host.conf",
+    "/etc/gai.conf",
+];
+
 fn append_host_dns_binds(cmd: &mut Command) {
-    for path in [
-        "/run/systemd/resolve",
-        "/var/run/systemd/resolve",
-        "/run/NetworkManager",
-        "/run/resolvconf",
-    ] {
+    for path in DNS_RUNTIME_DIRS {
         ro_bind_if_exists(cmd, path);
     }
+}
+
+/// Paths the DNS binds expose, for the Landlock read-only list.
+fn dns_paths(default_deny: bool) -> impl Iterator<Item = &'static str> {
+    let etc: &'static [&'static str] = if default_deny { &DNS_ETC_FILES } else { &[] };
+    DNS_RUNTIME_DIRS
+        .into_iter()
+        .chain(etc.iter().copied())
+        .filter(|p| Path::new(p).exists())
 }
 
 /// Runs a minimal sandboxed `true`. Mirrors namespace flags and binds for `private` policy.
@@ -168,13 +189,16 @@ pub fn run_interactive(
         SandboxError::BackendUnavailable("bubblewrap (`bwrap`) not installed".into())
     })?;
 
-    let needs_exec_helper =
-        prepared.no_new_privileges || prepared.enforce_landlock || prepared.enforce_seccomp;
+    let needs_exec_helper = prepared.no_new_privileges
+        || prepared.enforce_landlock
+        || prepared.enforce_seccomp
+        || prepared.allowed_tcp_ports.is_some();
     // `incog run -- vim` from a terminal needs job control too, not only shells.
     let interactive_tty = std::io::stdin().is_terminal();
     let share_tty = shares_host_tty(interactive_tty, needs_exec_helper);
 
-    let mut cmd = Command::new(&bwrap);
+    let mut cmd = bwrap_command(&bwrap, &prepared.limits)?;
+    apply_open_file_limit(&mut cmd, prepared.limits.max_open_files);
     push_base_args(&mut cmd, prepared, !share_tty);
 
     let home = prepared.home.display().to_string();
@@ -257,6 +281,12 @@ pub fn run_interactive(
                 .arg("1");
         }
         cmd.arg("--setenv").arg(crate::harden::ENV_SCOPE).arg("1");
+        if let Some(ports) = &prepared.allowed_tcp_ports {
+            let list: Vec<String> = ports.iter().map(u16::to_string).collect();
+            cmd.arg("--setenv")
+                .arg(crate::harden::ENV_NET_TCP_PORTS)
+                .arg(list.join(","));
+        }
         cmd.arg("--setenv")
             .arg("INCOG_LANDLOCK_REQUIRED")
             .arg(if prepared.landlock_required { "1" } else { "0" });
@@ -264,6 +294,15 @@ pub fn run_interactive(
             .arg("INCOG_SECCOMP_REQUIRED")
             .arg(if prepared.seccomp_required { "1" } else { "0" });
         let mut harden_mounts = prepared.mounts.clone();
+        if !prepared.network_disabled {
+            for path in dns_paths(prepared.filesystem_default_deny) {
+                harden_mounts.push(incog_domain::sandbox::MountSpec {
+                    host: path.into(),
+                    target: path.into(),
+                    read_only: true,
+                });
+            }
+        }
         if !prepared.filesystem_default_deny {
             for path in [
                 "/usr",
@@ -478,6 +517,11 @@ fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox, new_session: bo
         if !prepared.network_disabled {
             append_host_dns_binds(cmd);
         }
+    } else if !prepared.network_disabled {
+        for path in DNS_ETC_FILES {
+            ro_bind_if_exists(cmd, path);
+        }
+        append_host_dns_binds(cmd);
     }
 
     cmd.arg("--proc").arg("/proc");
@@ -500,6 +544,72 @@ fn apply_mounts(cmd: &mut Command, mounts: &[&incog_domain::sandbox::MountSpec])
         } else {
             cmd.arg("--bind").arg(&mount.host).arg(&mount.target);
         }
+    }
+}
+
+/// `systemd-run --user --scope` puts the session in its own cgroup with the
+/// process, memory and CPU limits; it then execs bwrap in this same process,
+/// so the terminal and the tracked PID are unchanged. Without limits, bwrap
+/// runs directly.
+fn bwrap_command(
+    bwrap: &Path,
+    limits: &incog_domain::policy::ResourceLimits,
+) -> Result<Command, SandboxError> {
+    if !limits.needs_scope() {
+        return Ok(Command::new(bwrap));
+    }
+    let systemd_run = ["/usr/bin/systemd-run", "/bin/systemd-run"]
+        .into_iter()
+        .find(|p| Path::new(p).is_executable())
+        .ok_or_else(|| {
+            SandboxError::BackendUnavailable(
+                "this policy sets [limits] max_processes/max_memory_mb/max_cpu_percent, \
+                 which need systemd-run (a systemd user session)"
+                    .into(),
+            )
+        })?;
+    let bus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some()
+        || std::env::var_os("XDG_RUNTIME_DIR").is_some_and(|d| Path::new(&d).join("bus").exists());
+    if !bus {
+        return Err(SandboxError::BackendUnavailable(
+            "this policy sets [limits] that need a systemd user session, \
+             but none is reachable (no DBUS_SESSION_BUS_ADDRESS or $XDG_RUNTIME_DIR/bus)"
+                .into(),
+        ));
+    }
+    let mut cmd = Command::new(systemd_run);
+    cmd.args(["--user", "--scope", "--quiet", "--collect"]);
+    if let Some(n) = limits.max_processes {
+        cmd.arg("-p").arg(format!("TasksMax={n}"));
+    }
+    if let Some(mb) = limits.max_memory_mb {
+        cmd.arg("-p").arg(format!("MemoryMax={mb}M"));
+        cmd.arg("-p").arg("MemorySwapMax=0");
+    }
+    if let Some(pct) = limits.max_cpu_percent {
+        cmd.arg("-p").arg(format!("CPUQuota={pct}%"));
+    }
+    cmd.arg("--").arg(bwrap);
+    Ok(cmd)
+}
+
+fn apply_open_file_limit(cmd: &mut Command, max_open_files: Option<u64>) {
+    let Some(n) = max_open_files else {
+        return;
+    };
+    use std::os::unix::process::CommandExt;
+    // SAFETY: setrlimit is async-signal-safe; nothing else runs in pre_exec.
+    unsafe {
+        cmd.pre_exec(move || {
+            let limit = libc::rlimit {
+                rlim_cur: n as libc::rlim_t,
+                rlim_max: n as libc::rlim_t,
+            };
+            if libc::setrlimit(libc::RLIMIT_NOFILE, &limit) != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            Ok(())
+        });
     }
 }
 

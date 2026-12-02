@@ -134,6 +134,7 @@ impl SandboxBackend for BubblewrapBackend {
             if policy.no_new_privileges
                 || policy.enforce_landlock.enabled()
                 || policy.enforce_seccomp.enabled()
+                || policy.allowed_tcp_ports.is_some()
             {
                 exec_helper = incog_exec_path();
             }
@@ -181,6 +182,12 @@ impl SandboxBackend for BubblewrapBackend {
             seccomp_required: policy.enforce_seccomp.required(),
             launch_cwd: plan.launch_cwd.as_ref().map(std::path::PathBuf::from),
             masked_paths: plan.masked_paths.iter().map(PathBuf::from).collect(),
+            allowed_tcp_ports: if plan.network_disabled {
+                None
+            } else {
+                policy.allowed_tcp_ports.clone()
+            },
+            limits: policy.limits.clone(),
         })
     }
 

@@ -202,5 +202,7 @@ fn fallback_private() -> SecurityPolicy {
         sanitize_host_env: true,
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,
+        allowed_tcp_ports: None,
+        limits: Default::default(),
     }
 }

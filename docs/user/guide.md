@@ -92,7 +92,35 @@ The agent socket is mounted read-only at `/run/incog/ssh-auth.sock` and `SSH_AUT
 ```bash
 incog policy list
 incog policy show restricted
+incog policy inspect project          # effective permissions, in words
+incog --policy project --preview      # what this session would get; does not start it
 incog --policy restricted --temporary
+```
+
+| Preset | Home | Files | Network |
+|---|---|---|---|
+| `private` (default) | temporary | system read-only, working dir writable | host |
+| `ephemeral` | temporary | like `private` | host |
+| `project` | temporary | only system files read-only and the project writable; `~/.ssh`, `~/.gnupg`, `~/.aws` hidden | host |
+| `restricted` | temporary | like `project` | none |
+| `standard` | your real home | everything | host |
+
+Restricted network (Linux 6.7+): outgoing TCP only to the listed ports, and no listening on TCP. UDP (so DNS) and unix sockets are not affected. If the kernel cannot enforce it, the session does not start.
+
+```toml
+[network]
+mode = "restricted"
+allow_tcp_ports = [443, 22]
+```
+
+Resource limits. `max_processes`, `max_memory_mb` and `max_cpu_percent` put the session in its own systemd user scope (cgroup), so they need a systemd user session; `max_open_files` works everywhere.
+
+```toml
+[limits]
+max_processes = 200
+max_memory_mb = 4096
+max_cpu_percent = 200   # two cores
+max_open_files = 4096
 ```
 
 `restricted` disables network and requires Landlock and seccomp. If either cannot be applied, the session fails before the payload runs. Custom policies can use `landlock = "best_effort"` or `seccomp = "best_effort"` to allow a warning and reduced hardening, or `"off"` to disable it. Legacy `true` means `"required"`; `false` means `"off"`. Restricted system configuration mounts are limited to account, loader, timezone, and certificate files.

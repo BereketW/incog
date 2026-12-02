@@ -634,3 +634,90 @@ fn config_versions_defaults_and_cleanup_options() {
         "kept\n"
     );
 }
+
+fn write_policy(f: &Fixture, name: &str, body: &str) {
+    let dir = f.root.path().join("config/incog/policies");
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(
+        dir.join(format!("{name}.toml")),
+        format!("name = \"{name}\"\n{body}"),
+    )
+    .unwrap();
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn restricted_network_allows_only_listed_tcp_ports() {
+    if incog_sandbox::landlock::abi_version().unwrap_or(0) < 4 {
+        eprintln!("skip: kernel lacks Landlock network rules");
+        return;
+    }
+    let f = Fixture::new();
+    let allowed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let (a, o) = (
+        allowed.local_addr().unwrap().port(),
+        other.local_addr().unwrap().port(),
+    );
+    write_policy(
+        &f,
+        "net",
+        &format!(
+            "[filesystem]\ndefault = \"allow\"\n[network]\nmode = \"restricted\"\nallow_tcp_ports = [{a}]\n"
+        ),
+    );
+    let probe = format!(
+        "import socket,sys\n\
+         def c(p):\n  s=socket.socket()\n  try:\n    s.connect(('127.0.0.1',p)); return 'ok'\n  except PermissionError:\n    return 'denied'\n\
+         s=socket.socket()\n\
+         try:\n  s.bind(('127.0.0.1',0)); s.listen(); l='ok'\nexcept PermissionError:\n  l='denied'\n\
+         sys.exit(0 if (c({a}),c({o}),l)==('ok','denied','denied') else 7)"
+    );
+    success(f.run(&["--policy", "net", "run", "--", "python3", "-c", &probe]));
+    // Ports without the restricted mode are a policy error, not ignored.
+    write_policy(&f, "bad", "[network]\nallow_tcp_ports = [1]\n");
+    assert!(!f
+        .run(&["--policy", "bad", "run", "--", "/bin/true"])
+        .status
+        .success());
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn open_file_limit_applies_and_unknown_limit_keys_fail() {
+    let f = Fixture::new();
+    write_policy(
+        &f,
+        "lim",
+        "[filesystem]\ndefault = \"allow\"\n[limits]\nmax_open_files = 64\n",
+    );
+    success(f.run(&[
+        "--policy",
+        "lim",
+        "run",
+        "--",
+        "/bin/sh",
+        "-c",
+        "test \"$(ulimit -n)\" = 64",
+    ]));
+    write_policy(&f, "typo", "[limits]\nmax_processs = 3\n");
+    assert!(!f
+        .run(&["--policy", "typo", "run", "--", "/bin/true"])
+        .status
+        .success());
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn project_preset_sees_only_system_files_and_the_project() {
+    let f = Fixture::new();
+    std::fs::create_dir_all(f.home.join(".ssh")).unwrap();
+    std::fs::write(f.home.join(".ssh/id_ed25519"), "key").unwrap();
+    let host_home = f.home.display();
+    let probe = format!(
+        "echo w > written && test ! -e '{host_home}/.ssh/id_ed25519' && test -r /etc/passwd \
+         && test ! -e /etc/shadow && test \"$HOME\" != '{host_home}'"
+    );
+    success(f.run(&["--policy", "project", "run", "--", "/bin/sh", "-c", &probe]));
+    assert!(f.project.join("written").exists());
+}

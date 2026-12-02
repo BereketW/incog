@@ -63,6 +63,10 @@ struct Cli {
     #[arg(long, global = true)]
     name: Option<String>,
 
+    /// Show what the session would be allowed to do, then exit without starting it
+    #[arg(long, global = true)]
+    preview: bool,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -851,13 +855,8 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 .and_then(|p| compile_policy(&p).map_err(|e| e.to_string()))
             {
                 Ok(plan) => {
-                    println!("policy: {}", plan.effective_policy.name);
-                    println!("filesystem default deny: {}", plan.filesystem_default_deny);
-                    println!("network disabled: {}", plan.network_disabled);
-                    for m in &plan.mounts {
-                        let mode = if m.read_only { "ro" } else { "rw" };
-                        println!("mount [{mode}]: {} -> {}", m.host, m.target);
-                    }
+                    let config = load_config().unwrap_or_default();
+                    print_effective_permissions(&plan, &config, SessionHome::Temporary, false);
                 }
                 Err(e) => die_policy(&e),
             },
@@ -898,6 +897,22 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
     let policy = load_session_policy(&policy_name);
     let temporary = cli.profile.is_none()
         && (cli.temporary || run_command.is_some() || policy.name != "standard");
+    if cli.preview {
+        let plan = compile_policy(&policy).unwrap_or_else(|e| die_policy(&e.to_string()));
+        let (home, profile_agent) = match cli.profile.as_deref() {
+            Some(name) => {
+                let doc = show_profile(name).unwrap_or_else(|e| die_core(e));
+                (
+                    SessionHome::Profile(incog_profile::ProfileStore::home_path(name)),
+                    doc.integrations.ssh_agent,
+                )
+            }
+            None if temporary => (SessionHome::Temporary, false),
+            None => (SessionHome::Host, false),
+        };
+        print_effective_permissions(&plan, &config, home, profile_agent);
+        return;
+    }
     if temporary && config.privacy.show_ephemeral_disclaimer {
         eprintln!("{EPHEMERAL_DISCLAIMER}");
     }
@@ -1050,6 +1065,8 @@ fn fallback_private_policy() -> SecurityPolicy {
         sanitize_host_env: true,
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,
+        allowed_tcp_ports: None,
+        limits: Default::default(),
     }
 }
 
@@ -1249,4 +1266,124 @@ fn check_profile_draft(name: &str, draft: &std::path::Path) -> Result<(), String
     load_policy_by_name(&doc.default_policy)
         .map_err(|e| format!("default_policy \"{}\": {e}", doc.default_policy))?;
     Ok(())
+}
+
+enum SessionHome {
+    Temporary,
+    Profile(std::path::PathBuf),
+    Host,
+}
+
+/// Effective permissions in plain words (FR-097), for `--preview` and
+/// `policy inspect`.
+fn print_effective_permissions(
+    plan: &incog_domain::sandbox::SandboxPlan,
+    config: &incog_policy::IncogConfig,
+    home: SessionHome,
+    profile_ssh_agent: bool,
+) {
+    let policy = &plan.effective_policy;
+    println!("policy:      {}", policy.name);
+    match home {
+        SessionHome::Temporary => {
+            println!("home:        new temporary home, deleted when the session ends")
+        }
+        SessionHome::Profile(path) => {
+            println!("home:        profile home {} (kept)", path.display())
+        }
+        SessionHome::Host => println!("home:        YOUR REAL HOME (standard policy)"),
+    }
+    if plan.filesystem_default_deny {
+        println!("files:       only the paths below; everything else is invisible");
+    } else {
+        println!(
+            "files:       system dirs read-only (/usr /bin /lib /etc ...), plus the paths below"
+        );
+    }
+    for mount in &plan.mounts {
+        let mode = if mount.read_only {
+            "read-only "
+        } else {
+            "read-write"
+        };
+        println!("  {mode}  {}", mount.host);
+    }
+    let offline =
+        plan.network_disabled || config.defaults.network == incog_policy::DefaultNetwork::Disabled;
+    if plan.filesystem_default_deny && !offline {
+        println!("  read-only   DNS config (/etc/resolv.conf, /etc/hosts, resolver runtime dirs)");
+    }
+    for path in &plan.masked_paths {
+        println!("  hidden      {path}");
+    }
+    let network = if offline {
+        "none (only loopback)".to_string()
+    } else if let Some(ports) = &policy.allowed_tcp_ports {
+        let list: Vec<String> = ports.iter().map(u16::to_string).collect();
+        format!(
+            "restricted: TCP out to port(s) {}; no listening; UDP/DNS allowed",
+            if list.is_empty() {
+                "none".into()
+            } else {
+                list.join(", ")
+            }
+        )
+    } else {
+        "host network".to_string()
+    };
+    println!("network:     {network}");
+    let agent = if policy.allow_ssh_agent {
+        "forwarded (policy)"
+    } else if profile_ssh_agent && !plan.filesystem_default_deny {
+        "forwarded (profile switch)"
+    } else if profile_ssh_agent {
+        "not forwarded (profile switch ignored under a default-deny policy)"
+    } else {
+        "not forwarded"
+    };
+    println!("ssh agent:   {agent}");
+    let mode = |m: incog_domain::policy::HardeningMode| {
+        if m.required() {
+            "required"
+        } else if m.enabled() {
+            "best effort"
+        } else {
+            "off"
+        }
+    };
+    println!(
+        "hardening:   landlock {}, seccomp {}, no-new-privileges {}",
+        mode(policy.enforce_landlock),
+        mode(policy.enforce_seccomp),
+        if policy.no_new_privileges {
+            "on"
+        } else {
+            "off"
+        }
+    );
+    println!(
+        "host env:    {}",
+        if policy.sanitize_host_env {
+            "allowlist only (secrets stripped)"
+        } else {
+            "passed through"
+        }
+    );
+    let l = &policy.limits;
+    if !l.is_empty() {
+        let mut parts = Vec::new();
+        if let Some(n) = l.max_processes {
+            parts.push(format!("{n} processes"));
+        }
+        if let Some(n) = l.max_memory_mb {
+            parts.push(format!("{n} MB memory"));
+        }
+        if let Some(n) = l.max_cpu_percent {
+            parts.push(format!("{n}% CPU"));
+        }
+        if let Some(n) = l.max_open_files {
+            parts.push(format!("{n} open files"));
+        }
+        println!("limits:      {}", parts.join(", "));
+    }
 }

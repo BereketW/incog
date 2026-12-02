@@ -49,6 +49,9 @@ pub struct PreparedSandbox {
     pub launch_cwd: Option<std::path::PathBuf>,
     /// `deny` rule paths, masked after every other mount.
     pub masked_paths: Vec<std::path::PathBuf>,
+    /// Restricted network: outgoing TCP only to these ports.
+    pub allowed_tcp_ports: Option<Vec<u16>>,
+    pub limits: incog_domain::policy::ResourceLimits,
 }
 
 pub struct ChildProcess {
