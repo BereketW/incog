@@ -47,6 +47,8 @@ pub struct PreparedSandbox {
     pub landlock_required: bool,
     pub seccomp_required: bool,
     pub launch_cwd: Option<std::path::PathBuf>,
+    /// `deny` rule paths, masked after every other mount.
+    pub masked_paths: Vec<std::path::PathBuf>,
 }
 
 pub struct ChildProcess {

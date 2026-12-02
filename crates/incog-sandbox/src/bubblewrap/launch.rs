@@ -295,6 +295,9 @@ pub fn run_interactive(
         None
     };
 
+    // Last, so deny rules win over every broader bind above.
+    apply_masks(&mut cmd, &prepared.masked_paths);
+
     cmd.arg("--");
     if let Some(helper) = sandbox_exec_helper {
         cmd.arg(&helper);
@@ -496,6 +499,23 @@ fn apply_mounts(cmd: &mut Command, mounts: &[&incog_domain::sandbox::MountSpec])
             cmd.arg("--ro-bind").arg(&mount.host).arg(&mount.target);
         } else {
             cmd.arg("--bind").arg(&mount.host).arg(&mount.target);
+        }
+    }
+}
+
+/// Hide denied paths: an empty read-only tmpfs over directories, `/dev/null`
+/// over files. Only existing host paths are masked, so bwrap never has to
+/// create a mount point on a writable host bind.
+fn apply_masks(cmd: &mut Command, paths: &[PathBuf]) {
+    for path in paths {
+        let Ok(meta) = std::fs::symlink_metadata(path) else {
+            continue;
+        };
+        if meta.is_dir() {
+            cmd.arg("--perms").arg("0000").arg("--tmpfs").arg(path);
+            cmd.arg("--remount-ro").arg(path);
+        } else {
+            cmd.arg("--ro-bind").arg("/dev/null").arg(path);
         }
     }
 }

@@ -36,4 +36,9 @@ pub struct SandboxPlan {
     /// Incognito only: load the host Oh My Zsh theme and plugins (config `[shell] incognito_theme`).
     #[serde(default)]
     pub ephemeral_shell_theme: bool,
+    /// Paths from `deny` rules, hidden inside the sandbox even when a broader
+    /// bind (the open-policy system dirs, the home or the working directory)
+    /// would expose them.
+    #[serde(default)]
+    pub masked_paths: Vec<String>,
 }

@@ -441,3 +441,48 @@ fn host_abstract_unix_sockets_are_unreachable() {
         );
     }
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn deny_rules_hide_paths_under_allow_by_default_policies() {
+    let f = Fixture::new();
+    std::fs::create_dir_all(f.project.join("secrets")).unwrap();
+    std::fs::write(f.project.join("secrets/key"), "s3cret").unwrap();
+    std::fs::write(f.project.join("token.txt"), "t0ken").unwrap();
+    std::fs::write(f.project.join("visible.txt"), "ok").unwrap();
+    let policies = f.root.path().join("config/incog/policies");
+    std::fs::create_dir_all(&policies).unwrap();
+    let project = f.project.display();
+    std::fs::write(
+        policies.join("masked.toml"),
+        format!(
+            "name = \"masked\"\n[filesystem]\ndefault = \"allow\"\n\
+             [[filesystem.rules]]\npath = \"{project}/secrets\"\naccess = \"deny\"\n\
+             [[filesystem.rules]]\npath = \"{project}/token.txt\"\naccess = \"deny\"\n\
+             [network]\nmode = \"host\"\n[process]\nnew_privileges = false\n"
+        ),
+    )
+    .unwrap();
+    let probe = "test \"$(cat visible.txt)\" = ok || exit 10; \
+                 cat secrets/key 2>/dev/null && exit 11; \
+                 test -s token.txt && exit 12; \
+                 touch secrets/new 2>/dev/null && exit 13; \
+                 echo x > token.txt 2>/dev/null && exit 14; exit 0";
+    let out = f
+        .command()
+        .args(["--policy", "masked", "run", "--", "/bin/sh", "-c", probe])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "denied path visible or writable (exit {:?}): {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // The host files are untouched.
+    assert_eq!(
+        std::fs::read_to_string(f.project.join("token.txt")).unwrap(),
+        "t0ken"
+    );
+    assert!(!f.project.join("secrets/new").exists());
+}

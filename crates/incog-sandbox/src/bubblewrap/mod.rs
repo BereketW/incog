@@ -174,6 +174,7 @@ impl SandboxBackend for BubblewrapBackend {
             landlock_required: policy.enforce_landlock.required(),
             seccomp_required: policy.enforce_seccomp.required(),
             launch_cwd: plan.launch_cwd.as_ref().map(std::path::PathBuf::from),
+            masked_paths: plan.masked_paths.iter().map(PathBuf::from).collect(),
         })
     }
 

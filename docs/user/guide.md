@@ -89,6 +89,18 @@ incog --policy restricted --temporary
 
 `restricted` disables network and requires Landlock and seccomp. If either cannot be applied, the session fails before the payload runs. Custom policies can use `landlock = "best_effort"` or `seccomp = "best_effort"` to allow a warning and reduced hardening, or `"off"` to disable it. Legacy `true` means `"required"`; `false` means `"off"`. Restricted system configuration mounts are limited to account, loader, timezone, and certificate files.
 
+To hide something even from an allow-by-default policy, add a `deny` rule. Denied directories appear empty and unreadable inside the session, and denied files read as empty; neither can be written. A deny rule wins over the system directories, your home and the working directory. An *allow* rule for a path inside a denied one is rejected as ambiguous.
+
+```toml
+# ~/.config/incog/policies/work.toml
+name = "work"
+[filesystem]
+default = "allow"
+[[filesystem.rules]]
+path = "~/.aws"
+access = "deny"
+```
+
 ## Recovery
 
 After a crash or killed sandbox:

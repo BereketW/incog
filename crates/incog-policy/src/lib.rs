@@ -31,6 +31,7 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
     validate_no_conflicts(&expanded)?;
 
     let filesystem_default_deny = policy.filesystem_default == FilesystemDefault::Deny;
+    let masked_paths = masked_paths(&expanded);
     let mut mounts = build_mounts(&expanded, filesystem_default_deny)?;
     append_working_directory_mount(&mut mounts)?;
     validate_mounts_exist(&mounts, filesystem_default_deny)?;
@@ -48,7 +49,26 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
         profile_name: None,
         launch_cwd: None,
         ephemeral_shell_theme: false,
+        masked_paths,
     })
+}
+
+/// Deny rules become masks. Symlinks are resolved so the real target is hidden;
+/// paths that do not exist yet are kept as written (nothing to hide).
+fn masked_paths(rules: &[(PathBuf, FilesystemAccess)]) -> Vec<String> {
+    let mut out: Vec<String> = rules
+        .iter()
+        .filter(|(_, access)| *access == FilesystemAccess::Deny)
+        .map(|(path, _)| {
+            std::fs::canonicalize(path)
+                .unwrap_or_else(|_| path.clone())
+                .display()
+                .to_string()
+        })
+        .collect();
+    out.sort();
+    out.dedup();
+    out
 }
 
 fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAccess)>, DomainError> {
@@ -195,7 +215,8 @@ fn validate_mounts_exist(mounts: &[MountSpec], strict: bool) -> Result<(), Domai
     Ok(())
 }
 
-/// Ensure a deny rule does not overlap an allowed mount (fail closed on ambiguity).
+/// A deny rule may sit inside an allowed mount (it is masked at launch), but an
+/// explicit mount inside a denied path is ambiguous, so fail closed.
 pub fn validate_deny_vs_mounts(
     policy: &SecurityPolicy,
     plan: &SandboxPlan,
@@ -204,13 +225,14 @@ pub fn validate_deny_vs_mounts(
         if rule.access != FilesystemAccess::Deny {
             continue;
         }
-        let denied = expand_policy_path(&rule.path);
+        let written = expand_policy_path(&rule.path);
+        let resolved = std::fs::canonicalize(&written).unwrap_or_else(|_| written.clone());
         for mount in &plan.mounts {
             let mount_path = PathBuf::from(&mount.host);
-            if mount_path.starts_with(&denied) || denied.starts_with(&mount_path) {
+            if mount_path.starts_with(&written) || mount_path.starts_with(&resolved) {
                 return Err(DomainError::AmbiguousPolicy(format!(
-                    "deny rule covers mounted path: {} vs {}",
-                    denied.display(),
+                    "{} is denied but {} inside it is mounted (from an allow rule or the working directory)",
+                    written.display(),
                     mount.host
                 )));
             }
