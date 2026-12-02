@@ -52,6 +52,8 @@ pub struct PreparedSandbox {
     /// Restricted network: outgoing TCP only to these ports.
     pub allowed_tcp_ports: Option<Vec<u16>>,
     pub limits: incog_domain::policy::ResourceLimits,
+    pub max_age: Option<std::time::Duration>,
+    pub idle_timeout: Option<std::time::Duration>,
 }
 
 pub struct ChildProcess {

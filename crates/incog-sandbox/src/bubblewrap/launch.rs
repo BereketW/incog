@@ -382,10 +382,68 @@ pub fn run_interactive(
             let _ = std::fs::write(pid_file, pid.to_string());
         }
     }
+    let watchdog = expiry_watchdog(pid, prepared.max_age, prepared.idle_timeout);
     let status = incog_process::supervise_wait(&mut child)
-        .map_err(|e| SandboxError::ExecutionFailed(e.to_string()))?;
+        .map_err(|e| SandboxError::ExecutionFailed(e.to_string()));
+    if let Some(done) = watchdog {
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    let status = status?;
     let exit_code = incog_process::exit_code(status);
     Ok((pid, exit_code))
+}
+
+/// FR-029: closes the session after `max_age`, or after `idle` without
+/// terminal input. Input time is the terminal's access time, as `w` reports it.
+fn expiry_watchdog(
+    pid: u32,
+    max_age: Option<std::time::Duration>,
+    idle: Option<std::time::Duration>,
+) -> Option<std::sync::Arc<std::sync::atomic::AtomicBool>> {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    if max_age.is_none() && idle.is_none() {
+        return None;
+    }
+    let done = std::sync::Arc::new(AtomicBool::new(false));
+    let flag = done.clone();
+    let started = std::time::Instant::now();
+    // The terminal device, so idle time keeps working if stdin is redirected later.
+    let tty = std::fs::read_link("/proc/self/fd/0")
+        .ok()
+        .filter(|p| p.starts_with("/dev/pts") || p.starts_with("/dev/tty"));
+    std::thread::spawn(move || {
+        let tick = std::time::Duration::from_secs(1);
+        while !flag.load(Ordering::Relaxed) {
+            std::thread::sleep(tick);
+            let reason = if max_age.is_some_and(|m| started.elapsed() >= m) {
+                Some("its maximum age")
+            } else if idle.is_some_and(|limit| {
+                // The kernel refreshes a terminal's times in 8 s steps; allow
+                // for that so a session is never closed early.
+                let since_input = tty
+                    .as_ref()
+                    .and_then(|t| std::fs::metadata(t).ok())
+                    .and_then(|m| m.accessed().ok())
+                    .and_then(|at| at.elapsed().ok())
+                    .map(|d| d.saturating_sub(std::time::Duration::from_secs(8)))
+                    .unwrap_or_else(|| started.elapsed());
+                since_input >= limit && started.elapsed() >= limit
+            }) {
+                Some("its idle timeout")
+            } else {
+                None
+            };
+            if let Some(reason) = reason {
+                if flag.load(Ordering::Relaxed) {
+                    return;
+                }
+                eprintln!("\r\nincog: closing the session: it reached {reason}");
+                let _ = incog_process::terminate_process_tree(pid);
+                return;
+            }
+        }
+    });
+    Some(done)
 }
 
 fn apply_profile_persistent_env(cmd: &mut Command, home: &str) {

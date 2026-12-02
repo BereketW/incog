@@ -23,6 +23,7 @@ incognito
 incog --profile personal
 incog --profile work --name build --project ~/src/app   # named, starts in that project
 incog run --profile work -- npm test
+incog --max-age 2h --idle-timeout 20m   # any session: close after 2h, or 20 min idle
 
 incog profile list
 incog profile create work --description "Day job"
@@ -148,6 +149,8 @@ version = 1                      # file format; newer files are refused, not hal
 default_policy = "private"
 default_shell = "zsh"
 cleanup_on_exit = true           # false: keep an incognito home after exit (path is printed)
+max_session_age = "8h"           # incognito sessions close after this long
+idle_timeout = "30m"             # ... or after this long without keyboard input (at least 1m)
 
 [privacy]
 show_ephemeral_disclaimer = true

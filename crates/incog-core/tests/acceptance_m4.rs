@@ -77,6 +77,8 @@ fn run_profile_markers(
             profile_name: Some(profile.into()),
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)

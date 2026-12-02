@@ -21,6 +21,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `[limits]` in policies: `max_processes`, `max_memory_mb`, `max_cpu_percent` (systemd user scope) and `max_open_files`.
 - `--preview` shows what a session would be allowed to do without starting it; `policy inspect` prints the same summary.
 - Default-deny policies with network get the resolver files (`/etc/resolv.conf`, `/etc/hosts`) explicitly.
+- Session expiry: `--max-age` and `--idle-timeout` (and `max_session_age` / `idle_timeout` in config for incognito sessions) close the session and clean up.
 - Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
 
 ## 0.1.4 — 2026-12-02

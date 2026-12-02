@@ -27,6 +27,10 @@ pub struct CreateSessionRequest {
     pub run_command: Option<Vec<String>>,
     /// Descriptive session name (FR-017), shown by `incog sessions`.
     pub name: Option<String>,
+    /// Close after this many seconds (overrides `max_session_age`).
+    pub max_age_secs: Option<u64>,
+    /// Close after this many idle seconds (overrides `idle_timeout`).
+    pub idle_timeout_secs: Option<u64>,
 }
 
 #[derive(Debug, Clone)]
@@ -107,6 +111,18 @@ impl<B: SandboxBackend> SessionService<B> {
         }
         let keep_home = request.temporary && !config.general.cleanup_on_exit;
         plan.keep_ephemeral_home = keep_home;
+        // Config expiry applies to incognito sessions; flags to any session.
+        let from_config = |v: &Option<String>| {
+            v.as_deref()
+                .filter(|_| request.temporary)
+                .and_then(|v| incog_domain::sandbox::parse_duration_secs(v).ok())
+        };
+        plan.max_age_secs = request
+            .max_age_secs
+            .or_else(|| from_config(&config.general.max_session_age));
+        plan.idle_timeout_secs = request
+            .idle_timeout_secs
+            .or_else(|| from_config(&config.general.idle_timeout));
         plan.launch_cwd = std::env::current_dir()
             .ok()
             .map(|p| p.display().to_string());

@@ -51,6 +51,8 @@ pub fn compile_policy(policy: &SecurityPolicy) -> Result<SandboxPlan, DomainErro
         ephemeral_shell_theme: false,
         masked_paths,
         keep_ephemeral_home: false,
+        max_age_secs: None,
+        idle_timeout_secs: None,
     })
 }
 

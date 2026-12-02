@@ -72,6 +72,12 @@ pub struct GeneralConfig {
     /// it for debugging; Incog prints where it is.
     #[serde(default = "default_true")]
     pub cleanup_on_exit: bool,
+    /// Incognito sessions close this long after they start (`"8h"`).
+    #[serde(default)]
+    pub max_session_age: Option<String>,
+    /// Incognito sessions close after this long without terminal input (`"30m"`).
+    #[serde(default)]
+    pub idle_timeout: Option<String>,
 }
 
 impl Default for GeneralConfig {
@@ -80,6 +86,8 @@ impl Default for GeneralConfig {
             default_policy: default_policy_name(),
             default_shell: None,
             cleanup_on_exit: true,
+            max_session_age: None,
+            idle_timeout: None,
         }
     }
 }
@@ -124,6 +132,13 @@ pub fn load_config() -> Result<IncogConfig, String> {
         &format!("config {}", path.display()),
         config.version,
     )?;
+    let invalid = |e: String| format!("invalid config {}: {e}", path.display());
+    if let Some(v) = &config.general.max_session_age {
+        incog_domain::sandbox::parse_duration_secs(v).map_err(invalid)?;
+    }
+    if let Some(v) = &config.general.idle_timeout {
+        incog_domain::sandbox::parse_idle_timeout_secs(v).map_err(invalid)?;
+    }
     Ok(config)
 }
 impl Default for PrivacyConfig {

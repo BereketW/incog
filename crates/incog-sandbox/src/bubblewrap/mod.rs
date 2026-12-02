@@ -188,6 +188,8 @@ impl SandboxBackend for BubblewrapBackend {
                 policy.allowed_tcp_ports.clone()
             },
             limits: policy.limits.clone(),
+            max_age: plan.max_age_secs.map(std::time::Duration::from_secs),
+            idle_timeout: plan.idle_timeout_secs.map(std::time::Duration::from_secs),
         })
     }
 

@@ -721,3 +721,24 @@ fn project_preset_sees_only_system_files_and_the_project() {
     success(f.run(&["--policy", "project", "run", "--", "/bin/sh", "-c", &probe]));
     assert!(f.project.join("written").exists());
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn max_age_closes_the_session_and_cleans_up() {
+    let f = Fixture::new();
+    let started = Instant::now();
+    let out = f.run(&["--max-age", "2s", "run", "--", "/bin/sleep", "30"]);
+    assert!(
+        started.elapsed() < Duration::from_secs(10),
+        "session was not closed"
+    );
+    assert!(String::from_utf8_lossy(&out.stderr).contains("maximum age"));
+    let leftovers = std::fs::read_dir(f.root.path().join("tmp"))
+        .unwrap()
+        .count();
+    assert_eq!(leftovers, 0, "temporary home left behind");
+    assert!(!f
+        .run(&["--idle-timeout", "10s", "sessions"])
+        .status
+        .success());
+}

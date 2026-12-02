@@ -44,4 +44,60 @@ pub struct SandboxPlan {
     /// Incognito with `cleanup_on_exit = false`: leave the temporary home behind.
     #[serde(default)]
     pub keep_ephemeral_home: bool,
+    /// Close the session this many seconds after it starts (FR-029).
+    #[serde(default)]
+    pub max_age_secs: Option<u64>,
+    /// Close the session after this many seconds without terminal input.
+    #[serde(default)]
+    pub idle_timeout_secs: Option<u64>,
+}
+
+/// Parses `90s`, `30m`, `2h`, `1d` (or plain seconds) into seconds.
+pub fn parse_duration_secs(text: &str) -> Result<u64, String> {
+    let t = text.trim();
+    let (num, unit) = match t.find(|c: char| !c.is_ascii_digit()) {
+        Some(i) => (&t[..i], &t[i..]),
+        None => (t, "s"),
+    };
+    let n: u64 = num
+        .parse()
+        .map_err(|_| format!("bad duration {text:?} (try 90s, 30m, 2h, 1d)"))?;
+    let mult = match unit {
+        "s" => 1,
+        "m" => 60,
+        "h" => 3600,
+        "d" => 86400,
+        _ => return Err(format!("bad duration unit in {text:?} (use s, m, h or d)")),
+    };
+    match n.checked_mul(mult) {
+        Some(0) | None => Err(format!("duration {text:?} must be positive")),
+        Some(secs) => Ok(secs),
+    }
+}
+
+/// Idle timeouts below a minute cannot be measured reliably (terminal times
+/// move in 8 s steps).
+pub fn parse_idle_timeout_secs(text: &str) -> Result<u64, String> {
+    let secs = parse_duration_secs(text)?;
+    if secs < 60 {
+        return Err(format!("idle timeout {text:?} must be at least 1m"));
+    }
+    Ok(secs)
+}
+
+#[cfg(test)]
+mod duration_tests {
+    use super::parse_duration_secs;
+
+    #[test]
+    fn durations() {
+        assert_eq!(parse_duration_secs("90s"), Ok(90));
+        assert_eq!(parse_duration_secs("30m"), Ok(1800));
+        assert_eq!(parse_duration_secs("2h"), Ok(7200));
+        assert_eq!(parse_duration_secs("1d"), Ok(86400));
+        assert_eq!(parse_duration_secs("45"), Ok(45));
+        assert!(parse_duration_secs("0m").is_err());
+        assert!(parse_duration_secs("2w").is_err());
+        assert!(parse_duration_secs("h").is_err());
+    }
 }

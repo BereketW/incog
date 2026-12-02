@@ -44,6 +44,8 @@ fn run_shell(policy: &str, temporary: bool, script: &str) -> i32 {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)

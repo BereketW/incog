@@ -75,6 +75,8 @@ sandbox_test! {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), "exit 0".into()]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -103,6 +105,8 @@ sandbox_test! {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .unwrap();
     assert_eq!(result.exit_code, 0);
@@ -127,6 +131,8 @@ sandbox_test! {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -150,6 +156,8 @@ sandbox_test! {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -183,6 +191,8 @@ sandbox_test! {
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
             name: None,
+            max_age_secs: None,
+            idle_timeout_secs: None,
         })
         .unwrap();
     assert_eq!(result.exit_code, 0, "restricted session must not read ~/.ssh");

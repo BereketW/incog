@@ -67,6 +67,14 @@ struct Cli {
     #[arg(long, global = true)]
     preview: bool,
 
+    /// Close the session after this long (90s, 30m, 2h, 1d)
+    #[arg(long, global = true, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_duration_secs)]
+    max_age: Option<u64>,
+
+    /// Close the session after this long without keyboard input (30m, 2h)
+    #[arg(long, global = true, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_idle_timeout_secs)]
+    idle_timeout: Option<u64>,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -931,6 +939,8 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
         profile_name: cli.profile.clone(),
         run_command,
         name: cli.name.clone(),
+        max_age_secs: cli.max_age,
+        idle_timeout_secs: cli.idle_timeout,
     };
 
     let (kind, label) = match cli.profile.as_deref() {
