@@ -36,6 +36,7 @@ impl DoctorReport {
             check_unprivileged_userns(),
             check_unshare_mount(),
             check_landlock(),
+            check_host_socket_scope(),
             check_seccomp(),
         ];
         Self { checks }
@@ -57,6 +58,31 @@ fn check_landlock() -> Check {
             name: "landlock",
             status: CheckStatus::Warn,
             detail: "Landlock not available; filesystem isolation relies on mount namespaces"
+                .into(),
+        },
+    }
+}
+
+/// Landlock ABI 6 scopes abstract unix sockets and signals. Without it, sessions
+/// that share the host network (private, standard, ephemeral) can reach host
+/// abstract sockets such as a terminal's remote-control socket.
+fn check_host_socket_scope() -> Check {
+    scope_check(landlock::abi_version())
+}
+
+fn scope_check(abi: Option<u32>) -> Check {
+    match abi {
+        Some(v) if v >= 6 => Check {
+            name: "host_socket_isolation",
+            status: CheckStatus::Ok,
+            detail: "sessions cannot reach host abstract sockets or signal host processes (Landlock scopes)".into(),
+        },
+        _ => Check {
+            name: "host_socket_isolation",
+            status: CheckStatus::Warn,
+            detail: "kernel lacks Landlock scopes (Linux 6.12+): sessions without their own network \
+                     can reach host abstract sockets (e.g. kitty remote control, X11). \
+                     Use `--policy restricted` for untrusted code."
                 .into(),
         },
     }
@@ -203,4 +229,16 @@ fn unshare_probe(args: &[&str]) -> bool {
         .status()
         .map(|s| s.success())
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod scope_tests {
+    use super::*;
+
+    #[test]
+    fn scope_check_warns_below_abi_6() {
+        assert!(scope_check(Some(8)).status == CheckStatus::Ok);
+        assert!(scope_check(Some(5)).status == CheckStatus::Warn);
+        assert!(scope_check(None).status == CheckStatus::Warn);
+    }
 }

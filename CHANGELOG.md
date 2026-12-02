@@ -1,0 +1,40 @@
+# Changelog
+
+All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## Unreleased
+
+### Security
+- Sessions get a minimal private `/dev` (`bwrap --dev`) instead of the host's: no host `/dev/shm`, no other terminals' `/dev/pts`, no raw devices. GPU devices (`/dev/dri`, `/dev/nvidia*`) are no longer visible inside sessions.
+
+### Added
+- `incog doctor` reports `host_socket_isolation` (Landlock scopes, Linux 6.12+).
+- Panel (tray) icon: `incog tray`.
+- `SECURITY.md` and GitHub private vulnerability reporting.
+
+## 0.1.3 — 2026-12-02
+
+Includes 0.1.1 and 0.1.2, which were not published separately.
+
+### Security
+- Sandboxes that share the host network could connect to host abstract unix sockets (e.g. kitty remote control) and type into host terminals. Landlock now scopes abstract sockets and signals (Linux 6.12+).
+- `incog close` / `recover` now terminate sandboxes (previously no-ops).
+- Host `~/.codex` (including `auth.json`) is no longer mounted into sessions; tool mounts are narrow.
+- Bare `incog` uses a temporary home; only `--policy standard` exposes the real home.
+- Landlock / seccomp fail closed under `restricted`; the TIOCSTI guard cannot be bypassed with high ioctl bits.
+
+### Added
+- Session indicator: tab title, prompt badges (zsh, bash, fish), start banner with the Incog mark.
+- kitty: logo, tab colour and background tint while a session runs.
+- `--window`: new terminal window with the Incog icon in the dock.
+- `incog pick` (Ctrl+Alt+I), `incog desktop install`.
+- Per-profile SSH agent (`--ssh-agent`); job control in interactive sessions.
+- `[shell] incognito_theme`: host Oh My Zsh theme in incognito without the host `.zshrc`.
+- Prebuilt x86_64 / aarch64 releases, `.deb`, one-line installer.
+
+### Fixed
+- Oh My Zsh / Powerlevel10k in copied-shell profiles only worked in the first session; `~/.p10k.zsh` now shared (no configuration wizard).
+
+## 0.1.0 — 2026-12-01
+
+Initial public beta. Affected by the security issues fixed in 0.1.3.

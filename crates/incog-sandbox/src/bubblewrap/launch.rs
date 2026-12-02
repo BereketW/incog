@@ -86,8 +86,7 @@ pub fn bubblewrap_smoke() -> Result<(), String> {
         .arg("--new-session")
         .arg("--proc")
         .arg("/proc")
-        .arg("--dev-bind")
-        .arg("/dev")
+        .arg("--dev")
         .arg("/dev")
         .arg("--tmpfs")
         .arg("/tmp");
@@ -479,7 +478,9 @@ fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox, new_session: bo
     }
 
     cmd.arg("--proc").arg("/proc");
-    cmd.arg("--dev-bind").arg("/dev").arg("/dev");
+    // Minimal private /dev (null, zero, random, tty, own devpts and /dev/shm), not
+    // the host's: no host /dev/shm, other terminals' /dev/pts, or raw devices.
+    cmd.arg("--dev").arg("/dev");
     cmd.arg("--tmpfs").arg("/tmp");
 
     if !prepared.filesystem_default_deny {

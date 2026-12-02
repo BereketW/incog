@@ -1,7 +1,7 @@
 Source: incog
 Section: utils
 Priority: optional
-Maintainer: Incog Contributors <incog@example.com>
+Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
                cargo,
                rustc,
