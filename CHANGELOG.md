@@ -9,6 +9,10 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Incog's data dir, profile homes, locks and runtime files are owner-only (`0700`, database `0600`); existing installs are tightened on the next run.
 - Incognito sessions leave no row in the session history once cleaned up.
 
+### Fixed
+- Sessions failed to start on Debian 12 (`bwrap: Can't create file at /lib64/ld-linux-x86-64.so.2`): the dynamic linker there is an absolute symlink, which bwrap cannot bind over. Linker paths that are symlinks are no longer bound separately.
+- zsh profile sessions kept no history (zsh's `SAVEHIST` defaults to 0) and pointed `HISTFILE` at `.bash_history`. zsh now uses `.zsh_history` with `SAVEHIST=5000`.
+
 ### Changed
 - Supervisor PID files live in `$XDG_RUNTIME_DIR/incog` (falling back to the data dir); the tray lock and kitty logo use an owner-only runtime dir that refuses symlinks or other owners, instead of a shared `/tmp/incog`.
 - Profile environment entries are validated: shell variable names only, and Incog-managed names (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) are rejected. A profile that sets one of these no longer loads until the entry is removed.
@@ -21,7 +25,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Completion scripts in the release tarball, `.deb` and AUR package.
 - Credentials from secret managers: `incog profile credential add PROFILE NAME --env VAR -- COMMAND` runs the command at session start and passes the secret only through that session's environment (FR-044, FR-046).
 - RPM packaging (`packaging/rpm/incog.spec`, `scripts/build-rpm.sh`).
-- Docs: generated CLI reference (`docs/user/cli.md`), troubleshooting guide, `CONTRIBUTING.md`.
+- Docs: generated CLI reference (`docs/user/cli.md`), shell/distro compatibility, troubleshooting guide, `CONTRIBUTING.md`.
 - Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).
 - `project` policy preset: only system files (read-only) and the project directory (writable), with network.
 - Restricted network: `[network] mode = "restricted"` with `allow_tcp_ports` (Landlock, Linux 6.7+; fails closed).

@@ -252,7 +252,7 @@ pub fn run_interactive(
     if prepared.ephemeral {
         apply_ephemeral_privacy_env(&mut cmd, &home);
     } else if prepared.persistent_profile {
-        apply_profile_persistent_env(&mut cmd, &home);
+        apply_profile_persistent_env(&mut cmd, &home, &command.program);
     }
 
     if !prepared.ephemeral {
@@ -443,9 +443,21 @@ fn expiry_watchdog(
     Some(done)
 }
 
-fn apply_profile_persistent_env(cmd: &mut Command, home: &str) {
-    let hist = format!("{home}/.bash_history");
-    cmd.arg("--setenv").arg("HISTFILE").arg(hist);
+/// History file for a profile shell. zsh gets its own file and SAVEHIST
+/// (its default is 0, which saves nothing); sharing `.bash_history` would
+/// also mix zsh's `: time:0;cmd` lines into bash's history.
+fn profile_history_file(home: &str, shell: &str) -> String {
+    match Path::new(shell).file_name().and_then(|n| n.to_str()) {
+        Some("zsh") => format!("{home}/.zsh_history"),
+        _ => format!("{home}/.bash_history"),
+    }
+}
+
+fn apply_profile_persistent_env(cmd: &mut Command, home: &str, shell: &str) {
+    cmd.arg("--setenv")
+        .arg("HISTFILE")
+        .arg(profile_history_file(home, shell));
+    cmd.arg("--setenv").arg("SAVEHIST").arg("5000");
     cmd.arg("--setenv")
         .arg("fish_history")
         .arg(format!("{home}/.local/share/fish/fish_history"));
@@ -686,15 +698,51 @@ fn bind_dynamic_linker_deps(cmd: &mut Command) {
         "/lib/ld-linux-x86-64.so.2",
     ];
     for path in LINKER_CANDIDATES {
-        ro_bind_if_exists(cmd, path);
+        // On Debian 12 `/lib64/ld-linux-x86-64.so.2` is an absolute symlink.
+        // When `/lib64` is already bound, bwrap resolves it against its setup
+        // root, where the target does not exist, and fails ("Can't create
+        // file"). The real file is reachable through the library dirs.
+        if linker_bind_needed(Path::new(path)) {
+            ro_bind_if_exists(cmd, path);
+        }
     }
     ro_bind_if_exists(cmd, "/lib/x86_64-linux-gnu");
     ro_bind_if_exists(cmd, "/usr/lib/x86_64-linux-gnu");
     ro_bind_if_exists(cmd, "/lib64");
 }
 
+fn linker_bind_needed(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| !m.file_type().is_symlink())
+}
+
 fn ro_bind_if_exists(cmd: &mut Command, path: &str) {
     if Path::new(path).exists() {
         cmd.arg("--ro-bind").arg(path).arg(path);
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::{linker_bind_needed, profile_history_file};
+
+    #[test]
+    fn symlinked_linker_paths_are_not_bound() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let real = dir.path().join("ld.so");
+        std::fs::write(&real, "").unwrap();
+        let link = dir.path().join("abs-link");
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        assert!(linker_bind_needed(&real));
+        assert!(!linker_bind_needed(&link));
+        assert!(!linker_bind_needed(&dir.path().join("missing")));
+    }
+
+    #[test]
+    fn zsh_and_bash_profile_history_are_separate() {
+        assert_eq!(
+            profile_history_file("/h", "/usr/bin/zsh"),
+            "/h/.zsh_history"
+        );
+        assert_eq!(profile_history_file("/h", "/bin/bash"), "/h/.bash_history");
     }
 }

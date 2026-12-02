@@ -1,49 +1,56 @@
-# Compatibility matrix
+# Compatibility
 
-Last reviewed: December 2026 · Incog 0.1.0
+What Incog does for each shell and where that has been checked. "Checked" means a session was started in a pseudo-terminal and the behaviour below observed; "expected" means the code path exists but has not been run on that combination.
+
+## Shells
+
+| | bash | zsh | fish | other (`sh`, `dash`, ...) |
+|---|---|---|---|---|
+| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | expected (`fish_history=""`) | no history to begin with |
+| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | expected (`~/.local/share/fish/fish_history`) | n/a |
+| Profile rc template | `.bashrc` | `.zshrc` | `config.fish` | none; runs as given |
+| `import-shell-config` (copy host rc) | yes | yes, incl. Oh My Zsh / Powerlevel10k | yes | no |
+| Session indicator in the prompt | yes | yes | yes | `INCOG_*` variables only |
+| `Ctrl+Alt+I` picker helper | yes | yes | yes | no |
+
+`incog doctor` lists which of these shells are installed. Any other executable works with `--shell` or `incog run`; Incog only adjusts history and prompt for the three above.
+
+## Distributions
+
+Release binaries are built on Ubuntu 22.04 (glibc 2.35, libseccomp linked statically) and need `bubblewrap` and unprivileged user namespaces.
+
+| | Package | Notes |
+|---|---|---|
+| Ubuntu 22.04+, Debian 12+ | `.deb`, `install.sh` | Ubuntu 24.04+: use the distro `bubblewrap` (AppArmor allows it) |
+| Fedora, RHEL 9 clones | RPM (`scripts/build-rpm.sh`), `install.sh` | |
+| Arch Linux | AUR `incog-bin`, `install.sh` | |
+
+Landlock needs Linux 5.13+ (6.7+ for restricted network). `incog doctor` reports what the running kernel supports.
+
+## Terminals
+
+Sessions run in any terminal. `--window` opens a new window with the Incog icon in kitty, WezTerm, foot and Alacritty, and falls back to GNOME Terminal, Konsole or `x-terminal-emulator` with the terminal's own icon.
 
 ## Runtime requirements
 
 | Requirement | Notes |
-|-------------|--------|
-| OS | Linux (glibc); x86_64 tested |
-| Bubblewrap | **Required** — `bwrap` on `PATH` |
+|---|---|
+| OS | Linux (glibc); x86_64 and aarch64 release builds |
+| Bubblewrap | Required, `bwrap` on `PATH` |
 | User namespaces | Required for unprivileged `bwrap`; check `incog doctor` |
-| `incog-exec` | Sibling of `incog` on `PATH` or `INCOG_EXEC` |
-
-## Distributions (expected)
-
-| Distro | Bwrap | User NS | Notes |
-|--------|-------|---------|--------|
-| Ubuntu 22.04+ | apt `bubblewrap` | usually yes | systemd-resolved: DNS bind under `/run/systemd/resolve` |
-| Debian 12+ | apt | usually yes | Same DNS note |
-| Fedora 39+ | dnf | yes | |
-| Arch | pacman | yes | |
-
-CI runs on **ubuntu-latest** with `apt install bubblewrap`.
+| `incog-exec` | Next to `incog` on `PATH`, or set `INCOG_EXEC` |
 
 ## Optional kernel features
 
 | Feature | Used when | If missing |
-|---------|-----------|------------|
+|---|---|---|
 | Landlock | `restricted` policy (`landlock = "required"`) | Session rejected; best-effort custom policies warn |
+| Landlock network (ABI 4, Linux 6.7+) | `[network] mode = "restricted"` | Session rejected |
 | seccomp | `restricted` (`seccomp = "required"`) | Session rejected; best-effort custom policies warn |
-| Network namespace | `network.mode = disabled` | Enforced via `bwrap --unshare-net` |
-
-Run `incog doctor` for Landlock ABI and seccomp probes.
-
-## Sandboxed acceptance tests
-
-Integration tests in `crates/incog-core/tests/acceptance_*.rs` are `#[ignore]` by default. On CI and capable hosts:
-
-```bash
-cargo test -p incog-core --test acceptance_m1_m3 -- --include-ignored --test-threads=1
-```
-
-Hosts without user namespaces: unit tests pass; acceptance tests skip or fail smoke.
+| systemd user session | `[limits]` processes, memory, CPU | Session rejected (`max_open_files` works without it) |
 
 ## Not supported
 
-- macOS / Windows (no Bubblewrap)
-- Running only `incog-exec` by hand for daily use
-- `sudo incog` (breaks PATH and helpers)
+- macOS and Windows (no Bubblewrap).
+- Running `incog-exec` by hand for daily use.
+- `sudo incog` (breaks `PATH` and helpers).

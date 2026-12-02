@@ -59,6 +59,7 @@ Prefer to read the installer first, or build from source? See [docs/user/install
 | [User guide](docs/user/guide.md) | Day-to-day usage |
 | [CLI reference](docs/user/cli.md) | Every command and flag |
 | [Troubleshooting](docs/user/troubleshooting.md) | Errors and fixes |
+| [Compatibility](docs/user/compatibility.md) | Shells, distributions, terminals |
 | [Contributing](CONTRIBUTING.md) | Build, test, rules for changes |
 | [Install](docs/user/install.md) | `cargo install`, PATH, shell setup |
 | [Compatibility](docs/user/compatibility.md) | Distros, kernel, namespaces |
