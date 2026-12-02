@@ -28,6 +28,9 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Git signing in profiles: `--git-signing-key`, `--git-signing-format`, `--sign-commits` (SSH signing works through the forwarded agent).
 - `incog profile tool add|remove|list`: keep a CLI tool's config inside the profile home via an env var.
 - `incog profile env <name>`: the environment a profile session gets, secrets redacted.
+- Errors show a diagnostic id (`error[E-...]`), the failed operation and a suggested action.
+- `--debug` (debug logging with a disclosure notice) and `INCOG_LOG_FORMAT=json` (structured `session.start` / `session.end` events).
+- `incog doctor` lists installed shells and checks restricted-network and resource-limit support.
 - Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
 
 ## 0.1.4 — 2026-12-02

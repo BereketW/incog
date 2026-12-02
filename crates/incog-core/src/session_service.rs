@@ -223,6 +223,14 @@ impl<B: SandboxBackend> SessionService<B> {
         })?;
 
         let prepared_home = prepared.home.clone();
+        tracing::info!(
+            event = "session.start",
+            session_id = %session.id,
+            kind = session_type_label(session.session_type, request.profile_name.as_deref()),
+            policy = %request.policy_name,
+            profile = request.profile_name.as_deref().unwrap_or(""),
+            temporary = request.temporary,
+        );
         let execution = self.backend.execute(prepared, command);
         let cleanup = if let Some(home) = ephemeral_home.filter(|_| !keep_home) {
             let path = PathBuf::from(home);
@@ -253,6 +261,14 @@ impl<B: SandboxBackend> SessionService<B> {
             SessionLifecycleState::Completed
         };
         SessionManager::transition(&mut session, state)?;
+        tracing::info!(
+            event = "session.end",
+            session_id = %session.id,
+            state = ?state,
+            exit_code = execution.as_ref().map(|c| c.exit_code).unwrap_or(-1),
+            cleanup_ok = cleanup.is_ok(),
+            home_kept = keep_home,
+        );
         if keep_home {
             store.mark_completed(&session.id.to_string(), state)?;
             eprintln!(

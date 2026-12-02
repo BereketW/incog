@@ -11,7 +11,7 @@ pub mod sessions;
 
 pub use close::{close_all_sessions, close_session, resolve_supervisor_pid};
 pub use doctor::{print_doctor, run_doctor};
-pub use error::{die as die_error, CoreError};
+pub use error::{die as die_error, set_operation, CoreError};
 pub use incog_profile::ProfileUpdate;
 pub use integrations::{
     import_claude_workspace_to_profile, inspect_tool, list_host_integrations,

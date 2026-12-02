@@ -183,6 +183,18 @@ environment = "allowlist"        # the only supported value
 
 Profile files (`~/.config/incog/profiles/*.toml`) and policy files carry the same `version` key. Files without it are version 1.
 
+## Diagnostics
+
+Errors name a diagnostic id, the operation that failed and a safe next step:
+
+```
+error[E-PROFILE-NOT-FOUND]: profile not found: wrok
+  operation: start session
+  try: list profiles with `incog profile list`
+```
+
+`incog --debug ...` logs debug detail to stderr for that run (secret-looking values redacted, nothing written to disk). `INCOG_LOG_FORMAT=json` prints structured events (`session.start`, `session.end`) as JSON lines; `RUST_LOG` sets the level. `incog doctor` also lists installed shells and whether restricted networks and resource limits are available.
+
 ## Recovery
 
 After a crash or killed sandbox:

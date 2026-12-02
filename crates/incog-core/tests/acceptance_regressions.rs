@@ -742,3 +742,41 @@ fn max_age_closes_the_session_and_cleans_up() {
         .status
         .success());
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn errors_carry_id_operation_and_hint_and_json_events_are_emitted() {
+    let f = Fixture::new();
+    let out = f.run(&["close", "deadbeef"]);
+    let err = String::from_utf8_lossy(&out.stderr);
+    assert!(err.contains("error[E-SESSION-NOT-FOUND]"), "{err}");
+    assert!(err.contains("operation: close session"), "{err}");
+    assert!(err.contains("try: "), "{err}");
+
+    let out = f
+        .command()
+        .env("INCOG_LOG_FORMAT", "json")
+        .args(["run", "--", "/bin/true"])
+        .output()
+        .unwrap();
+    let events: Vec<String> = String::from_utf8_lossy(&out.stderr)
+        .lines()
+        .filter(|l| l.starts_with('{'))
+        .map(String::from)
+        .collect();
+    assert!(
+        events
+            .iter()
+            .any(|e| e.contains("\"event\":\"session.start\"")),
+        "{events:?}"
+    );
+    assert!(
+        events
+            .iter()
+            .any(|e| e.contains("\"event\":\"session.end\"")),
+        "{events:?}"
+    );
+    // Plain runs stay quiet.
+    let out = f.run(&["run", "--", "/bin/true"]);
+    assert!(!String::from_utf8_lossy(&out.stderr).contains("session.start"));
+}

@@ -70,8 +70,105 @@ impl CoreError {
     }
 }
 
-/// Print a redacted error and exit with a stable code.
+static OPERATION: std::sync::Mutex<Option<&'static str>> = std::sync::Mutex::new(None);
+
+/// Names what the CLI is doing, so an error can say which operation failed.
+pub fn set_operation(name: &'static str) {
+    if let Ok(mut op) = OPERATION.lock() {
+        *op = Some(name);
+    }
+}
+
+pub fn current_operation() -> Option<&'static str> {
+    OPERATION.lock().ok().and_then(|op| *op)
+}
+
+impl CoreError {
+    /// Stable diagnostic id and a safe suggested action (SRS 15).
+    pub fn diagnostic(&self) -> (&'static str, &'static str) {
+        use incog_domain::DomainError as D;
+        use incog_sandbox::SandboxError as S;
+        match self {
+            CoreError::InvalidRequest(msg) if msg.starts_with("session not found") => (
+                "E-SESSION-NOT-FOUND",
+                "list sessions with `incog sessions` (or `--all` for ended ones)",
+            ),
+            CoreError::InvalidRequest(msg) if msg.contains("is not running") => (
+                "E-SESSION-ENDED",
+                "the session already ended; `incog inspect <id>` shows its details",
+            ),
+            CoreError::InvalidRequest(_) => ("E-REQUEST", "check the command with `incog --help`"),
+            CoreError::Domain(D::PolicyValidation(_)) => (
+                "E-POLICY-INVALID",
+                "fix the policy file; `incog policy validate <name>` checks it",
+            ),
+            CoreError::Domain(D::AmbiguousPolicy(_)) => (
+                "E-POLICY-AMBIGUOUS",
+                "remove the overlapping allow/deny rules from the policy",
+            ),
+            CoreError::Domain(D::CapabilityUnavailable(_)) => (
+                "E-KERNEL-CAPABILITY",
+                "run `incog doctor`; use a policy that does not require this feature",
+            ),
+            CoreError::Domain(D::InvalidSessionTransition { .. }) | CoreError::Session(_) => {
+                ("E-SESSION-STATE", "run `incog recover`, then try again")
+            }
+            CoreError::Sandbox(S::BackendUnavailable(_)) => (
+                "E-SANDBOX-UNAVAILABLE",
+                "run `incog doctor` and install or enable what it reports missing",
+            ),
+            CoreError::Sandbox(S::ValidationFailed(_)) => {
+                ("E-SANDBOX-PLAN", "check the policy with `incog policy inspect <name>`")
+            }
+            CoreError::Sandbox(S::InitializationFailed(_)) => (
+                "E-SANDBOX-INIT",
+                "run `incog doctor`; check free space and permissions under ~/.local/share/incog",
+            ),
+            CoreError::Sandbox(S::ExecutionFailed(_)) => (
+                "E-LAUNCH",
+                "check that the command exists inside the session; `incog doctor` checks the sandbox",
+            ),
+            CoreError::Shell(_) => (
+                "E-SHELL",
+                "pass a supported shell with --shell (zsh, bash or fish); `incog doctor` lists them",
+            ),
+            CoreError::Storage(_) => (
+                "E-STORAGE",
+                "check ~/.local/share/incog is writable; `incog recover` repairs stale sessions",
+            ),
+            CoreError::Cleanup(_) => (
+                "E-CLEANUP",
+                "run `incog recover` to finish cleanup of leftover temporary homes",
+            ),
+            CoreError::Process(_) => ("E-PROCESS", "run `incog sessions`, then `incog close <id>`"),
+            CoreError::Profile(incog_profile::ProfileError::NotFound(_)) => {
+                ("E-PROFILE-NOT-FOUND", "list profiles with `incog profile list`")
+            }
+            CoreError::Profile(_) => (
+                "E-PROFILE",
+                "fix the profile with `incog profile edit <name>` (it validates on save)",
+            ),
+            CoreError::ProfileLock(_) => (
+                "E-PROFILE-LOCKED",
+                "the profile is in use by another session; close it with `incog close`",
+            ),
+            CoreError::Credential(_) => (
+                "E-CREDENTIAL",
+                "check the reference with `incog profile credential list <profile>`",
+            ),
+        }
+    }
+}
+
+/// Print a redacted error with its diagnostic id, the failed operation and a
+/// suggested action, then exit with a stable code.
 pub fn die(err: CoreError) -> ! {
-    eprintln!("error: {}", err.display_redacted());
+    let (id, hint) = err.diagnostic();
+    eprintln!("error[{id}]: {}", err.display_redacted());
+    if let Some(op) = current_operation() {
+        eprintln!("  operation: {op}");
+    }
+    eprintln!("  try: {hint}");
+    tracing::debug!(event = "error", id, exit_code = err.exit_code());
     std::process::exit(err.exit_code());
 }

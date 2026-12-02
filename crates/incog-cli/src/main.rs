@@ -67,6 +67,10 @@ struct Cli {
     #[arg(long, global = true)]
     preview: bool,
 
+    /// Debug logging to stderr for this run (secrets redacted, nothing saved)
+    #[arg(long, global = true)]
+    debug: bool,
+
     /// Close the session after this long (90s, 30m, 2h, 1d)
     #[arg(long, global = true, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_duration_secs)]
     max_age: Option<u64>,
@@ -388,22 +392,65 @@ fn die_core(err: CoreError) -> ! {
 }
 
 fn die_usage(msg: &str) -> ! {
-    eprintln!("error: {}", redact_text(msg));
+    eprintln!("error[E-USAGE]: {}", redact_text(msg));
+    eprintln!("  try: `incog --help`");
     std::process::exit(ExitCode::Usage.as_i32());
 }
 
 fn die_policy(msg: &str) -> ! {
-    eprintln!("error: {}", redact_text(msg));
+    eprintln!("error[E-POLICY-INVALID]: {}", redact_text(msg));
+    eprintln!("  try: `incog policy list`, then `incog policy validate <name>`");
     std::process::exit(ExitCode::Policy.as_i32());
 }
 
-fn main() {
-    tracing_subscriber::fmt()
-        .with_writer(diagnostics::RedactingStderr)
-        .with_env_filter(tracing_subscriber::EnvFilter::from_default_env())
-        .init();
+const DEBUG_DISCLOSURE: &str = "incog: debug logging on (stderr only, nothing is written to disk). \
+It shows commands, paths, policy and sandbox decisions; values that look like secrets are redacted.";
 
+/// FR-101/105: `INCOG_LOG_FORMAT=json` emits structured events; `--debug` or
+/// `RUST_LOG` raise the level. Every line goes through the redacting writer.
+fn init_logging(debug: bool) {
+    let filter = if debug {
+        tracing_subscriber::EnvFilter::new("debug")
+    } else {
+        let json = std::env::var("INCOG_LOG_FORMAT").as_deref() == Ok("json");
+        tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+            tracing_subscriber::EnvFilter::new(if json { "info" } else { "error" })
+        })
+    };
+    if debug {
+        eprintln!("{DEBUG_DISCLOSURE}");
+    }
+    let builder = tracing_subscriber::fmt()
+        .with_writer(diagnostics::RedactingStderr)
+        .with_ansi(std::io::IsTerminal::is_terminal(&std::io::stderr()))
+        .with_env_filter(filter);
+    if std::env::var("INCOG_LOG_FORMAT").as_deref() == Ok("json") {
+        builder.json().with_current_span(false).init();
+    } else {
+        builder.init();
+    }
+}
+
+fn operation_name(cmd: Option<&Commands>) -> &'static str {
+    match cmd {
+        None => "start session",
+        Some(Commands::Run { .. }) => "run command in session",
+        Some(Commands::Sessions { .. }) => "list sessions",
+        Some(Commands::Close { .. }) => "close session",
+        Some(Commands::Inspect { .. }) => "inspect session",
+        Some(Commands::Profile { .. }) => "manage profile",
+        Some(Commands::Policy { .. }) => "inspect policy",
+        Some(Commands::Recover) => "recover sessions",
+        Some(Commands::Doctor) => "diagnose system",
+        Some(Commands::Integrations { .. }) => "manage integrations",
+        Some(_) => "incog",
+    }
+}
+
+fn main() {
     let cli = Cli::parse();
+    init_logging(cli.debug);
+    incog_core::set_operation(operation_name(cli.command.as_ref()));
     if cli.window {
         open_in_window();
     }

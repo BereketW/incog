@@ -37,13 +37,84 @@ impl DoctorReport {
             check_unshare_mount(),
             check_landlock(),
             check_host_socket_scope(),
+            check_network_rules(),
             check_seccomp(),
+            check_shells(),
+            check_systemd_scope(),
         ];
         Self { checks }
     }
 
     pub fn has_failures(&self) -> bool {
         self.checks.iter().any(|c| c.status == CheckStatus::Fail)
+    }
+}
+
+fn on_path(bin: &str) -> Option<std::path::PathBuf> {
+    let paths = std::env::var_os("PATH")?;
+    std::env::split_paths(&paths)
+        .map(|d| d.join(bin))
+        .find(|p| p.is_file())
+}
+
+/// FR-074: which supported shells are installed.
+fn check_shells() -> Check {
+    let found: Vec<String> = ["zsh", "bash", "fish"]
+        .into_iter()
+        .filter_map(|s| on_path(s).map(|p| format!("{s} ({})", p.display())))
+        .collect();
+    if found.is_empty() {
+        Check {
+            name: "shells",
+            status: CheckStatus::Warn,
+            detail: "none of zsh, bash or fish found; pass --shell".into(),
+        }
+    } else {
+        Check {
+            name: "shells",
+            status: CheckStatus::Ok,
+            detail: found.join(", "),
+        }
+    }
+}
+
+/// `[network] mode = "restricted"` needs Landlock network rules (ABI 4).
+fn check_network_rules() -> Check {
+    let abi = landlock::abi_version().unwrap_or(0);
+    Check {
+        name: "restricted_network",
+        status: if abi >= 4 {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        detail: if abi >= 4 {
+            "Landlock network rules available (policy mode = \"restricted\")".into()
+        } else {
+            format!(
+                "Landlock ABI {abi} < 4 (Linux 6.7+): restricted-network policies will not start"
+            )
+        },
+    }
+}
+
+/// `[limits]` on processes, memory and CPU need a systemd user session.
+fn check_systemd_scope() -> Check {
+    let bus = std::env::var_os("DBUS_SESSION_BUS_ADDRESS").is_some()
+        || std::env::var_os("XDG_RUNTIME_DIR").is_some_and(|d| Path::new(&d).join("bus").exists());
+    let ok = on_path("systemd-run").is_some() && bus;
+    Check {
+        name: "resource_limits",
+        status: if ok {
+            CheckStatus::Ok
+        } else {
+            CheckStatus::Warn
+        },
+        detail: if ok {
+            "systemd user scope available for [limits]".into()
+        } else {
+            "no systemd user session: [limits] on processes/memory/CPU unavailable (max_open_files still works)".into()
+        },
     }
 }
 
