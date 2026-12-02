@@ -1,0 +1,24 @@
+# Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
+pkgname=incog-bin
+pkgver=0.1.4
+pkgrel=1
+pkgdesc="Private and per-identity terminal sessions (Bubblewrap, Landlock, seccomp)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/BereketW/incog"
+license=('Apache-2.0 OR MIT')
+depends=('bubblewrap' 'glibc')
+provides=('incog')
+conflicts=('incog')
+source_x86_64=("$url/releases/download/v$pkgver/incog-x86_64-unknown-linux-gnu.tar.gz")
+source_aarch64=("$url/releases/download/v$pkgver/incog-aarch64-unknown-linux-gnu.tar.gz")
+sha256sums_x86_64=('894dbf85be1d89211f32d11153f492af5ce01497d370175185c2a19d8ac68946')
+sha256sums_aarch64=('6ee87273c41f7f64325b0aeecc94192b3a4275abef06bdc21126606fdb3e5f15')
+
+package() {
+  cd "incog-${CARCH}-unknown-linux-gnu"
+  install -Dm755 bin/incog bin/incog-exec -t "$pkgdir/usr/bin/"
+  install -dm755 "$pkgdir/usr/share/incog"
+  cp -R share/incog/policies share/incog/integrations "$pkgdir/usr/share/incog/"
+  install -Dm644 share/doc/incog/LICENSE-APACHE share/doc/incog/LICENSE-MIT -t "$pkgdir/usr/share/licenses/$pkgname/"
+  install -Dm644 share/doc/incog/README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}
