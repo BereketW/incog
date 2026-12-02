@@ -1,10 +1,33 @@
+<p align="center"><img src="assets/incog-128.png" width="96" alt="Incog"></p>
+
 # Incog
 
-Linux CLI for **Bubblewrap**-backed shell and command isolation: ephemeral **incognito** sessions, named **profiles**, and TOML **policies**.
+**Private and per-identity terminal sessions on Linux, in the terminal you already use.**
 
-**Status:** 0.1.3 public beta (Milestones 1–6 MVP complete).
+- `incognito`: a shell with a throwaway home. History, caches, logins and tool state disappear when you exit.
+- `incog-profile work`: a shell with the *work* identity: its own git name and email, Claude Code and Codex logins, SSH agent choice and shell setup, kept apart from *personal*.
+- `incog --policy restricted run -- ./script.sh`: run code you don't trust with no network, Landlock and seccomp.
 
-Bare `incog` uses a temporary home. `--policy standard` explicitly opts into your real home; `restricted` requires working Landlock and seccomp.
+Sessions are [Bubblewrap](https://github.com/containers/bubblewrap) sandboxes, hardened with Landlock and seccomp. No root, no daemon, no containers to build.
+
+**Website:** https://tigattech.com/incog/ · **Status:** public beta. See the [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
+
+## Why Incog?
+
+Linux already has ways to separate things. Incog is for the gap between them: *quick, per-identity shells for everyday development*.
+
+| You want | Separate Linux user | Firejail | Distrobox / toolbox | Env vars / direnv | **Incog** |
+|---|---|---|---|---|---|
+| Throwaway shell, gone on exit | manual | partly | no | no | **yes, one command** |
+| Separate git / Claude / Codex / SSH identities | yes | manual profiles | per container | fragile | **built in** |
+| Your files and project dir available | awkward | yes | yes | yes | **yes** |
+| Stays in your terminal, your theme and keys | new login | yes | yes | yes | **yes, with a badge** |
+| Untrusted code without network | no | yes | no | no | **`restricted` policy** |
+| Root or setuid needed | to create | setuid binary | no | no | **no** |
+
+Where the others are stronger, use them: a **separate user or VM** isolates more completely (Incog shares your kernel and, outside `restricted`, your network). **Firejail** has hundreds of ready-made profiles for desktop apps; Incog is for terminals. **Distrobox** gives you another distro's userland.
+
+What Incog does not protect against is in the [threat model](docs/user/threat-model.md).
 
 ## Quick start
 

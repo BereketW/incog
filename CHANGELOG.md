@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.4 — 2026-12-02
 
 ### Security
 - Sessions get a minimal private `/dev` (`bwrap --dev`) instead of the host's: no host `/dev/shm`, no other terminals' `/dev/pts`, no raw devices. GPU devices (`/dev/dri`, `/dev/nvidia*`) are no longer visible inside sessions.
@@ -11,6 +11,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - `incog doctor` reports `host_socket_isolation` (Landlock scopes, Linux 6.12+).
 - Panel (tray) icon: `incog tray`.
 - `SECURITY.md` and GitHub private vulnerability reporting.
+- Website (`site/`, GitHub Pages) with a live terminal demo; README "Why Incog?" comparison.
 
 ## 0.1.3 — 2026-12-02
 

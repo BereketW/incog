@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Incog: private and per-identity terminal sessions for Linux</title>
+<meta name="description" content="Incognito shells and separate work/personal identities (git, Claude Code, Codex, SSH) in the terminal you already use. Bubblewrap, Landlock and seccomp. No root.">
+<meta property="og:title" content="Incog">
+<meta property="og:description" content="Private and per-identity terminal sessions for Linux.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23111214'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23fff'%3E%3Cpath%20d=%27M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work-grade product page for developers
+   IDEA a precision instrument: the terminal is the dial, orange is the pointer that says "you are inside"
+   PICTURE the live terminal acting out incognito, a work profile and the Ctrl+Alt+I menu
+   COLOUR aluminium ground, black, orange pointer, one blue for profiles
+   TYPE Geist + Geist Mono
+   LAYOUT title and install left, terminal right on a laptop; stacked title, install, terminal on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#111214);--panel:light-dark(#fff,#1b1d20);--ink:light-dark(#111214,#ececee);--mute:light-dark(#585c63,#9ca0a8);--line:light-dark(#cfd1d5,#2c2f34);--hot:#ff8700;--blue:#2f7cf6;--term:#0c0d0f;--tink:#dcdee3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Geist,system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+code,pre,kbd{font-family:"Geist Mono",ui-monospace,monospace}
+.band{padding-block:clamp(36px,5vw,72px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+nav{display:flex;align-items:center;gap:20px;padding-top:max(18px,env(safe-area-inset-top,0px));padding-bottom:0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none}
+.mark{display:grid;place-items:center;width:32px;height:32px;border-radius:8px;background:#111214;flex:none}
+.mark svg{width:20px;height:20px;fill:#fff}
+nav .links{margin-left:auto;display:flex;gap:18px;font-size:15px}
+nav .links a{text-decoration:none;color:var(--mute)}
+nav .links a:hover{color:var(--ink)}
+.hero{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(28px,4vw,56px);align-items:center}
+h1{font-size:clamp(36px,5.2vw,58px);line-height:1.04;letter-spacing:-.025em;margin:0 0 18px;font-weight:700}
+.lede{font-size:18px;color:var(--mute);max-width:34em;margin:0 0 26px}
+.install{display:flex;align-items:stretch;background:var(--term);color:var(--tink);border-radius:10px;overflow:hidden;max-width:100%}
+.install pre{margin:0;padding:14px 16px;overflow-x:auto;font-size:14px;flex:1;white-space:pre}
+.install pre b{color:var(--hot);font-weight:500}
+.install button{border:0;border-left:1px solid #2a2d32;background:#17191c;color:#fff;font:600 14px Geist,sans-serif;padding:0 18px;cursor:pointer;min-height:44px}
+.install button:hover{background:#22252a}
+.install button:focus-visible{outline:2px solid var(--hot);outline-offset:-2px}
+.meta{font-size:14px;color:var(--mute);margin-top:12px}
+.meta a{color:var(--ink)}
+.term{background:var(--term);color:var(--tink);border-radius:12px;overflow:hidden;border:1px solid #2a2d32;box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
+.tabs{display:flex;align-items:center;background:#18191c;border-bottom:1px solid #26292e;font:13px "Geist Mono",monospace;overflow:hidden}
+.dots{display:flex;gap:6px;padding:0 14px}
+.dots i{width:10px;height:10px;border-radius:50%;background:#33363b;display:block}
+.tab{display:flex;align-items:center;gap:8px;padding:9px 14px;color:#8d9199;white-space:nowrap;border-right:1px solid #26292e;transition:background .3s,color .3s}
+.tab svg{width:14px;height:14px;fill:currentColor;flex:none}
+.tab.on{background:var(--term);color:#fff}
+.tab.inc.on{box-shadow:inset 0 2px 0 var(--hot)}
+.tab.prof.on{box-shadow:inset 0 2px 0 var(--blue)}
+.screen{position:relative;height:360px;padding:14px 16px;font:13.5px/1.62 "Geist Mono",monospace;overflow:hidden;transition:background .4s}
+.screen.inc{background:#1a0f03}
+.screen.prof{background:#06101f}
+.screen .logo{position:absolute;top:12px;right:14px;width:42px;height:42px;border-radius:10px;background:#111214;display:grid;place-items:center;opacity:0;transition:opacity .4s}
+.screen .logo svg{width:26px;height:26px;fill:#fff}
+.screen.inc .logo,.screen.prof .logo{opacity:.55}
+.ln{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.62em}
+.dim{color:#7d828b}
+.ok{color:#7fd17f}
+.err{color:#ff8b8b}
+.badge{display:inline-block;padding:0 7px;border-radius:3px;font-weight:700;color:#111;background:var(--hot)}
+.badge.b{background:var(--blue);color:#fff}
+.cur{display:inline-block;width:.6em;background:var(--tink);animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.menu{display:inline-block;border:1px solid #2f3238;border-radius:8px;padding:4px 0;margin:4px 0;min-width:min(100%,30ch)}
+.menu div{padding:0 10px}
+.menu .sel{background:var(--hot);color:#111;font-weight:700}
+.cap{display:flex;gap:10px;align-items:center;padding:10px 16px;border-top:1px solid #26292e;font:13px Geist,sans-serif;color:#9ca0a8;background:#121316}
+.cap b{color:#fff;font-weight:600}
+.cap button{margin-left:auto;background:none;border:1px solid #33363b;color:#c9ccd2;border-radius:6px;font:12px Geist,sans-serif;padding:5px 10px;cursor:pointer;min-height:32px}
+h2{font-size:clamp(26px,3vw,34px);line-height:1.1;letter-spacing:-.02em;margin:0 0 10px}
+.sub{color:var(--mute);margin:0 0 28px;max-width:44em}
+.uses{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.use{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;display:flex;flex-direction:column;gap:10px}
+.use h3{margin:0;font-size:19px;display:flex;align-items:center;gap:10px}
+.use h3 .sw{width:12px;height:12px;border-radius:3px;flex:none}
+.use p{margin:0;color:var(--mute);font-size:15.5px}
+.use pre{margin:auto 0 0;background:var(--term);color:var(--tink);border-radius:8px;padding:10px 12px;font-size:13px;overflow-x:auto}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;min-width:720px;font-size:15px}
+th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+thead th{font-size:14px;color:var(--mute);font-weight:600}
+th.me,td.me{background:color-mix(in srgb,var(--hot) 10%,transparent);font-weight:600}
+tbody tr:last-child td,tbody tr:last-child th{border-bottom:0}
+tbody th{font-weight:500}
+.note{font-size:15px;color:var(--mute);margin:16px 0 0;max-width:62em}
+.stack{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,4vw,56px);align-items:start}
+.layers{display:flex;flex-direction:column;gap:8px}
+.layer{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:14px;align-items:baseline;background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--c,var(--line));border-radius:8px;padding:12px 14px}
+.layer b{font-size:15px}
+.layer span{color:var(--mute);font-size:14.5px}
+.limits{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.limits li{padding-left:18px;position:relative;color:var(--mute)}
+.limits li::before{content:"";position:absolute;left:0;top:.65em;width:8px;height:2px;background:var(--ink)}
+.limits li b{color:var(--ink);font-weight:600}
+.cta{background:#111214;color:#ececee;margin-top:clamp(24px,4vw,48px)}
+.cta .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:center}
+.cta h2{color:#fff}
+.cta p{color:#a4a8b0;margin:0}
+.cta .install{background:#000;border:1px solid #2a2d32}
+footer{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:8px 22px;padding-bottom:max(28px,env(safe-area-inset-bottom,0px))}
+footer a{color:var(--mute)}
+@media (max-width:900px){.hero,.stack,.cta .wrap{grid-template-columns:minmax(0,1fr)}.uses{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){nav .links a.hide-s{display:none}.screen{height:330px;font-size:12px;padding:12px}.tab:not(.on){display:none}.layer{grid-template-columns:minmax(0,1fr);gap:2px}}
+@media (prefers-reduced-motion:reduce){.cur{animation:none}.screen,.tab,.screen .logo{transition:none}}
+</style>
+</head>
+<body>
+
+<div class="band" style="padding-block:0">
+  <nav class="wrap">
+    <a class="brand" href="#"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span>Incog</a>
+    <div class="links">
+      <a class="hide-s" href="#why">Why Incog</a>
+      <a class="hide-s" href="#how">How it works</a>
+      <a href="https://github.com/BereketW/incog/blob/main/docs/user/guide.md">Docs</a>
+      <a href="https://github.com/BereketW/incog">GitHub</a>
+    </div>
+  </nav>
+</div>
+
+<header class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>Private and per-identity terminal sessions</h1>
+      <p class="lede">An incognito shell that forgets everything on exit, and separate <em>work</em> and <em>personal</em> identities for git, Claude Code, Codex and SSH. In the terminal you already use, on Linux, without root.</p>
+      <div class="install">
+        <pre id="cmd"><b>curl</b> -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh</pre>
+        <button type="button" id="copy" aria-label="Copy install command">Copy</button>
+      </div>
+      <p class="meta">x86_64 and aarch64, needs <code>bubblewrap</code>. <a href="https://github.com/BereketW/incog/releases/latest">.deb and tarballs</a> · <a href="https://github.com/BereketW/incog/blob/main/install.sh">read the installer</a></p>
+    </div>
+    <div class="term" role="img" aria-label="Demo: an incognito shell, then a work profile, then the Ctrl+Alt+I session menu">
+      <div class="tabs"><span class="dots"><i></i><i></i><i></i></span><span class="tab on" id="tab"></span><span class="tab">zsh</span></div>
+      <div class="screen" id="screen"><span class="logo"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><div id="out"></div></div>
+      <div class="cap"><span id="caption"><b>Incognito</b> · a fresh home that is deleted on exit</span><button type="button" id="replay">Replay</button></div>
+    </div>
+  </div>
+</header>
+
+<section class="band" style="padding-top:0">
+  <div class="wrap">
+    <h2>Three things it does</h2>
+    <p class="sub">Every session shows where you are: a coloured prompt badge, the tab title, and in kitty the window itself.</p>
+    <div class="uses">
+      <article class="use">
+        <h3><span class="sw" style="background:var(--hot)"></span>Incognito shell</h3>
+        <p>A temporary home with no access to your <code>~/.ssh</code>, browser data or tool logins. History, caches and anything you install are removed when you exit.</p>
+        <pre>incognito</pre>
+      </article>
+      <article class="use">
+        <h3><span class="sw" style="background:var(--blue)"></span>Work and personal identities</h3>
+        <p>Each profile keeps its own git name and email, Claude Code and Codex logins, SSH agent choice and shell setup, including your Oh My Zsh theme.</p>
+        <pre>incog profile create work --ssh-agent
+incog-profile work</pre>
+      </article>
+      <article class="use">
+        <h3><span class="sw" style="background:var(--ink)"></span>Code you don't trust</h3>
+        <p>The <code>restricted</code> policy adds no network, Landlock file rules and a seccomp filter. Good for install scripts and unfamiliar repos.</p>
+        <pre>incog --policy restricted run -- ./install.sh</pre>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="why" style="padding-top:0">
+  <div class="wrap">
+    <h2>Why not something Linux already has?</h2>
+    <p class="sub">Each of these is better at its own job. Incog is for quick identity switching in everyday development.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>You want</th><th>Separate user</th><th>Firejail</th><th>Distrobox</th><th>direnv / env vars</th><th class="me">Incog</th></tr></thead>
+        <tbody>
+          <tr><th>Throwaway shell, gone on exit</th><td>manual</td><td>partly</td><td>no</td><td>no</td><td class="me">one command</td></tr>
+          <tr><th>Separate git, Claude, Codex, SSH identities</th><td>yes</td><td>hand-made profiles</td><td>per container</td><td>fragile</td><td class="me">built in</td></tr>
+          <tr><th>Your project files right there</th><td>awkward</td><td>yes</td><td>yes</td><td>yes</td><td class="me">yes</td></tr>
+          <tr><th>Same terminal, theme and keys</th><td>new login</td><td>yes</td><td>yes</td><td>yes</td><td class="me">yes, with a badge</td></tr>
+          <tr><th>Untrusted code without network</th><td>no</td><td>yes</td><td>no</td><td>no</td><td class="me"><code>restricted</code></td></tr>
+          <tr><th>Root or setuid needed</th><td>to set up</td><td>setuid binary</td><td>no</td><td>no</td><td class="me">no</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">For stronger isolation use a separate user or a VM: Incog shares your kernel and, outside <code>restricted</code>, your network. Firejail has ready-made profiles for desktop apps; Distrobox gives you another distribution's userland.</p>
+  </div>
+</section>
+
+<section class="band" id="how" style="padding-top:0">
+  <div class="wrap stack">
+    <div>
+      <h2>How a session is built</h2>
+      <p class="sub">Standard Linux mechanisms, layered. <code>incog doctor</code> shows which are active on your kernel.</p>
+      <div class="layers">
+        <div class="layer" style="--c:var(--hot)"><b>Bubblewrap</b><span>New mount, PID, IPC and user namespaces. Your files appear only where the policy mounts them.</span></div>
+        <div class="layer" style="--c:var(--hot)"><b>Separate home</b><span>Temporary for incognito, persistent per profile. Never your real <code>~</code> unless you ask for <code>standard</code>.</span></div>
+        <div class="layer" style="--c:var(--blue)"><b>Landlock</b><span>File access rules, and no reaching host sockets or signalling host processes (Linux 6.12+).</span></div>
+        <div class="layer" style="--c:var(--blue)"><b>seccomp</b><span>Blocks keystroke injection into your terminal; <code>restricted</code> adds a wider syscall filter.</span></div>
+        <div class="layer" style="--c:var(--ink)"><b>Clean environment</b><span>Host tokens and agent sockets are stripped. The SSH agent is forwarded only when you allow it.</span></div>
+      </div>
+    </div>
+    <div>
+      <h2>What it doesn't do</h2>
+      <p class="sub">Read the <a href="https://github.com/BereketW/incog/blob/main/docs/user/threat-model.md">threat model</a> before trusting it with hostile code.</p>
+      <ul class="limits">
+        <li><b>Not a VM.</b> Sessions share your kernel; a kernel exploit escapes.</li>
+        <li><b>Shared network</b> except under <code>restricted</code>.</li>
+        <li><b>Your terminal remembers.</b> Scrollback, swap and backups are outside Incog.</li>
+        <li><b>Linux only,</b> with unprivileged user namespaces (on by default on most desktops).</li>
+        <li><b>Public beta.</b> Report security issues privately via <a href="https://github.com/BereketW/incog/security/advisories/new">GitHub</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band cta">
+  <div class="wrap">
+    <div>
+      <h2>Try it in one line</h2>
+      <p>Then run <code>incog doctor</code>, and press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> after sourcing the shell helpers.</p>
+    </div>
+    <div class="install">
+      <pre><b>curl</b> -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh</pre>
+      <button type="button" class="copy2" aria-label="Copy install command">Copy</button>
+    </div>
+  </div>
+</section>
+
+<div class="band">
+  <footer class="wrap">
+    <span>Incog · Apache-2.0 or MIT</span>
+    <a href="https://github.com/BereketW/incog">GitHub</a>
+    <a href="https://github.com/BereketW/incog/blob/main/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/BereketW/incog/blob/main/SECURITY.md">Security</a>
+    <a href="https://phosphoricons.com">Icons: Phosphor</a>
+  </footer>
+</div>
+
+<script>
+{
+const CMD = "curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh";
+const copy = async (btn) => {
+  try { await navigator.clipboard.writeText(CMD); btn.textContent = "Copied"; }
+  catch (e) { btn.textContent = "Select and copy"; }
+  setTimeout(() => { btn.textContent = "Copy"; }, 1800);
+};
+document.getElementById("copy").addEventListener("click", e => copy(e.currentTarget));
+document.querySelector(".copy2").addEventListener("click", e => copy(e.currentTarget));
+
+const out = document.getElementById("out");
+const screen = document.getElementById("screen");
+const tab = document.getElementById("tab");
+const caption = document.getElementById("caption");
+const glyph = document.querySelector(".mark svg").outerHTML;
+const term = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M216,40H40A16,16,0,0,0,24,56V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40Zm0,160H40V56H216V200ZM82.34,141.66,113.69,110,82.34,78.34a8,8,0,0,1,11.32-11.32l37,37a8,8,0,0,1,0,11.32l-37,37a8,8,0,0,1-11.32-11.32ZM176,152a8,8,0,0,1-8,8H136a8,8,0,0,1,0-16h32A8,8,0,0,1,176,152Z"/></svg>';
+
+const P = { plain: '<span class="dim">~/code/api</span> $ ', inc: '<span class="badge">incognito</span> <span class="dim">~/code/api</span> $ ', work: '<span class="badge b">work</span> <span class="dim">~/code/api</span> $ ' };
+const setMode = (mode, title, cap) => {
+  screen.className = "screen" + (mode ? " " + mode : "");
+  tab.className = "tab on" + (mode ? " " + mode : "");
+  tab.innerHTML = (mode ? glyph : term) + title;
+  caption.innerHTML = cap;
+};
+// [prompt, typed command, output lines, after] ; after() switches mode
+const script = [
+  { mode: ["", "zsh", "<b>Your shell</b> · normal terminal"], prompt: P.plain, type: "incognito" },
+  { mode: ["inc", "incog: incognito", "<b>Incognito</b> · a fresh home that is deleted on exit"], out: ['<span style="color:var(--hot)">incog</span> incognito <span class="dim">· policy private · exit to leave</span>'], prompt: P.inc, type: "ls ~/.ssh" },
+  { out: ['<span class="err">ls: cannot access \'~/.ssh\': No such file or directory</span>'], prompt: P.inc, type: "exit" },
+  { mode: ["", "zsh", "<b>Back</b> · nothing from that session remains"], prompt: P.plain, type: "incog-profile work" },
+  { mode: ["prof", "incog: work", "<b>Profile</b> · the work identity, kept between sessions"], out: ['<span style="color:var(--blue)">incog</span> profile <b>work</b> <span class="dim">· policy private · ssh agent on</span>'], prompt: P.work, type: "git config user.email" },
+  { out: ["you@company.com"], prompt: P.work, type: "git push" },
+  { out: ['<span class="ok">✓</span> main → origin <span class="dim">(as work, via your SSH agent)</span>'], prompt: P.work, type: "exit" },
+  { mode: ["", "zsh", "<b>Ctrl+Alt+I</b> · pick a session from anywhere"], prompt: P.plain, type: "", menu: true },
+];
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let timer = null, run = 0;
+const sleep = ms => new Promise(r => { timer = setTimeout(r, reduce ? 0 : ms); });
+const line = html => { const d = document.createElement("div"); d.className = "ln"; d.innerHTML = html; out.appendChild(d); while (out.children.length > 14) out.removeChild(out.firstChild); return d; };
+const menuHTML = sel => '<div class="menu">' + [["1","Incognito"],["2","work"],["3","personal"],["r","Restricted"],["n","New profile…"]].map((r,i) => `<div class="${i===sel?"sel":""}">${r[0]}  ${r[1]}</div>`).join("") + "</div>";
+
+async function play() {
+  const me = ++run;
+  out.innerHTML = "";
+  for (const step of script) {
+    if (me !== run) return;
+    if (step.mode) setMode(...step.mode);
+    for (const o of step.out || []) { line(o); await sleep(250); }
+    const l = line(step.prompt + '<span class="t"></span><span class="cur">&nbsp;</span>');
+    const t = l.querySelector(".t");
+    await sleep(700);
+    for (const ch of step.type) { if (me !== run) return; t.textContent += ch; await sleep(55 + Math.random() * 45); }
+    await sleep(500);
+    if (step.menu) {
+      const m = line(menuHTML(0));
+      for (const s of [1, 2]) { await sleep(650); m.innerHTML = menuHTML(s); }
+      await sleep(900);
+      l.querySelector(".cur").remove();
+      line('<span class="dim">incog --profile personal</span>');
+      setMode("prof", "incog: personal", "<b>Ctrl+Alt+I</b> · switched to personal");
+      line('<span class="badge b">personal</span> <span class="dim">~/code/api</span> $ <span class="cur">&nbsp;</span>');
+    } else {
+      l.querySelector(".cur").remove();
+    }
+  }
+  if (!reduce) { await sleep(5000); if (me === run) play(); }
+}
+document.getElementById("replay").addEventListener("click", () => { clearTimeout(timer); play(); });
+play();
+}
+</script>
+</body>
+</html>

@@ -1,3 +1,11 @@
+incog (0.1.4-1) unstable; urgency=medium
+
+  * Private minimal /dev in sessions instead of the host /dev.
+  * incog tray panel icon; doctor reports host socket isolation.
+  * SECURITY.md, CHANGELOG.md, landing page.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Wed, 02 Dec 2026 06:11:48 +0300
+
 incog (0.1.3-1) unstable; urgency=high
 
   * Oh My Zsh / Powerlevel10k load in copied-shell profiles after the first
