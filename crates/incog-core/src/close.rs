@@ -30,7 +30,7 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
     let session_id = record.id.clone();
     let session_id = session_id.as_str();
 
-    if record.lifecycle_state != "running" {
+    if !matches!(record.lifecycle_state.as_str(), "running" | "starting") {
         return Err(CoreError::InvalidRequest(format!(
             "session {session_id} is not running (state={})",
             record.lifecycle_state

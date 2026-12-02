@@ -366,21 +366,18 @@ pub fn run_interactive(
         .spawn()
         .map_err(|e| SandboxError::ExecutionFailed(e.to_string()))?;
     let pid = child.id();
-    if let Some(ref session_id) = prepared.session_id {
-        let tracked = incog_storage::SessionStore::open_default()
-            .and_then(|store| store.set_supervisor_pid(session_id, pid));
-        if let Err(err) = tracked {
+    if let Some(hook) = &prepared.on_spawn {
+        if let Err(err) = hook(pid) {
             let _ = child.kill();
             let _ = child.wait();
             return Err(SandboxError::ExecutionFailed(format!(
                 "cannot track sandbox: {err}"
             )));
         }
-        let _ = incog_storage::write_supervisor_pid(session_id, pid);
-        if prepared.ephemeral {
-            let pid_file = prepared.home.join(".incog-supervisor-pid");
-            let _ = std::fs::write(pid_file, pid.to_string());
-        }
+    }
+    if prepared.session_id.is_some() && prepared.ephemeral {
+        let pid_file = prepared.home.join(".incog-supervisor-pid");
+        let _ = std::fs::write(pid_file, pid.to_string());
     }
     let watchdog = expiry_watchdog(pid, prepared.max_age, prepared.idle_timeout);
     let status = incog_process::supervise_wait(&mut child)
@@ -490,12 +487,6 @@ fn apply_ephemeral_privacy_env(cmd: &mut Command, home: &str) {
     cmd.arg("--setenv")
         .arg("XDG_RUNTIME_DIR")
         .arg(format!("{home}/.local/run"));
-    cmd.arg("--setenv")
-        .arg(incog_adapters::claude::ENV_CONFIG_DIR)
-        .arg(format!("{home}/.config/claude"));
-    cmd.arg("--setenv")
-        .arg(incog_adapters::codex::ENV_HOME)
-        .arg(format!("{home}/.codex"));
 }
 
 /// Bind launch cwd when it is outside `$HOME` so `--chdir` succeeds (incognito / profile).

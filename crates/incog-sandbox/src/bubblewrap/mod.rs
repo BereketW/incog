@@ -128,9 +128,6 @@ impl SandboxBackend for BubblewrapBackend {
             incog_environment::write_prompt_files(&home, "ephemeral", "incognito")
                 .and_then(|()| incog_environment::write_minimal_shell_rc(&home))
                 .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
-            let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
-            incog_adapters::bootstrap_profile_integrations(&home, opts)
-                .map_err(SandboxError::InitializationFailed)?;
             if policy.no_new_privileges
                 || policy.enforce_landlock.enabled()
                 || policy.enforce_seccomp.enabled()
@@ -190,6 +187,7 @@ impl SandboxBackend for BubblewrapBackend {
             limits: policy.limits.clone(),
             max_age: plan.max_age_secs.map(std::time::Duration::from_secs),
             idle_timeout: plan.idle_timeout_secs.map(std::time::Duration::from_secs),
+            on_spawn: None,
         })
     }
 

@@ -25,6 +25,11 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
     let mut still_running = HashSet::new();
 
     for record in running {
+        // A session still being set up has no PID yet; leave it a minute.
+        if record.lifecycle_state == "starting" && seconds_since(&record.created_at) < 60 {
+            still_running.insert(record.id.clone());
+            continue;
+        }
         let pid = crate::close::resolve_supervisor_pid(&record);
         if let Some(pid) = pid {
             if is_alive(pid) {
@@ -58,4 +63,14 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
     }
     report.orphan_tmp_removed = cleanup_orphan_tmp_dirs(&std::env::temp_dir(), &still_running);
     Ok(report)
+}
+
+fn seconds_since(stored: &str) -> u64 {
+    let Ok(then) = stored.trim().parse::<u64>() else {
+        return u64::MAX;
+    };
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs().saturating_sub(then))
+        .unwrap_or(u64::MAX)
 }

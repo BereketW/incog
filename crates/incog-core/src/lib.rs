@@ -23,5 +23,38 @@ pub use profile_service::{
     remove_profile_credential, remove_profile_tool, set_profile_tool, show_profile, update_profile,
 };
 pub use recovery::{recover_interrupted_sessions, RecoveryReport};
-pub use session_service::{CreateSessionRequest, SessionResult, SessionService};
+pub use session_service::{CreateSessionRequest, SessionDetails, SessionResult, SessionService};
 pub use sessions::{find_session, list_active_sessions, list_recent_sessions};
+
+/// Policy loading and compilation, for the CLI (SAD 14: CLI → core).
+pub mod policy {
+    pub use incog_policy::{
+        compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
+        validate_deny_vs_mounts, DefaultNetwork, IncogConfig,
+    };
+}
+
+/// Profile types and paths, for the CLI.
+pub mod profile {
+    pub use incog_profile::{
+        profile_config_path, validate_home_relative, validate_profile_name, ProfileDocument,
+        ShellBootstrapMode, ToolAdapter,
+    };
+
+    pub fn home_path(name: &str) -> std::path::PathBuf {
+        incog_profile::ProfileStore::home_path(name)
+    }
+}
+
+/// Tool integration types, for the CLI.
+pub mod tools {
+    pub use incog_adapters::{
+        ClaudeImportOptions, IntegrationAvailability, IntegrationId, IntegrationInspectReport,
+    };
+    pub use incog_credentials::list_import_block_reason;
+}
+
+/// The sandbox program in use, for `incog version`.
+pub fn sandbox_backend_path() -> Option<std::path::PathBuf> {
+    incog_sandbox::bubblewrap::bubblewrap_path()
+}

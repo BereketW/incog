@@ -99,7 +99,9 @@ impl SessionStore {
         Ok(())
     }
 
-    pub fn upsert_running(&self, record: &RunningSessionInsert) -> Result<(), StorageError> {
+    /// Records a session that is being set up. It becomes `running` only when
+    /// the sandbox process exists (`set_supervisor_pid`), per the SAD.
+    pub fn insert_starting(&self, record: &RunningSessionInsert) -> Result<(), StorageError> {
         let now = time_now();
         self.conn.execute(
             "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir)
@@ -114,7 +116,7 @@ impl SessionStore {
                 record.session_type,
                 record.shell,
                 record.policy_name,
-                lifecycle_label(SessionLifecycleState::Running),
+                "starting",
                 now,
                 record.supervisor_pid.map(|p| p as i64),
                 record.ephemeral_home,
@@ -128,7 +130,8 @@ impl SessionStore {
 
     pub fn set_supervisor_pid(&self, id: &str, pid: u32) -> Result<(), StorageError> {
         let changed = self.conn.execute(
-            "UPDATE sessions SET supervisor_pid = ?1 WHERE id = ?2 AND lifecycle_state = 'running'",
+            "UPDATE sessions SET supervisor_pid = ?1, lifecycle_state = 'running'
+             WHERE id = ?2 AND lifecycle_state IN ('starting', 'running')",
             params![pid as i64, id],
         )?;
         if changed != 1 {
@@ -250,7 +253,7 @@ impl SessionStore {
     pub fn list_running(&self) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
             "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
-             FROM sessions WHERE lifecycle_state = 'running' ORDER BY created_at DESC",
+             FROM sessions WHERE lifecycle_state IN ('running', 'starting') ORDER BY created_at DESC",
         )?;
         let rows = stmt.query_map([], row_to_record)?;
         Ok(rows.filter_map(Result::ok).collect())
@@ -304,4 +307,43 @@ fn time_now() -> String {
         .map(|d| d.as_secs())
         .unwrap_or(0);
     secs.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn session_is_starting_until_its_process_exists() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let store = SessionStore::open(&dir.path().join("t.db")).unwrap();
+        store
+            .insert_starting(&RunningSessionInsert {
+                id: "s1",
+                session_type: "ephemeral",
+                shell: "sh",
+                policy_name: "private",
+                supervisor_pid: None,
+                ephemeral_home: None,
+                profile_name: None,
+                name: Some("build"),
+                working_dir: Some("/tmp"),
+            })
+            .unwrap();
+        assert_eq!(
+            store.get_session("s1").unwrap().unwrap().lifecycle_state,
+            "starting"
+        );
+        assert_eq!(store.list_running().unwrap().len(), 1);
+        store.set_supervisor_pid("s1", 42).unwrap();
+        let row = store.find_session("build").unwrap().unwrap();
+        assert_eq!(
+            (row.lifecycle_state.as_str(), row.supervisor_pid),
+            ("running", Some(42))
+        );
+        store
+            .mark_completed("s1", SessionLifecycleState::Completed)
+            .unwrap();
+        assert!(store.set_supervisor_pid("s1", 43).is_err());
+    }
 }

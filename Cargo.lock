@@ -585,14 +585,8 @@ version = "0.1.4"
 dependencies = [
  "clap",
  "clap_complete",
- "incog-adapters",
  "incog-core",
- "incog-credentials",
  "incog-domain",
- "incog-policy",
- "incog-process",
- "incog-profile",
- "incog-sandbox",
  "ksni",
  "libc",
  "toml",
@@ -690,11 +684,9 @@ dependencies = [
 name = "incog-sandbox"
 version = "0.1.4"
 dependencies = [
- "incog-adapters",
  "incog-domain",
  "incog-environment",
  "incog-process",
- "incog-storage",
  "landlock",
  "libc",
  "libseccomp",

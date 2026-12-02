@@ -54,7 +54,12 @@ pub struct PreparedSandbox {
     pub limits: incog_domain::policy::ResourceLimits,
     pub max_age: Option<std::time::Duration>,
     pub idle_timeout: Option<std::time::Duration>,
+    /// Called with the sandbox PID once it is spawned; an error stops the
+    /// session. The application layer uses it to record the session as running.
+    pub on_spawn: Option<SpawnHook>,
 }
+
+pub type SpawnHook = Box<dyn Fn(u32) -> Result<(), String> + Send>;
 
 pub struct ChildProcess {
     pub pid: u32,

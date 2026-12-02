@@ -9,22 +9,22 @@ mod window;
 use std::ffi::OsString;
 
 use clap::{Parser, Subcommand};
-use incog_adapters::IntegrationAvailability;
+use incog_core::policy::{
+    compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
+    validate_deny_vs_mounts,
+};
+use incog_core::tools::list_import_block_reason;
+use incog_core::tools::IntegrationAvailability;
 use incog_core::{
     add_profile_credential, close_session, create_profile_with_options, delete_profile, die_error,
     import_claude_workspace_to_profile, import_profile_shell_config, inspect_tool,
     list_active_sessions, list_host_integrations, list_profile_credentials,
-    list_profile_integrations, list_profiles, list_recent_sessions, print_doctor,
-    recover_interrupted_sessions, remove_profile_credential, run_doctor, show_profile,
-    update_profile, CoreError, CreateSessionRequest, ProfileUpdate, SessionService,
+    list_profile_integrations, list_profiles, print_doctor, recover_interrupted_sessions,
+    remove_profile_credential, run_doctor, show_profile, update_profile, CoreError,
+    CreateSessionRequest, ProfileUpdate, SessionService,
 };
-use incog_credentials::list_import_block_reason;
 use incog_domain::policy::{FilesystemDefault, SecurityPolicy};
 use incog_domain::{is_sensitive_env_key, redact::redact_text, ExitCode};
-use incog_policy::{
-    compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
-    validate_deny_vs_mounts,
-};
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -301,7 +301,7 @@ enum ProfileCredentialCommands {
     },
 }
 
-fn print_integration_inspect(report: &incog_adapters::IntegrationInspectReport) {
+fn print_integration_inspect(report: &incog_core::tools::IntegrationInspectReport) {
     println!("integration: {}", report.name);
     if let Some(ref p) = report.profile {
         println!("profile: {p}");
@@ -337,8 +337,8 @@ fn print_integration_inspect(report: &incog_adapters::IntegrationInspectReport) 
     }
 }
 
-fn integration_id_label(id: incog_adapters::IntegrationId) -> &'static str {
-    use incog_adapters::IntegrationId;
+fn integration_id_label(id: incog_core::tools::IntegrationId) -> &'static str {
+    use incog_core::tools::IntegrationId;
     match id {
         IntegrationId::Git => "git",
         IntegrationId::SshAgent => "ssh_agent",
@@ -375,7 +375,7 @@ enum ProfileToolCommands {
 
 fn parse_tool_env(arg: &str) -> Result<(String, String), String> {
     let (k, v) = parse_kv(arg)?;
-    incog_profile::validate_home_relative(&v)?;
+    incog_core::profile::validate_home_relative(&v)?;
     Ok((k, v))
 }
 
@@ -489,11 +489,7 @@ fn main() {
 
 fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
     match cmd {
-        Commands::Sessions { all } => match if *all {
-            list_recent_sessions(50)
-        } else {
-            list_active_sessions()
-        } {
+        Commands::Sessions { all } => match SessionService::new().list(*all) {
             Ok(rows) if rows.is_empty() => println!("no sessions recorded yet"),
             Ok(rows) => {
                 for row in rows {
@@ -599,7 +595,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     if tool != "claude" {
                         die_usage("only `claude` is supported for integrations import (codex: coming soon)");
                     }
-                    use incog_adapters::ClaudeImportOptions;
+                    use incog_core::tools::ClaudeImportOptions;
                     let opts = ClaudeImportOptions {
                         with_auth: *with_auth,
                         with_settings: *settings || *full,
@@ -697,7 +693,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
         Commands::Version => {
             println!("incog {}", VERSION);
             println!("sandbox backend: bubblewrap");
-            if let Some(path) = incog_sandbox::bubblewrap::bubblewrap_path() {
+            if let Some(path) = incog_core::sandbox_backend_path() {
                 println!("bubblewrap: {}", path.display());
             }
         }
@@ -714,15 +710,17 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 match create_profile_with_options(name, description.as_deref(), *copy_shell_config)
                 {
                     Ok(doc) => {
-                        let home = incog_profile::ProfileStore::home_path(&doc.name);
+                        let home = incog_core::profile::home_path(&doc.name);
                         println!("created profile `{}` ({})", doc.name, doc.id);
                         desktop::refresh_if_installed(&profile_names());
                         println!(
                             "config: {}",
-                            incog_profile::profile_config_path(&doc.name).display()
+                            incog_core::profile::profile_config_path(&doc.name).display()
                         );
                         println!("home:   {}", home.display());
-                        if doc.shell_bootstrap.mode == incog_profile::ShellBootstrapMode::CopyHost {
+                        if doc.shell_bootstrap.mode
+                            == incog_core::profile::ShellBootstrapMode::CopyHost
+                        {
                             eprintln!("shell: copied host rc into profile (omz paths may need reinstall under profile HOME)");
                         } else {
                             eprintln!("shell: minimal zsh/bash/fish templates — edit under profile home or run `incog profile import-shell-config {name}`");
@@ -746,7 +744,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     Ok(doc) => println!(
                         "imported host shell config into profile `{}` ({})",
                         doc.name,
-                        incog_profile::ProfileStore::home_path(&doc.name).display()
+                        incog_core::profile::home_path(&doc.name).display()
                     ),
                     Err(err) => die_core(err),
                 }
@@ -785,7 +783,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             },
             ProfileCommands::Tool { command } => match command {
                 ProfileToolCommands::Add { profile, tool, env } => {
-                    let adapter = incog_profile::ToolAdapter {
+                    let adapter = incog_core::profile::ToolAdapter {
                         name: tool.clone(),
                         env: env.iter().cloned().collect(),
                     };
@@ -816,7 +814,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             },
             ProfileCommands::Show { name } => match show_profile(name) {
                 Ok(doc) => {
-                    let home = incog_profile::ProfileStore::home_path(&doc.name);
+                    let home = incog_core::profile::home_path(&doc.name);
                     println!("name: {}", doc.name);
                     println!("id: {}", doc.id);
                     if let Some(d) = &doc.description {
@@ -1073,7 +1071,7 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
             Some(name) => {
                 let doc = show_profile(name).unwrap_or_else(|e| die_core(e));
                 (
-                    SessionHome::Profile(incog_profile::ProfileStore::home_path(name)),
+                    SessionHome::Profile(incog_core::profile::home_path(name)),
                     doc.integrations.ssh_agent,
                 )
             }
@@ -1174,7 +1172,7 @@ fn pick_session(print: bool) {
     };
     // The --print output is run by the shell widget: only validated names reach it.
     if let picker::Choice::NewProfile(ref name) = choice {
-        if let Err(err) = incog_profile::validate_profile_name(name) {
+        if let Err(err) = incog_core::profile::validate_profile_name(name) {
             eprintln!("error: {err}");
             std::process::exit(ExitCode::Usage.as_i32());
         }
@@ -1204,7 +1202,7 @@ fn pick_session(print: bool) {
     std::process::exit(1);
 }
 
-fn resolve_policy_name(cli: &Cli, config: &incog_policy::IncogConfig) -> String {
+fn resolve_policy_name(cli: &Cli, config: &incog_core::policy::IncogConfig) -> String {
     if let Some(ref profile_name) = cli.profile {
         if cli.policy != "private" {
             return cli.policy.clone();
@@ -1293,13 +1291,14 @@ fn format_time(stored: &str) -> String {
 }
 
 fn inspect_session(key: &str) {
-    let record = match incog_core::find_session(key) {
-        Ok(Some(r)) => r,
-        Ok(None) => die_usage(&format!("session not found: {key}")),
+    let details = match SessionService::new().inspect(key) {
+        Ok(Some(d)) => d,
+        Ok(None) => die_core(CoreError::InvalidRequest(format!(
+            "session not found: {key}"
+        ))),
         Err(err) => die_core(err),
     };
-    let pid = incog_core::resolve_supervisor_pid(&record);
-    let alive = pid.is_some_and(incog_process::is_alive);
+    let (record, pid, alive) = (details.record, details.pid, details.process_alive);
     println!("id:        {}", record.id);
     if let Some(name) = &record.name {
         println!("name:      {name}");
@@ -1329,7 +1328,7 @@ fn inspect_session(key: &str) {
         ),
         None => {
             if let Some(profile) = &record.profile_name {
-                let home = incog_profile::ProfileStore::home_path(profile);
+                let home = incog_core::profile::home_path(profile);
                 println!("home:      {} (profile)", home.display());
             }
         }
@@ -1372,7 +1371,7 @@ fn confirm_close_all(yes: bool) {
 
 /// `profile edit`: edit a copy, validate it, and only then replace the profile.
 fn edit_profile(name: &str) {
-    let path = incog_profile::profile_config_path(name);
+    let path = incog_core::profile::profile_config_path(name);
     if !path.is_file() {
         die_usage(&format!("profile not found: {name}"));
     }
@@ -1427,7 +1426,7 @@ fn edit_profile(name: &str) {
 
 fn check_profile_draft(name: &str, draft: &std::path::Path) -> Result<(), String> {
     let text = std::fs::read_to_string(draft).map_err(|e| e.to_string())?;
-    let doc: incog_profile::ProfileDocument =
+    let doc: incog_core::profile::ProfileDocument =
         toml::from_str(&text).map_err(|e| format!("invalid profile: {e}"))?;
     incog_domain::format::check_format_version("profile", Some(doc.version))?;
     if doc.name != name {
@@ -1450,7 +1449,7 @@ enum SessionHome {
 /// `policy inspect`.
 fn print_effective_permissions(
     plan: &incog_domain::sandbox::SandboxPlan,
-    config: &incog_policy::IncogConfig,
+    config: &incog_core::policy::IncogConfig,
     home: SessionHome,
     profile_ssh_agent: bool,
 ) {
@@ -1480,8 +1479,8 @@ fn print_effective_permissions(
         };
         println!("  {mode}  {}", mount.host);
     }
-    let offline =
-        plan.network_disabled || config.defaults.network == incog_policy::DefaultNetwork::Disabled;
+    let offline = plan.network_disabled
+        || config.defaults.network == incog_core::policy::DefaultNetwork::Disabled;
     if plan.filesystem_default_deny && !offline {
         println!("  read-only   DNS config (/etc/resolv.conf, /etc/hosts, resolver runtime dirs)");
     }

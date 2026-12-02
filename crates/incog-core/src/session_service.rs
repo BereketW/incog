@@ -200,7 +200,24 @@ impl<B: SandboxBackend> SessionService<B> {
         }
 
         SessionManager::transition(&mut session, SessionLifecycleState::Preparing)?;
-        let prepared = self.backend.prepare(&plan)?;
+        let mut prepared = self.backend.prepare(&plan)?;
+        if request.temporary {
+            // Tool integrations (Claude Code, Codex) scoped to the temporary home.
+            let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
+            incog_adapters::bootstrap_profile_integrations(&prepared.home, opts)
+                .map_err(|e| CoreError::InvalidRequest(format!("integration setup: {e}")))?;
+            let env = incog_adapters::runtime_env_for_profile(&prepared.home, opts);
+            prepared.extra_env.extend(env);
+        }
+        let tracked_id = session.id.to_string();
+        prepared.on_spawn = Some(Box::new(move |pid| {
+            let store = SessionStore::open_default().map_err(|e| e.to_string())?;
+            store
+                .set_supervisor_pid(&tracked_id, pid)
+                .map_err(|e| e.to_string())?;
+            let _ = incog_storage::write_supervisor_pid(&tracked_id, pid);
+            Ok(())
+        }));
 
         SessionManager::transition(&mut session, SessionLifecycleState::Running)?;
 
@@ -210,7 +227,7 @@ impl<B: SandboxBackend> SessionService<B> {
             None
         };
         let store = SessionStore::open_default()?;
-        store.upsert_running(&RunningSessionInsert {
+        store.insert_starting(&RunningSessionInsert {
             id: &session.id.to_string(),
             session_type: session_type_label(session.session_type, request.profile_name.as_deref()),
             shell: &command.program,
@@ -288,6 +305,47 @@ impl<B: SandboxBackend> SessionService<B> {
             id: session.id,
             exit_code: child.exit_code,
         })
+    }
+}
+
+/// A session record plus what is known about its process right now.
+#[derive(Debug, Clone)]
+pub struct SessionDetails {
+    pub record: incog_storage::SessionRecord,
+    pub pid: Option<u32>,
+    pub process_alive: bool,
+}
+
+impl<B: SandboxBackend> SessionService<B> {
+    /// Running sessions, or recent history with `include_ended`.
+    pub fn list(
+        &self,
+        include_ended: bool,
+    ) -> Result<Vec<incog_storage::SessionRecord>, CoreError> {
+        if include_ended {
+            crate::sessions::list_recent_sessions(50)
+        } else {
+            crate::sessions::list_active_sessions()
+        }
+    }
+
+    /// One session by id, unique id prefix or name.
+    pub fn inspect(&self, key: &str) -> Result<Option<SessionDetails>, CoreError> {
+        let Some(record) = crate::sessions::find_session(key)? else {
+            return Ok(None);
+        };
+        let pid = crate::close::resolve_supervisor_pid(&record);
+        let process_alive = pid.is_some_and(incog_process::is_alive);
+        Ok(Some(SessionDetails {
+            record,
+            pid,
+            process_alive,
+        }))
+    }
+
+    /// Stops a session's processes and cleans up its temporary home.
+    pub fn terminate(&self, key: &str) -> Result<(), CoreError> {
+        crate::close::close_session(key)
     }
 }
 
