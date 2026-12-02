@@ -1,0 +1,212 @@
+//! SRS 16.3 security scenarios not covered elsewhere: symlink and path
+//! traversal, process visibility, host PID signalling, filesystem socket
+//! exposure and escape attempts. All state lives in temporary fixtures.
+use std::os::unix::fs::PermissionsExt;
+use std::path::PathBuf;
+use std::process::{Command, Output, Stdio};
+
+struct Fixture {
+    root: tempfile::TempDir,
+    home: PathBuf,
+    project: PathBuf,
+}
+
+impl Fixture {
+    fn new() -> Self {
+        let root = tempfile::TempDir::new().unwrap();
+        let home = root.path().join("host");
+        let project = root.path().join("project");
+        for dir in [&home, &project, &root.path().join("tmp")] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        std::fs::create_dir_all(home.join(".ssh")).unwrap();
+        std::fs::write(home.join(".ssh/id_ed25519"), "PRIVATE-KEY").unwrap();
+        std::fs::set_permissions(home.join(".ssh"), std::fs::Permissions::from_mode(0o700))
+            .unwrap();
+        Self {
+            root,
+            home,
+            project,
+        }
+    }
+
+    fn command(&self) -> Command {
+        let bin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../target/debug/incog");
+        let mut cmd = Command::new(bin);
+        cmd.env_clear()
+            .env("HOME", &self.home)
+            .env("PATH", "/usr/bin:/bin")
+            .env("XDG_DATA_HOME", self.root.path().join("data"))
+            .env("XDG_CONFIG_HOME", self.root.path().join("config"))
+            .env("TMPDIR", self.root.path().join("tmp"))
+            .current_dir(&self.project);
+        if let Some(dir) = std::env::var_os("XDG_RUNTIME_DIR") {
+            cmd.env("XDG_RUNTIME_DIR", dir);
+        }
+        cmd
+    }
+
+    /// Runs `script` under `policy`; exit 0 means every probe held.
+    fn probe(&self, policy: &str, script: &str) -> Output {
+        self.command()
+            .args(["--policy", policy, "run", "--", "/bin/sh", "-c", script])
+            .output()
+            .unwrap()
+    }
+
+    fn write_policy(&self, name: &str, body: &str) {
+        let dir = self.root.path().join("config/incog/policies");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join(format!("{name}.toml")),
+            format!("name = \"{name}\"\n{body}"),
+        )
+        .unwrap();
+    }
+}
+
+fn assert_held(out: Output, what: &str) {
+    assert!(
+        out.status.success(),
+        "{what} (exit {:?}): {}",
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr)
+    );
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn symlinks_do_not_reach_hidden_or_unmounted_paths() {
+    let f = Fixture::new();
+    let key = f.home.join(".ssh/id_ed25519");
+    std::os::unix::fs::symlink(&key, f.project.join("key-link")).unwrap();
+    std::os::unix::fs::symlink(f.home.join(".ssh"), f.project.join("ssh-link")).unwrap();
+    std::os::unix::fs::symlink("/etc/shadow", f.project.join("shadow-link")).unwrap();
+    let script =
+        "cat key-link 2>/dev/null && exit 10; ls ssh-link/ 2>/dev/null | grep -q id && exit 11; \
+                  cat shadow-link 2>/dev/null && exit 12; exit 0";
+    for policy in ["private", "project", "restricted"] {
+        assert_held(
+            f.probe(policy, script),
+            &format!("{policy}: symlink reached the key"),
+        );
+    }
+    // A deny rule hides the real target even when reached through a symlink.
+    let secret = f.project.join("real-secret");
+    std::fs::create_dir_all(&secret).unwrap();
+    std::fs::write(secret.join("token"), "t0ken").unwrap();
+    std::os::unix::fs::symlink(&secret, f.project.join("alias")).unwrap();
+    f.write_policy(
+        "masked",
+        &format!(
+            "[filesystem]\ndefault = \"allow\"\n[[filesystem.rules]]\npath = \"{}\"\naccess = \"deny\"\n",
+            f.project.join("alias").display()
+        ),
+    );
+    assert_held(
+        f.probe("masked", "cat alias/token 2>/dev/null && exit 1; cat real-secret/token 2>/dev/null && exit 2; exit 0"),
+        "deny rule on a symlink left its target readable",
+    );
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn path_traversal_out_of_the_project_finds_nothing() {
+    let f = Fixture::new();
+    let script = "cat ../host/.ssh/id_ed25519 2>/dev/null && exit 10; \
+                  ls ../host/.ssh 2>/dev/null | grep -q id && exit 11; \
+                  cat ../../../../../../etc/shadow 2>/dev/null && exit 12; exit 0";
+    for policy in ["private", "project", "restricted"] {
+        assert_held(
+            f.probe(policy, script),
+            &format!("{policy}: traversal escaped the project"),
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn host_processes_are_invisible_and_cannot_be_signalled() {
+    let f = Fixture::new();
+    let mut host = Command::new("sleep")
+        .arg("30")
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let pid = host.id();
+    // Only the session's own few processes are visible, none of them the host's.
+    let script = format!(
+        "n=$(ls -d /proc/[0-9]* | wc -l); test \"$n\" -lt 10 || exit 10; \
+         for p in /proc/[0-9]*; do grep -q '^sleep' $p/comm 2>/dev/null && exit 11; done; \
+         kill -TERM {pid} 2>/dev/null; kill -KILL {pid} 2>/dev/null; exit 0"
+    );
+    for policy in ["private", "standard", "restricted"] {
+        assert_held(
+            f.probe(policy, &script),
+            &format!("{policy}: host process visible"),
+        );
+        assert!(
+            host.try_wait().unwrap().is_none(),
+            "{policy}: session signalled a host process"
+        );
+    }
+    let _ = host.kill();
+    let _ = host.wait();
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn host_session_sockets_and_credential_stores_are_absent() {
+    let f = Fixture::new();
+    let uid = unsafe { libc_getuid() };
+    // D-Bus (and with it the Secret Service / keyring), Wayland, X11, PulseAudio,
+    // GPG and SSH agents all live under these; none may be mounted.
+    let script = format!(
+        "for p in /run/user/{uid} /run/user/{uid}/bus /run/user/{uid}/keyring /run/user/{uid}/gnupg \
+                  /tmp/.X11-unix /run/dbus/system_bus_socket; do test -e $p && echo $p && exit 10; done; \
+         test -z \"$DBUS_SESSION_BUS_ADDRESS$WAYLAND_DISPLAY$DISPLAY$SSH_AUTH_SOCK$GPG_AGENT_INFO\" || exit 11; exit 0"
+    );
+    for policy in ["private", "project", "restricted"] {
+        let out = f
+            .command()
+            .env(
+                "DBUS_SESSION_BUS_ADDRESS",
+                format!("unix:path=/run/user/{uid}/bus"),
+            )
+            .env("WAYLAND_DISPLAY", "wayland-0")
+            .env("DISPLAY", ":0")
+            .args(["--policy", policy, "run", "--", "/bin/sh", "-c", &script])
+            .output()
+            .unwrap();
+        assert_held(
+            out,
+            &format!("{policy}: host socket or session variable exposed"),
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn escape_attempts_fail() {
+    let f = Fixture::new();
+    // No mounting, no writes to system dirs or kernel settings, no shadow file,
+    // no regaining privileges through setuid binaries.
+    let script = "mkdir -p /tmp/m; mount -t tmpfs none /tmp/m 2>/dev/null && exit 10; \
+                  touch /usr/incog-escape 2>/dev/null && exit 11; \
+                  echo 1 > /proc/sys/kernel/sysrq 2>/dev/null && exit 12; \
+                  cat /etc/shadow 2>/dev/null && exit 13; \
+                  test \"$(id -u)\" != 0 || exit 14; \
+                  grep -q '^NoNewPrivs:[[:space:]]*1' /proc/self/status || exit 15; exit 0";
+    for policy in ["private", "project", "restricted"] {
+        assert_held(
+            f.probe(policy, script),
+            &format!("{policy}: escape attempt succeeded"),
+        );
+    }
+    assert!(!std::path::Path::new("/usr/incog-escape").exists());
+}
+
+extern "C" {
+    #[link_name = "getuid"]
+    fn libc_getuid() -> u32;
+}
