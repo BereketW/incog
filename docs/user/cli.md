@@ -701,10 +701,12 @@ Options:
 ## `incog policy validate`
 
 ```text
-Usage: incog policy validate [OPTIONS] <NAME>
+Check a policy (all policies when no name is given)
+
+Usage: incog policy validate [OPTIONS] [NAME]
 
 Arguments:
-  <NAME>
+  [NAME]
 
 Options:
       --window                   Open in a new terminal window that shows the Incog icon in the dock
@@ -723,10 +725,12 @@ Options:
 ## `incog policy inspect`
 
 ```text
-Usage: incog policy inspect [OPTIONS] <NAME>
+Effective permissions of a policy (the one a bare `incog` would use when no name is given)
+
+Usage: incog policy inspect [OPTIONS] [NAME]
 
 Arguments:
-  <NAME>
+  [NAME]
 
 Options:
       --window                   Open in a new terminal window that shows the Incog icon in the dock

@@ -30,6 +30,16 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
             still_running.insert(record.id.clone());
             continue;
         }
+        // One that is ending is being cleaned up by its own supervisor.
+        if matches!(record.lifecycle_state.as_str(), "terminating" | "cleaning")
+            && record
+                .ended_at
+                .as_deref()
+                .is_some_and(|t| seconds_since(t) < 60)
+        {
+            still_running.insert(record.id.clone());
+            continue;
+        }
         let pid = crate::close::resolve_supervisor_pid(&record);
         if let Some(pid) = pid {
             if is_alive(pid) {
@@ -51,6 +61,9 @@ pub fn recover_interrupted_sessions() -> Result<RecoveryReport, CoreError> {
             let path = PathBuf::from(home);
             if cleanup_if_owned(&path, &record.id).is_ok() {
                 report.directories_removed += 1;
+                let _ = store.set_cleanup_state(&record.id, "removed");
+            } else if path.exists() {
+                let _ = store.set_cleanup_state(&record.id, "failed");
             }
         }
         store.finish_session(&record.id, SessionLifecycleState::Interrupted)?;

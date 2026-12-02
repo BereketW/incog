@@ -30,13 +30,17 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
     let session_id = record.id.clone();
     let session_id = session_id.as_str();
 
-    if !matches!(record.lifecycle_state.as_str(), "running" | "starting") {
+    if !matches!(
+        record.lifecycle_state.as_str(),
+        "running" | "starting" | "terminating" | "cleaning"
+    ) {
         return Err(CoreError::InvalidRequest(format!(
             "session {session_id} is not running (state={})",
             record.lifecycle_state
         )));
     }
 
+    store.set_state(session_id, SessionLifecycleState::Terminating)?;
     let pid = resolve_supervisor_pid(&record);
     if let Some(pid) = pid {
         if is_alive(pid) {
@@ -45,8 +49,10 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
     }
 
     if let Some(home) = record.ephemeral_home {
+        store.set_state(session_id, SessionLifecycleState::Cleaning)?;
         let path = PathBuf::from(home);
-        let _ = cleanup_if_owned(&path, session_id);
+        let removed = !path.exists() || cleanup_if_owned(&path, session_id).is_ok();
+        store.set_cleanup_state(session_id, if removed { "removed" } else { "failed" })?;
     }
 
     store.finish_session(session_id, SessionLifecycleState::Interrupted)?;

@@ -16,6 +16,7 @@ pub mod execution;
 pub mod git;
 pub mod inspect;
 pub mod model;
+pub mod pkgtools;
 pub mod profile;
 pub mod profile_status;
 pub mod ssh;
@@ -30,8 +31,8 @@ pub use detection::{find_probe, probe_host_integrations};
 pub use execution::tool_execution_mounts;
 pub use inspect::{inspect_for_profile, inspect_integration};
 pub use model::{
-    parse_tool_name, IntegrationAvailability, IntegrationId, IntegrationInspectReport,
-    IntegrationProbe, MountLine,
+    adapter_spec, parse_tool_name, AdapterSpec, IntegrationAvailability, IntegrationId,
+    IntegrationInspectReport, IntegrationProbe, MountLine,
 };
 pub use profile::{bootstrap_profile_integrations, runtime_env_for_profile};
 pub use profile_status::{status_for_profile_home, ProfileIntegrationStatus};

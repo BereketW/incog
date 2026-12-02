@@ -1,0 +1,79 @@
+# AI agent sandbox: for coding agents (Claude Code, Codex, Aider, ...) and
+# other tools you let run commands on their own. Like `project` (system files
+# read-only, only the project directory writable, no host home, keys or
+# sockets), plus:
+# - outgoing TCP only to 22, 80 and 443 (git over SSH, HTTP, HTTPS/APIs), so
+#   the agent cannot reach local databases, dev servers or the Docker API;
+#   no listening sockets. UDP (DNS) is unaffected. Needs Linux 6.7+; on older
+#   kernels the session does not start (use `project` there).
+# - a cap on open files.
+# Use it with a profile so the agent keeps its own login:
+#   incog --profile work --policy agent
+name = "agent"
+
+[filesystem]
+default = "deny"
+
+[[filesystem.rules]]
+path = "/usr"
+access = "read"
+
+[[filesystem.rules]]
+path = "/bin"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib64"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/passwd"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/group"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/nsswitch.conf"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ld.so.cache"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/localtime"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ssl"
+access = "read"
+
+[[filesystem.rules]]
+path = "$HOME/.ssh"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.gnupg"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.aws"
+access = "deny"
+
+[network]
+mode = "restricted"
+allow_tcp_ports = [22, 80, 443]
+
+[limits]
+max_open_files = 4096
+
+[process]
+new_privileges = false
+landlock = "required"
+seccomp = "required"

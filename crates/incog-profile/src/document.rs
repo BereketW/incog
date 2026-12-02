@@ -110,6 +110,11 @@ pub struct ProfileDocument {
     pub shell_bootstrap: ProfileShellBootstrap,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<ToolAdapter>,
+    /// Unix seconds (SRS 11.1). Absent in profiles written before 0.1.6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -173,6 +178,8 @@ impl ProfileDocument {
             integrations: ProfileIntegrations::default(),
             shell_bootstrap: ProfileShellBootstrap::default(),
             tools: Vec::new(),
+            created_at: Some(incog_domain::ids::unix_now()),
+            updated_at: None,
         })
     }
 

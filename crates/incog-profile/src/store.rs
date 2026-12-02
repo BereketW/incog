@@ -115,7 +115,9 @@ impl ProfileStore {
 
     pub fn save(doc: &ProfileDocument) -> Result<(), ProfileError> {
         let path = profile_config_path(&doc.name);
-        save_document(&path, doc)
+        let mut stamped = doc.clone();
+        stamped.updated_at = Some(incog_domain::ids::unix_now());
+        save_document(&path, &stamped)
     }
 
     pub fn update(name: &str, patch: ProfileUpdate) -> Result<ProfileDocument, ProfileError> {

@@ -8,7 +8,7 @@ use incog_domain::sandbox::MountSpec;
 use crate::execution::tool_execution_mounts;
 use crate::model::{IntegrationId, IntegrationInspectReport, MountLine};
 use crate::profile::IntegrationBootstrapOptions;
-use crate::{claude, codex, git};
+use crate::{claude, codex, git, pkgtools};
 
 pub fn inspect_integration(
     id: IntegrationId,
@@ -22,6 +22,8 @@ pub fn inspect_integration(
         IntegrationId::SshAgent => ("SSH agent", None),
         IntegrationId::ClaudeCode => ("Claude Code", claude::detect_binary()),
         IntegrationId::Codex => ("Codex CLI", codex::detect_binary()),
+        IntegrationId::Npm => ("npm / pnpm", pkgtools::detect_npm()),
+        IntegrationId::Docker => ("Docker CLI", pkgtools::detect_docker()),
     };
 
     let version_line = binary.as_ref().and_then(|b| read_version(b, id));
@@ -47,6 +49,11 @@ pub fn inspect_integration(
             IntegrationId::Codex if codex_on => {
                 sandbox_environment.extend(codex::runtime_env(home));
                 profile_config_root = Some(codex::profile_codex_home(home).display().to_string());
+            }
+            IntegrationId::Npm => sandbox_environment.extend(pkgtools::npm_runtime_env(home)),
+            IntegrationId::Docker => {
+                sandbox_environment.extend(pkgtools::docker_runtime_env(home));
+                profile_config_root = Some(pkgtools::docker_config_dir(home).display().to_string());
             }
             _ => {}
         }
@@ -85,6 +92,15 @@ pub fn inspect_integration(
         IntegrationId::Git => {
             notes.push("GIT_CONFIG_GLOBAL isolates git identity per profile.".into());
         }
+        IntegrationId::Npm => {
+            notes.push("Registry tokens in the host ~/.npmrc are not visible in sessions.".into());
+        }
+        IntegrationId::Docker => {
+            notes.push(
+                "The Docker daemon socket is not mounted; adapters never grant access (SRS 14.4)."
+                    .into(),
+            );
+        }
     }
 
     IntegrationInspectReport {
@@ -105,14 +121,21 @@ fn execution_mounts_for(id: IntegrationId, claude_on: bool, codex_on: bool) -> V
         IntegrationId::ClaudeCode if claude_on => tool_execution_mounts(true, false),
         IntegrationId::Codex if codex_on => tool_execution_mounts(false, true),
         IntegrationId::ClaudeCode | IntegrationId::Codex => Vec::new(),
-        IntegrationId::Git | IntegrationId::SshAgent => Vec::new(),
+        IntegrationId::Git
+        | IntegrationId::SshAgent
+        | IntegrationId::Npm
+        | IntegrationId::Docker => Vec::new(),
     }
 }
 
 fn read_version(binary: &std::path::Path, id: IntegrationId) -> Option<String> {
     if !matches!(
         id,
-        IntegrationId::ClaudeCode | IntegrationId::Codex | IntegrationId::Git
+        IntegrationId::ClaudeCode
+            | IntegrationId::Codex
+            | IntegrationId::Git
+            | IntegrationId::Npm
+            | IntegrationId::Docker
     ) {
         return None;
     }

@@ -325,6 +325,19 @@ fn print_integration_inspect(report: &incog_core::tools::IntegrationInspectRepor
     if let Some(ref root) = report.profile_config_root {
         println!("profile config root: {root}");
     }
+    let spec = incog_core::tools::adapter_spec(report.id);
+    for (label, value) in [
+        ("supported versions", spec.supported_versions),
+        ("config paths", spec.config_paths),
+        ("authentication", spec.authentication),
+        ("credential references", spec.credential_references),
+        ("environment", spec.environment),
+        ("persistent state", spec.persistent_state),
+        ("cleanup", spec.cleanup),
+        ("limitations", spec.limitations),
+    ] {
+        println!("{label}: {value}");
+    }
     if !report.execution_mounts.is_empty() {
         println!("execution mounts (host → sandbox, read-only):");
         for m in &report.execution_mounts {
@@ -354,6 +367,8 @@ fn integration_id_label(id: incog_core::tools::IntegrationId) -> &'static str {
         IntegrationId::SshAgent => "ssh_agent",
         IntegrationId::ClaudeCode => "claude_code",
         IntegrationId::Codex => "codex",
+        IntegrationId::Npm => "npm",
+        IntegrationId::Docker => "docker",
     }
 }
 
@@ -392,9 +407,17 @@ fn parse_tool_env(arg: &str) -> Result<(String, String), String> {
 #[derive(Subcommand)]
 enum PolicyCommands {
     List,
-    Show { name: String },
-    Validate { name: String },
-    Inspect { name: String },
+    Show {
+        name: String,
+    },
+    /// Check a policy (all policies when no name is given)
+    Validate {
+        name: Option<String>,
+    },
+    /// Effective permissions of a policy (the one a bare `incog` would use when no name is given)
+    Inspect {
+        name: Option<String>,
+    },
 }
 
 fn die_core(err: CoreError) -> ! {
@@ -827,6 +850,12 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     let home = incog_core::profile::home_path(&doc.name);
                     println!("name: {}", doc.name);
                     println!("id: {}", doc.id);
+                    if let Some(t) = &doc.created_at {
+                        println!("created: {}", format_time(t));
+                    }
+                    if let Some(t) = &doc.updated_at {
+                        println!("updated: {}", format_time(t));
+                    }
                     if let Some(d) = &doc.description {
                         println!("description: {d}");
                     }
@@ -1044,25 +1073,39 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 let text = std::fs::read_to_string(path).expect("read policy");
                 print!("{text}");
             }
-            PolicyCommands::Validate { name } => match load_policy_by_name(name) {
-                Ok(policy) => match compile_policy(&policy).and_then(|plan| {
-                    validate_deny_vs_mounts(&policy, &plan)?;
-                    Ok(plan)
-                }) {
-                    Ok(_) => println!("policy {name}: valid"),
-                    Err(e) => die_policy(&format!("policy {name}: invalid — {e}")),
-                },
-                Err(e) => die_policy(&e.to_string()),
+            PolicyCommands::Validate { name: Some(name) } => match check_policy(name) {
+                Ok(()) => println!("policy {name}: valid"),
+                Err(e) => die_policy(&format!("policy {name}: invalid — {e}")),
             },
-            PolicyCommands::Inspect { name } => match load_policy_by_name(name)
-                .and_then(|p| compile_policy(&p).map_err(|e| e.to_string()))
-            {
-                Ok(plan) => {
-                    let config = load_config().unwrap_or_default();
-                    print_effective_permissions(&plan, &config, SessionHome::Temporary, false);
+            PolicyCommands::Validate { name: None } => {
+                let mut invalid = 0;
+                for name in list_policy_names() {
+                    match check_policy(&name) {
+                        Ok(()) => println!("policy {name}: valid"),
+                        Err(e) => {
+                            invalid += 1;
+                            println!("policy {name}: invalid — {}", redact_text(&e));
+                        }
+                    }
                 }
-                Err(e) => die_policy(&e),
-            },
+                if invalid > 0 {
+                    die_policy(&format!("{invalid} policy file(s) invalid"));
+                }
+            }
+            PolicyCommands::Inspect { name } => {
+                let config = load_config().unwrap_or_default();
+                let name = name
+                    .clone()
+                    .unwrap_or_else(|| resolve_policy_name(cli, &config));
+                match load_policy_by_name(&name)
+                    .and_then(|p| compile_policy(&p).map_err(|e| e.to_string()))
+                {
+                    Ok(plan) => {
+                        print_effective_permissions(&plan, &config, SessionHome::Temporary, false)
+                    }
+                    Err(e) => die_policy(&e),
+                }
+            }
         },
     }
 }
@@ -1142,12 +1185,9 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
         Some(name) => (term_ui::Kind::Profile, name.to_string()),
         None => (term_ui::Kind::Incognito, "incognito".to_string()),
     };
-    let indicator = term_ui::Indicator::start(
-        kind,
-        &label,
-        &request.policy_name,
-        request.run_command.is_none(),
-    );
+    let details = session_summary(&request, &config);
+    let indicator =
+        term_ui::Indicator::start(kind, &label, &details, request.run_command.is_none());
     let outcome = service.create(request);
     // process::exit skips destructors: restore the terminal title first.
     drop(indicator);
@@ -1235,6 +1275,40 @@ fn pick_session(print: bool) {
     let err = std::process::Command::new(&exe).args(last.args()).exec();
     eprintln!("error: {err}");
     std::process::exit(1);
+}
+
+/// Policy, network and storage of a session, for the start banner (SRS 17.2).
+fn session_summary(
+    request: &CreateSessionRequest,
+    config: &incog_core::policy::IncogConfig,
+) -> String {
+    let policy = &request.policy;
+    let network = if policy.network_disabled
+        || config.defaults.network == incog_core::policy::DefaultNetwork::Disabled
+    {
+        "no network".to_string()
+    } else if let Some(ports) = &policy.allowed_tcp_ports {
+        let ports: Vec<String> = ports.iter().map(u16::to_string).collect();
+        format!("network: TCP {} only", ports.join(", "))
+    } else {
+        "network on".to_string()
+    };
+    let storage = if request.profile_name.is_some() {
+        "profile home"
+    } else if request.temporary && !config.general.cleanup_on_exit {
+        "temporary home, kept"
+    } else if request.temporary {
+        "temporary home"
+    } else {
+        "your home"
+    };
+    format!("policy {} · {network} · {storage}", request.policy_name)
+}
+
+fn check_policy(name: &str) -> Result<(), String> {
+    let policy = load_policy_by_name(name).map_err(|e| e.to_string())?;
+    let plan = compile_policy(&policy).map_err(|e| e.to_string())?;
+    validate_deny_vs_mounts(&policy, &plan).map_err(|e| e.to_string())
 }
 
 fn resolve_policy_name(cli: &Cli, config: &incog_core::policy::IncogConfig) -> String {
@@ -1334,20 +1408,39 @@ fn inspect_session(key: &str) {
         Err(err) => die_core(err),
     };
     let (record, pid, alive) = (details.record, details.pid, details.process_alive);
+    let resources = details.resources;
     println!("id:        {}", record.id);
     if let Some(name) = &record.name {
         println!("name:      {name}");
     }
     println!("type:      {}", record.session_type);
     if let Some(profile) = &record.profile_name {
-        println!("profile:   {profile}");
+        match &record.profile_id {
+            Some(id) => println!("profile:   {profile} ({id})"),
+            None => println!("profile:   {profile}"),
+        }
     }
     println!("policy:    {}", record.policy_name);
     println!("shell:     {}", record.shell);
     println!("state:     {}", record.lifecycle_state);
-    println!("started:   {}", format_time(&record.created_at));
+    println!("created:   {}", format_time(&record.created_at));
+    if let Some(started) = &record.started_at {
+        println!("started:   {}", format_time(started));
+    }
     if let Some(ended) = &record.ended_at {
         println!("ended:     {}", format_time(ended));
+    }
+    if let Some(cleanup) = record.cleanup_state.as_deref().filter(|c| *c != "none") {
+        println!("cleanup:   {cleanup}");
+    }
+    for res in &resources {
+        println!(
+            "resource:  {} {} (owner marker {}, {})",
+            res.resource_type, res.resource_path, res.ownership_marker, res.cleanup_status
+        );
+    }
+    if let Some(snapshot) = &record.policy_snapshot {
+        println!("policy snapshot: {snapshot}");
     }
     if let Some(cwd) = &record.working_dir {
         println!("cwd:       {cwd}");

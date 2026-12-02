@@ -113,6 +113,12 @@ fn malformed_config_fails_and_read_only_commands_do_not_recover() {
     let orphan = f.root.path().join("tmp/incog-orphan");
     std::fs::create_dir_all(&orphan).unwrap();
     std::fs::write(orphan.join(".incog-session"), "orphan").unwrap();
+    // Older than the sweep's grace period for homes of starting sessions.
+    std::fs::File::open(&orphan)
+        .and_then(|d| {
+            d.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(600))
+        })
+        .unwrap();
     success(f.run(&["version"]));
     assert!(orphan.exists());
     assert!(!f.root.path().join("data/incog/incog.db").exists());

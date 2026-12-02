@@ -56,3 +56,19 @@ Sessions run in any terminal. `--window` opens a new window with the Incog icon 
 - macOS and Windows (no Bubblewrap).
 - Running `incog-exec` by hand for daily use.
 - `sudo incog` (breaks `PATH` and helpers).
+
+## Performance
+
+Measured with `scripts/bench.sh` (release build, 13th Gen Intel(R) Core(TM) i7-13700H, 20 threads, Linux 7.0.0-43-generic, 2026-12-02). NFR-001 asks for a basic session to start within 500 ms.
+
+| Measurement | Result |
+|---|---|
+| `incog run -- true`, start to exit incl. cleanup: `private` | median 73 ms, p90 86 ms |
+| same, `project` | median 84 ms, p90 100 ms |
+| same, `restricted` (Landlock + seccomp) | median 89 ms, p90 105 ms |
+| bare `bwrap … true` for comparison | median 45 ms |
+| removing a temporary home with 2000 files | median 65 ms |
+| memory of one session's `incog` supervisor | about 8.5 MB RSS |
+| 12 concurrent sessions | all start; each supervisor about 8.5 MB |
+
+Shell start-up (`.zshrc`, Oh My Zsh) comes on top and is not Incog's.

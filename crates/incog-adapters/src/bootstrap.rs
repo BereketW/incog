@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::{claude, codex};
+use crate::{claude, codex, pkgtools};
 
 #[derive(Debug, Clone, Copy, Default)]
 pub struct IntegrationBootstrapOptions {
@@ -29,6 +29,7 @@ pub fn bootstrap_profile_integrations(
     if opts.codex {
         codex::bootstrap_profile(home)?;
     }
+    pkgtools::bootstrap_profile(home)?;
     Ok(())
 }
 
@@ -43,5 +44,7 @@ pub fn runtime_env_for_profile(
     if opts.codex {
         pairs.extend(codex::runtime_env(home));
     }
+    pairs.extend(pkgtools::npm_runtime_env(home));
+    pairs.extend(pkgtools::docker_runtime_env(home));
     pairs
 }

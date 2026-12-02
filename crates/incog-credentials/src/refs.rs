@@ -86,6 +86,8 @@ pub fn add_reference(
     target: Option<&str>,
 ) -> Result<CredentialReference, CredentialError> {
     let cred = CredentialReference {
+        id: Some(incog_domain::ids::CredentialId::new_v4().to_string()),
+        created_at: Some(incog_domain::ids::unix_now()),
         name: name.to_string(),
         provider: "file".into(),
         path: host_path.to_string(),
@@ -108,6 +110,8 @@ pub fn add_command_reference(
     env: &str,
 ) -> Result<CredentialReference, CredentialError> {
     let cred = CredentialReference {
+        id: Some(incog_domain::ids::CredentialId::new_v4().to_string()),
+        created_at: Some(incog_domain::ids::unix_now()),
         name: name.to_string(),
         provider: "command".into(),
         path: String::new(),
@@ -242,6 +246,8 @@ mod tests {
     #[test]
     fn rejects_unknown_provider() {
         let cred = CredentialReference {
+            id: None,
+            created_at: None,
             name: "x".into(),
             provider: "vault".into(),
             path: "/tmp/x".into(),

@@ -3,6 +3,11 @@ use serde::{Deserialize, Serialize};
 /// External secret reference — never auto-imported (FR-044).
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CredentialReference {
+    /// SRS 11.4. Absent in references written before 0.1.6.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
     pub name: String,
     /// `file` (a host file, mounted read-only) or `command` (a secret manager
     /// command run on the host at session start; FR-044).

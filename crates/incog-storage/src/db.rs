@@ -6,6 +6,12 @@ use thiserror::Error;
 
 use crate::paths::data_dir;
 
+/// Version 2 (0.1.6): profile_id, started_at, cleanup_state,
+/// policy_snapshot columns and the session_resources table.
+const SCHEMA_VERSION: i64 = 2;
+/// Must match `incog_cleanup`'s marker file name.
+const OWNERSHIP_MARKER: &str = ".incog-session";
+
 #[derive(Debug, Error)]
 pub enum StorageError {
     #[error(transparent)]
@@ -29,6 +35,24 @@ pub struct SessionRecord {
     pub name: Option<String>,
     pub working_dir: Option<String>,
     pub ended_at: Option<String>,
+    pub profile_id: Option<String>,
+    /// When the sandbox process started (`created_at` is when setup began).
+    pub started_at: Option<String>,
+    /// `pending`, `removed`, `kept`, `failed`, or `none` (no temporary home).
+    pub cleanup_state: Option<String>,
+    /// The effective policy at launch, as JSON.
+    pub policy_snapshot: Option<String>,
+}
+
+/// SRS 11.5: a resource a session owns and must clean up.
+#[derive(Debug, Clone)]
+pub struct SessionResource {
+    pub id: i64,
+    pub session_id: String,
+    pub resource_type: String,
+    pub resource_path: String,
+    pub ownership_marker: String,
+    pub cleanup_status: String,
 }
 
 pub struct SessionStore {
@@ -70,9 +94,23 @@ impl SessionStore {
                 ended_at TEXT,
                 supervisor_pid INTEGER,
                 ephemeral_home TEXT
-             );",
+             );
+             CREATE TABLE IF NOT EXISTS session_resources (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                session_id TEXT NOT NULL,
+                resource_type TEXT NOT NULL,
+                resource_path TEXT NOT NULL,
+                ownership_marker TEXT NOT NULL,
+                cleanup_status TEXT NOT NULL
+             );
+             CREATE INDEX IF NOT EXISTS session_resources_session
+                ON session_resources (session_id);",
         )?;
         self.ensure_columns()?;
+        self.conn.execute(
+            "UPDATE schema_version SET version = ?1 WHERE version < ?1",
+            params![SCHEMA_VERSION],
+        )?;
         Ok(())
     }
 
@@ -88,6 +126,10 @@ impl SessionStore {
             ("profile_name", "TEXT"),
             ("name", "TEXT"),
             ("working_dir", "TEXT"),
+            ("profile_id", "TEXT"),
+            ("started_at", "TEXT"),
+            ("cleanup_state", "TEXT"),
+            ("policy_snapshot", "TEXT"),
         ] {
             if !existing.iter().any(|c| c == column) {
                 self.conn.execute(
@@ -104,8 +146,8 @@ impl SessionStore {
     pub fn insert_starting(&self, record: &RunningSessionInsert) -> Result<(), StorageError> {
         let now = time_now();
         self.conn.execute(
-            "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
+            "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, profile_id, cleanup_state, policy_snapshot)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
              ON CONFLICT(id) DO UPDATE SET
                lifecycle_state=excluded.lifecycle_state,
                supervisor_pid=excluded.supervisor_pid,
@@ -123,16 +165,82 @@ impl SessionStore {
                 record.profile_name,
                 record.name,
                 record.working_dir,
+                record.profile_id,
+                if record.ephemeral_home.is_some() { "pending" } else { "none" },
+                record.policy_snapshot,
             ],
+        )?;
+        if let Some(home) = record.ephemeral_home {
+            self.conn.execute(
+                "INSERT INTO session_resources (session_id, resource_type, resource_path, ownership_marker, cleanup_status)
+                 VALUES (?1, 'home', ?2, ?3, 'pending')",
+                params![record.id, home, format!("{home}/{}", OWNERSHIP_MARKER)],
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Attaches the temporary home created after the session was recorded.
+    pub fn attach_home(&self, id: &str, home: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sessions SET ephemeral_home = ?1, cleanup_state = 'pending' WHERE id = ?2",
+            params![home, id],
+        )?;
+        self.conn.execute(
+            "INSERT INTO session_resources (session_id, resource_type, resource_path, ownership_marker, cleanup_status)
+             VALUES (?1, 'home', ?2, ?3, 'pending')",
+            params![id, home, format!("{home}/{}", OWNERSHIP_MARKER)],
         )?;
         Ok(())
     }
 
+    /// Records a lifecycle step (`terminating`, `cleaning`) so `incog sessions`
+    /// shows it (FR-016). `ended_at` marks when the session began to end.
+    pub fn set_state(&self, id: &str, state: SessionLifecycleState) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sessions SET lifecycle_state = ?1, ended_at = ?2 WHERE id = ?3",
+            params![lifecycle_label(state), time_now(), id],
+        )?;
+        Ok(())
+    }
+
+    /// Outcome of removing the session's temporary resources (FR-031).
+    pub fn set_cleanup_state(&self, id: &str, state: &str) -> Result<(), StorageError> {
+        self.conn.execute(
+            "UPDATE sessions SET cleanup_state = ?1 WHERE id = ?2",
+            params![state, id],
+        )?;
+        self.conn.execute(
+            "UPDATE session_resources SET cleanup_status = ?1 WHERE session_id = ?2",
+            params![state, id],
+        )?;
+        Ok(())
+    }
+
+    pub fn list_resources(&self, session_id: &str) -> Result<Vec<SessionResource>, StorageError> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, session_id, resource_type, resource_path, ownership_marker, cleanup_status
+             FROM session_resources WHERE session_id = ?1 ORDER BY id",
+        )?;
+        let rows = stmt.query_map([session_id], |row| {
+            Ok(SessionResource {
+                id: row.get(0)?,
+                session_id: row.get(1)?,
+                resource_type: row.get(2)?,
+                resource_path: row.get(3)?,
+                ownership_marker: row.get(4)?,
+                cleanup_status: row.get(5)?,
+            })
+        })?;
+        Ok(rows.filter_map(Result::ok).collect())
+    }
+
     pub fn set_supervisor_pid(&self, id: &str, pid: u32) -> Result<(), StorageError> {
         let changed = self.conn.execute(
-            "UPDATE sessions SET supervisor_pid = ?1, lifecycle_state = 'running'
+            "UPDATE sessions SET supervisor_pid = ?1, lifecycle_state = 'running',
+               started_at = COALESCE(started_at, ?3)
              WHERE id = ?2 AND lifecycle_state IN ('starting', 'running')",
-            params![pid as i64, id],
+            params![pid as i64, id, time_now()],
         )?;
         if changed != 1 {
             return Err(StorageError::Message("session is no longer running".into()));
@@ -173,6 +281,10 @@ impl SessionStore {
             Some(home) if !Path::new(&home).exists() => {
                 self.conn
                     .execute("DELETE FROM sessions WHERE id = ?1", params![id])?;
+                self.conn.execute(
+                    "DELETE FROM session_resources WHERE session_id = ?1",
+                    params![id],
+                )?;
                 Ok(())
             }
             _ => self.mark_completed(id, state),
@@ -181,7 +293,7 @@ impl SessionStore {
 
     pub fn get_session(&self, id: &str) -> Result<Option<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at, profile_id, started_at, cleanup_state, policy_snapshot
              FROM sessions WHERE id = ?1",
         )?;
         let mut rows = stmt.query([id])?;
@@ -229,7 +341,7 @@ impl SessionStore {
 
     pub fn list_recent(&self, limit: usize) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at, profile_id, started_at, cleanup_state, policy_snapshot
              FROM sessions ORDER BY created_at DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit as i64], row_to_record)?;
@@ -252,8 +364,9 @@ impl SessionStore {
 
     pub fn list_running(&self) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
-             FROM sessions WHERE lifecycle_state IN ('running', 'starting') ORDER BY created_at DESC",
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at, profile_id, started_at, cleanup_state, policy_snapshot
+             FROM sessions WHERE lifecycle_state IN ('starting', 'running', 'terminating', 'cleaning')
+             ORDER BY created_at DESC",
         )?;
         let rows = stmt.query_map([], row_to_record)?;
         Ok(rows.filter_map(Result::ok).collect())
@@ -270,6 +383,8 @@ pub struct RunningSessionInsert<'a> {
     pub profile_name: Option<&'a str>,
     pub name: Option<&'a str>,
     pub working_dir: Option<&'a str>,
+    pub profile_id: Option<&'a str>,
+    pub policy_snapshot: Option<&'a str>,
 }
 
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRecord> {
@@ -287,16 +402,24 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRecord> {
         name: row.get(9)?,
         working_dir: row.get(10)?,
         ended_at: row.get(11)?,
+        profile_id: row.get(12)?,
+        started_at: row.get(13)?,
+        cleanup_state: row.get(14)?,
+        policy_snapshot: row.get(15)?,
     })
 }
 
 fn lifecycle_label(state: SessionLifecycleState) -> &'static str {
     match state {
+        SessionLifecycleState::Creating => "creating",
+        SessionLifecycleState::Validating => "validating",
+        SessionLifecycleState::Preparing => "preparing",
         SessionLifecycleState::Running => "running",
+        SessionLifecycleState::Terminating => "terminating",
+        SessionLifecycleState::Cleaning => "cleaning",
         SessionLifecycleState::Completed => "completed",
         SessionLifecycleState::Failed => "failed",
         SessionLifecycleState::Interrupted => "interrupted",
-        _ => "unknown",
     }
 }
 
@@ -328,6 +451,8 @@ mod tests {
                 profile_name: None,
                 name: Some("build"),
                 working_dir: Some("/tmp"),
+                profile_id: None,
+                policy_snapshot: Some("{}"),
             })
             .unwrap();
         assert_eq!(
@@ -341,9 +466,60 @@ mod tests {
             (row.lifecycle_state.as_str(), row.supervisor_pid),
             ("running", Some(42))
         );
+        assert!(row.started_at.is_some());
+        assert_eq!(row.policy_snapshot.as_deref(), Some("{}"));
+        store
+            .set_state("s1", SessionLifecycleState::Terminating)
+            .unwrap();
+        assert_eq!(
+            store.list_running().unwrap()[0].lifecycle_state,
+            "terminating"
+        );
+        store
+            .set_state("s1", SessionLifecycleState::Cleaning)
+            .unwrap();
         store
             .mark_completed("s1", SessionLifecycleState::Completed)
             .unwrap();
         assert!(store.set_supervisor_pid("s1", 43).is_err());
+    }
+
+    #[test]
+    fn temporary_home_is_tracked_as_a_resource() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let store = SessionStore::open(&dir.path().join("t.db")).unwrap();
+        store
+            .insert_starting(&RunningSessionInsert {
+                id: "s2",
+                session_type: "ephemeral",
+                shell: "sh",
+                policy_name: "private",
+                supervisor_pid: None,
+                ephemeral_home: Some("/tmp/incog-x-not-there"),
+                profile_name: None,
+                name: None,
+                working_dir: None,
+                profile_id: None,
+                policy_snapshot: None,
+            })
+            .unwrap();
+        let res = store.list_resources("s2").unwrap();
+        assert_eq!(res.len(), 1);
+        assert_eq!(
+            res[0].ownership_marker,
+            "/tmp/incog-x-not-there/.incog-session"
+        );
+        assert_eq!(res[0].cleanup_status, "pending");
+        store.set_cleanup_state("s2", "removed").unwrap();
+        assert_eq!(
+            store.list_resources("s2").unwrap()[0].cleanup_status,
+            "removed"
+        );
+        // The home is gone, so an incognito session leaves no trace (FR-033).
+        store
+            .finish_session("s2", SessionLifecycleState::Completed)
+            .unwrap();
+        assert!(store.get_session("s2").unwrap().is_none());
+        assert!(store.list_resources("s2").unwrap().is_empty());
     }
 }

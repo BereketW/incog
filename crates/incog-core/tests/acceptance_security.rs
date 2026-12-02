@@ -210,3 +210,69 @@ extern "C" {
     #[link_name = "getuid"]
     fn libc_getuid() -> u32;
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn agent_preset_cannot_reach_local_services() {
+    let f = Fixture::new();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let probe = format!(
+        "exec 3<>/dev/tcp/127.0.0.1/{port} 2>/dev/null && exit 10; test -e \"$HOME/.ssh\" && exit 11; exit 0"
+    );
+    let out = f
+        .command()
+        .args(["--policy", "agent", "run", "--", "/bin/bash", "-c", &probe])
+        .output()
+        .unwrap();
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    if stderr.contains("Landlock") && stderr.contains("network") {
+        eprintln!("skipped: kernel cannot enforce restricted network ({stderr})");
+        return;
+    }
+    assert_held(out, "agent: reached a local service or saw ~/.ssh");
+    // Control: the same probe connects under `project`, so the block is the policy's.
+    let control = f
+        .command()
+        .args([
+            "--policy",
+            "project",
+            "run",
+            "--",
+            "/bin/bash",
+            "-c",
+            &probe,
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(control.status.code(), Some(10), "control could not connect");
+    drop(listener);
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn concurrent_starts_do_not_sweep_each_others_homes() {
+    // Every start runs a recovery sweep; it used to delete the temporary home
+    // of a session that had created it but was not in the database yet.
+    let f = Fixture::new();
+    for round in 0..3 {
+        let children: Vec<_> = (0..10)
+            .map(|_| {
+                f.command()
+                    .args(["run", "--", "/bin/sh", "-c", "sleep 1"])
+                    .stdout(Stdio::null())
+                    .stderr(Stdio::piped())
+                    .spawn()
+                    .unwrap()
+            })
+            .collect();
+        for child in children {
+            let out = child.wait_with_output().unwrap();
+            assert!(
+                out.status.success(),
+                "round {round}: {}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+        }
+    }
+}

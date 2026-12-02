@@ -65,6 +65,13 @@ Prompt badge: orange `incognito` or a blue profile name (a Powerlevel10k segment
 - Config lives under the profile home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
 - Import host sessions: `incog integrations import claude --profile NAME --from host --full`.
 - Host project paths listed in Claude `projects/` are **read-only** mounted at the same absolute path (not whole `$HOME`).
+- For an agent you let run commands on its own, use the `agent` policy: `incog --profile work --policy agent`. It can reach the internet over HTTPS and git over SSH, but not services on your machine (databases, dev servers, the Docker API).
+
+## npm, pnpm and Docker in profiles
+
+Registry logins are per profile. Sessions point `npm_config_userconfig` at the profile's `~/.npmrc` (pnpm follows the profile's XDG dirs) and `DOCKER_CONFIG` at the profile's `~/.docker`. Your host `~/.npmrc` and `~/.docker/config.json` are not visible. The Docker daemon socket is never mounted by Incog.
+
+`incog integrations list` shows what is installed; `incog integrations inspect docker` lists what each adapter changes, where it keeps state and its limits.
 
 ## Knowing where you are, and switching
 
@@ -109,6 +116,8 @@ The agent socket is mounted read-only at `/run/incog/ssh-auth.sock` and `SSH_AUT
 ```bash
 incog policy list
 incog policy show restricted
+incog policy validate                 # check every policy file
+incog policy inspect                  # the policy a bare `incog` would use
 incog policy inspect project          # effective permissions, in words
 incog --policy project --preview      # what this session would get; does not start it
 incog --policy restricted --temporary
@@ -120,6 +129,7 @@ incog --policy restricted --temporary
 | `ephemeral` | temporary | like `private` | host |
 | `project` | temporary | only system files read-only and the project writable; `~/.ssh`, `~/.gnupg`, `~/.aws` hidden | host |
 | `restricted` | temporary | like `project` | none |
+| `agent` | temporary | like `project` | outgoing TCP to 22, 80, 443 only (no local services); Linux 6.7+ |
 | `standard` | your real home | everything | host |
 
 Restricted network (Linux 6.7+): outgoing TCP only to the listed ports, and no listening on TCP. UDP (so DNS) and unix sockets are not affected. If the kernel cannot enforce it, the session does not start.

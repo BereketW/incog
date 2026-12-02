@@ -30,7 +30,9 @@ pub struct Indicator {
 }
 
 impl Indicator {
-    pub fn start(kind: Kind, label: &str, policy: &str, interactive_shell: bool) -> Self {
+    /// `details` is the session summary shown after the name: policy, network
+    /// and storage (SRS 17.2).
+    pub fn start(kind: Kind, label: &str, details: &str, interactive_shell: bool) -> Self {
         let mut err = std::io::stderr();
         if !err.is_terminal() || std::env::var_os("INCOG_NO_INDICATOR").is_some() {
             return Self {
@@ -43,7 +45,7 @@ impl Indicator {
         out.extend_from_slice(b"\x1b[22;0t");
         out.extend_from_slice(title_sequence(&format!("incog: {label}")).as_bytes());
         if interactive_shell {
-            out.extend_from_slice(&banner(kind, label, policy, detect_graphics()));
+            out.extend_from_slice(&banner(kind, label, details, detect_graphics()));
         }
         let _ = err.write_all(&out);
         let _ = err.flush();
@@ -93,7 +95,7 @@ fn color_enabled() -> bool {
     std::env::var_os("NO_COLOR").is_none()
 }
 
-fn banner(kind: Kind, label: &str, policy: &str, graphics: Graphics) -> Vec<u8> {
+fn banner(kind: Kind, label: &str, details: &str, graphics: Graphics) -> Vec<u8> {
     let (colour, what) = match kind {
         Kind::Incognito => (ORANGE, "incognito"),
         Kind::Profile => (BLUE, "profile"),
@@ -114,13 +116,13 @@ fn banner(kind: Kind, label: &str, policy: &str, graphics: Graphics) -> Vec<u8> 
     if color_enabled() {
         out.extend_from_slice(
             format!(
-                " \x1b[1;38;5;{colour}mincog\x1b[0m {what}\x1b[1m{name}\x1b[0m \x1b[2m· policy {policy} · exit to leave\x1b[0m\n"
+                " \x1b[1;38;5;{colour}mincog\x1b[0m {what}\x1b[1m{name}\x1b[0m \x1b[2m· {details} · exit to leave\x1b[0m\n"
             )
             .as_bytes(),
         );
     } else {
         out.extend_from_slice(
-            format!(" incog {what}{name} · policy {policy} · exit to leave\n").as_bytes(),
+            format!(" incog {what}{name} · {details} · exit to leave\n").as_bytes(),
         );
     }
     out
@@ -216,13 +218,18 @@ mod tests {
 
     #[test]
     fn banner_names_profile_but_not_incognito() {
-        let p =
-            String::from_utf8(banner(Kind::Profile, "work", "private", Graphics::None)).unwrap();
-        assert!(p.contains("work") && p.contains("policy private"));
+        let p = String::from_utf8(banner(
+            Kind::Profile,
+            "work",
+            "policy private · network on · profile home",
+            Graphics::None,
+        ))
+        .unwrap();
+        assert!(p.contains("work") && p.contains("policy private · network on · profile home"));
         let i = String::from_utf8(banner(
             Kind::Incognito,
             "incognito",
-            "ephemeral",
+            "policy ephemeral",
             Graphics::None,
         ))
         .unwrap();

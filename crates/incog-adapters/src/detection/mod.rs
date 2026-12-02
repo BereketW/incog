@@ -1,7 +1,7 @@
 //! Host integration detection (FR-091).
 
 use crate::model::{IntegrationAvailability, IntegrationId, IntegrationProbe};
-use crate::{claude, codex, git, ssh};
+use crate::{claude, codex, git, pkgtools, ssh};
 
 pub fn probe_host_integrations() -> Vec<IntegrationProbe> {
     vec![
@@ -9,6 +9,8 @@ pub fn probe_host_integrations() -> Vec<IntegrationProbe> {
         ssh::probe_integration(),
         claude::probe_integration(),
         codex::probe_integration(),
+        pkgtools::probe_npm(),
+        pkgtools::probe_docker(),
     ]
 }
 

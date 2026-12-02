@@ -204,7 +204,39 @@ impl<B: SandboxBackend> SessionService<B> {
         }
 
         SessionManager::transition(&mut session, SessionLifecycleState::Preparing)?;
-        let mut prepared = self.backend.prepare(&plan)?;
+        // Record the session before its temporary home exists: every start
+        // runs a recovery sweep, and a home whose session is not in the
+        // database yet would be swept as an orphan by a concurrent start.
+        let store = SessionStore::open_default()?;
+        let profile_id = session.profile_id.map(|id| id.as_uuid().to_string());
+        let policy_snapshot = serde_json::to_string(&plan.effective_policy).ok();
+        store.insert_starting(&RunningSessionInsert {
+            id: &session.id.to_string(),
+            session_type: session_type_label(session.session_type, request.profile_name.as_deref()),
+            shell: &command.program,
+            policy_name: &request.policy_name,
+            supervisor_pid: None,
+            ephemeral_home: None,
+            profile_name: request.profile_name.as_deref(),
+            name: request.name.as_deref(),
+            working_dir: plan.launch_cwd.as_deref(),
+            profile_id: profile_id.as_deref(),
+            policy_snapshot: policy_snapshot.as_deref(),
+        })?;
+        let mut prepared = match self.backend.prepare(&plan) {
+            Ok(prepared) => prepared,
+            Err(err) => {
+                let _ =
+                    store.finish_session(&session.id.to_string(), SessionLifecycleState::Failed);
+                return Err(err.into());
+            }
+        };
+        if request.temporary {
+            store.attach_home(
+                &session.id.to_string(),
+                &prepared.home.display().to_string(),
+            )?;
+        }
         if request.temporary {
             // Tool integrations (Claude Code, Codex) scoped to the temporary home.
             let opts = incog_adapters::IntegrationBootstrapOptions::all_enabled();
@@ -230,18 +262,6 @@ impl<B: SandboxBackend> SessionService<B> {
         } else {
             None
         };
-        let store = SessionStore::open_default()?;
-        store.insert_starting(&RunningSessionInsert {
-            id: &session.id.to_string(),
-            session_type: session_type_label(session.session_type, request.profile_name.as_deref()),
-            shell: &command.program,
-            policy_name: &request.policy_name,
-            supervisor_pid: None,
-            ephemeral_home: ephemeral_home.as_deref(),
-            profile_name: request.profile_name.as_deref(),
-            name: request.name.as_deref(),
-            working_dir: plan.launch_cwd.as_deref(),
-        })?;
 
         let prepared_home = prepared.home.clone();
         tracing::info!(
@@ -253,15 +273,32 @@ impl<B: SandboxBackend> SessionService<B> {
             temporary = request.temporary,
         );
         let execution = self.backend.execute(prepared, command);
-        let cleanup = if let Some(home) = ephemeral_home.filter(|_| !keep_home) {
-            let path = PathBuf::from(home);
-            if path.exists() {
-                incog_cleanup::cleanup_if_owned(&path, &session.id.to_string())
-            } else {
+        let id = session.id.to_string();
+        let _ = store.set_state(&id, SessionLifecycleState::Terminating);
+        let _ = store.set_state(&id, SessionLifecycleState::Cleaning);
+        let cleanup = match ephemeral_home.as_deref() {
+            Some(_) if keep_home => {
+                let _ = store.set_cleanup_state(&id, "kept");
                 Ok(())
             }
-        } else {
-            Ok(())
+            Some(home) => {
+                let path = PathBuf::from(home);
+                let result = if path.exists() {
+                    incog_cleanup::cleanup_if_owned(&path, &id)
+                } else {
+                    Ok(())
+                };
+                if let Err(err) = &result {
+                    eprintln!(
+                        "incog: could not remove the temporary home {} ({err}); run `incog recover`",
+                        path.display()
+                    );
+                }
+                let _ =
+                    store.set_cleanup_state(&id, if result.is_ok() { "removed" } else { "failed" });
+                result
+            }
+            None => Ok(()),
         };
         let failed = execution
             .as_ref()
@@ -318,6 +355,8 @@ pub struct SessionDetails {
     pub record: incog_storage::SessionRecord,
     pub pid: Option<u32>,
     pub process_alive: bool,
+    /// Temporary resources the session owns (SRS 11.5).
+    pub resources: Vec<incog_storage::SessionResource>,
 }
 
 impl<B: SandboxBackend> SessionService<B> {
@@ -340,10 +379,12 @@ impl<B: SandboxBackend> SessionService<B> {
         };
         let pid = crate::close::resolve_supervisor_pid(&record);
         let process_alive = pid.is_some_and(incog_process::is_alive);
+        let resources = SessionStore::open_default()?.list_resources(&record.id)?;
         Ok(Some(SessionDetails {
             record,
             pid,
             process_alive,
+            resources,
         }))
     }
 

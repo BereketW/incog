@@ -13,6 +13,7 @@ cargo test --workspace -- --include-ignored --test-threads=1   # + sandbox accep
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 ./scripts/gen-cli-docs.sh                                # if you changed CLI flags or help text
+cargo build --release && ./scripts/bench.sh               # start-up, cleanup, memory (SRS 16.5)
 ```
 
 The acceptance tests start real sandboxes with fake homes under a temporary directory; they never touch your own profiles.

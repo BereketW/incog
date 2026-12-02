@@ -2,6 +2,24 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Fixed
+- Sessions started at the same moment could delete each other's temporary home (`bwrap: Can't find source path /tmp/incog-...`): the start-up recovery sweep removed homes whose session was not recorded yet. Sessions are now recorded before their home exists, and the sweep leaves homes younger than two minutes alone.
+
+### Added
+- `agent` policy preset for AI coding agents: like `project`, but outgoing TCP only to ports 22, 80 and 443, so the agent cannot reach local services (Linux 6.7+).
+- npm/pnpm and Docker CLI adapters: registry logins per profile (`npm_config_userconfig`, `DOCKER_CONFIG`); host `~/.npmrc` and `~/.docker` stay out. `incog integrations inspect TOOL` shows each adapter's versions, paths, authentication, state, cleanup and limits.
+- The session banner shows network and storage status next to the policy (`policy agent · network: TCP 22, 80, 443 only · temporary home`).
+- `incog sessions` shows `terminating` and `cleaning` while a session ends; `incog inspect` shows start time, cleanup result, the temporary home as an owned resource and the policy snapshot.
+- Cleanup is verified: a temporary home that still exists after removal is reported and left for `incog recover`.
+- `incog policy validate` with no name checks every policy; `incog policy inspect` with no name shows the default.
+- Profiles record `created_at`/`updated_at`; credential references get an id and creation time.
+- `scripts/bench.sh` measures start-up, cleanup, memory and concurrent sessions (SRS 16.5).
+
+### Changed
+- Session database schema version 2 (new columns and a `session_resources` table); older databases are migrated on first use.
+
 ## 0.1.5 — 2026-12-02
 
 ### Security

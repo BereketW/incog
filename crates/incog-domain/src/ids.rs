@@ -32,3 +32,13 @@ macro_rules! id_type {
 id_type!(SessionId);
 id_type!(ProfileId);
 id_type!(PolicyId);
+id_type!(CredentialId);
+
+/// Seconds since the Unix epoch, as stored in profile and session records.
+pub fn unix_now() -> String {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0)
+        .to_string()
+}
