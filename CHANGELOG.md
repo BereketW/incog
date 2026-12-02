@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.5 — 2026-12-02
 
 ### Security
 - `deny` rules now hide paths under allow-by-default policies (`private`, `standard`, custom); they were ignored before.

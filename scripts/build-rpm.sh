@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Build an RPM from a published release (or a local dist/ tarball):
-#   ./scripts/build-rpm.sh 0.1.4
+#   ./scripts/build-rpm.sh 0.1.5
 #   INCOG_TARBALL=dist/incog-x86_64-unknown-linux-gnu.tar.gz ./scripts/build-rpm.sh 0.1.5
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

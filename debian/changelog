@@ -1,3 +1,13 @@
+incog (0.1.5-1) unstable; urgency=medium
+
+  * Fix sessions failing to start on Debian 12 (absolute linker symlink).
+  * deny rules hide paths under allow-by-default policies; owner-only data dir.
+  * project policy, restricted network ports, resource limits, session expiry.
+  * Secrets from password managers, git signing, tool adapters.
+  * Shell completions, CLI reference, troubleshooting guide.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Wed, 02 Dec 2026 12:30:00 +0300
+
 incog (0.1.4-1) unstable; urgency=medium
 
   * Private minimal /dev in sessions instead of the host /dev.

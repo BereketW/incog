@@ -560,7 +560,7 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 
 [[package]]
 name = "incog-adapters"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "serde",
@@ -571,7 +571,7 @@ dependencies = [
 
 [[package]]
 name = "incog-cleanup"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "tempfile",
@@ -581,7 +581,7 @@ dependencies = [
 
 [[package]]
 name = "incog-cli"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "clap",
  "clap_complete",
@@ -596,7 +596,7 @@ dependencies = [
 
 [[package]]
 name = "incog-core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-adapters",
  "incog-cleanup",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "incog-credentials"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "incog-policy",
@@ -627,7 +627,7 @@ dependencies = [
 
 [[package]]
 name = "incog-domain"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "serde",
  "thiserror",
@@ -636,7 +636,7 @@ dependencies = [
 
 [[package]]
 name = "incog-environment"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "tempfile",
@@ -645,7 +645,7 @@ dependencies = [
 
 [[package]]
 name = "incog-policy"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "serde",
@@ -655,7 +655,7 @@ dependencies = [
 
 [[package]]
 name = "incog-process"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "libc",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "incog-profile"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-adapters",
  "incog-credentials",
@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "incog-sandbox"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "incog-environment",
@@ -699,7 +699,7 @@ dependencies = [
 
 [[package]]
 name = "incog-session"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "thiserror",
@@ -708,7 +708,7 @@ dependencies = [
 
 [[package]]
 name = "incog-storage"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "incog-domain",
  "rusqlite",
