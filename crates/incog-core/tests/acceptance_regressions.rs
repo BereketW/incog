@@ -527,3 +527,66 @@ fn profile_and_session_data_are_owner_only() {
     }
     assert_eq!(mode(&data.join("incog.db")), 0o600);
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn named_project_sessions_can_be_listed_inspected_and_closed() {
+    let f = Fixture::new();
+    let elsewhere = f.root.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    success(f.run(&["profile", "create", "work"]));
+    let mut child = ManagedChild(
+        f.command()
+            .args(["--profile", "work", "--name", "build", "--project"])
+            .arg(&elsewhere)
+            .args(["run", "--", "/bin/sh", "-c", "pwd > where; exec sleep 30"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap(),
+    );
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while !elsewhere.join("where").exists() {
+        assert!(
+            Instant::now() < deadline,
+            "session did not start in --project"
+        );
+        assert!(child.0.try_wait().unwrap().is_none());
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let project = std::fs::canonicalize(&elsewhere).unwrap();
+    assert_eq!(
+        std::fs::read_to_string(elsewhere.join("where"))
+            .unwrap()
+            .trim(),
+        project.to_str().unwrap()
+    );
+    let listed = String::from_utf8(success(f.run(&["sessions"])).stdout).unwrap();
+    assert!(listed.contains("name=build"), "{listed}");
+    assert!(
+        listed.contains(&format!("cwd={}", project.display())),
+        "{listed}"
+    );
+    let inspected = String::from_utf8(success(f.run(&["inspect", "build"])).stdout).unwrap();
+    assert!(inspected.contains("state:     running"), "{inspected}");
+    assert!(inspected.contains("(running)"), "{inspected}");
+
+    // Bulk close refuses without confirmation when not interactive.
+    let out = f
+        .command()
+        .args(["close", "--all"])
+        .stdin(Stdio::null())
+        .output()
+        .unwrap();
+    assert!(!out.status.success());
+    assert!(
+        child.0.try_wait().unwrap().is_none(),
+        "closed without confirmation"
+    );
+    success(f.run(&["close", "build"]));
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while child.0.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "session did not exit");
+        std::thread::sleep(Duration::from_millis(10));
+    }
+}

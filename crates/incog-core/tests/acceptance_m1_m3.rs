@@ -74,6 +74,7 @@ sandbox_test! {
             policy_name: "private".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), "exit 0".into()]),
+            name: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -101,6 +102,7 @@ sandbox_test! {
             policy_name: "private".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
+            name: None,
         })
         .unwrap();
     assert_eq!(result.exit_code, 0);
@@ -124,6 +126,7 @@ sandbox_test! {
             policy_name: "private".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
+            name: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -146,6 +149,7 @@ sandbox_test! {
             policy_name: "private".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
+            name: None,
         })
         .expect("session");
     assert_eq!(result.exit_code, 0);
@@ -178,6 +182,7 @@ sandbox_test! {
             policy_name: "restricted".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
+            name: None,
         })
         .unwrap();
     assert_eq!(result.exit_code, 0, "restricted session must not read ~/.ssh");

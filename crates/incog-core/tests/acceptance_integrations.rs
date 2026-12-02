@@ -53,6 +53,7 @@ fn run_profile_shell(profile: &str, script: &str) -> i32 {
             policy_name: "private".into(),
             profile_name: Some(profile.into()),
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
+            name: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)
@@ -122,6 +123,7 @@ sandbox_test! {
                     policy_name: "private".into(),
                     profile_name: None,
                     run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
+                    name: None,
                 })
                 .map(|r| r.exit_code);
             assert!(matches!(code, Ok(0)), "ephemeral session must scope tool config under temp HOME: {code:?}");

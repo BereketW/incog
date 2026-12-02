@@ -62,6 +62,13 @@ install -m755 "${src}/bin/incog" "${src}/bin/incog-exec" "${PREFIX}/bin/"
 rm -rf "${PREFIX}/share/incog/policies" "${PREFIX}/share/incog/integrations"
 cp -R "${src}/share/incog/policies" "${src}/share/incog/integrations" "${PREFIX}/share/incog/"
 cp -R "${src}/share/doc/incog/." "${PREFIX}/share/doc/incog/"
+# Shell completions (bash-completion and fish find these under ~/.local/share).
+for dir in bash-completion/completions zsh/site-functions fish/vendor_completions.d; do
+  if [ -d "${src}/share/${dir}" ]; then
+    mkdir -p "${PREFIX}/share/${dir}"
+    cp "${src}/share/${dir}/"* "${PREFIX}/share/${dir}/"
+  fi
+done
 
 say "installed $("${PREFIX}/bin/incog" version | head -1) to ${PREFIX}/bin"
 

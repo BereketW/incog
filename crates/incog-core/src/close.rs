@@ -22,11 +22,13 @@ pub fn close_all_sessions() -> Result<usize, CoreError> {
 
 pub fn close_session(session_id: &str) -> Result<(), CoreError> {
     let store = SessionStore::open_default()?;
-    let Some(record) = store.get_session(session_id)? else {
+    let Some(record) = store.find_session(session_id)? else {
         return Err(CoreError::InvalidRequest(format!(
             "session not found: {session_id}"
         )));
     };
+    let session_id = record.id.clone();
+    let session_id = session_id.as_str();
 
     if record.lifecycle_state != "running" {
         return Err(CoreError::InvalidRequest(format!(

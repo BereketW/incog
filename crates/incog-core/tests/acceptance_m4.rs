@@ -76,6 +76,7 @@ fn run_profile_markers(
             policy_name: "private".into(),
             profile_name: Some(profile.into()),
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script]),
+            name: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)

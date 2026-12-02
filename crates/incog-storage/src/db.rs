@@ -26,6 +26,9 @@ pub struct SessionRecord {
     pub supervisor_pid: Option<u32>,
     pub ephemeral_home: Option<String>,
     pub profile_name: Option<String>,
+    pub name: Option<String>,
+    pub working_dir: Option<String>,
+    pub ended_at: Option<String>,
 }
 
 pub struct SessionStore {
@@ -74,36 +77,24 @@ impl SessionStore {
     }
 
     fn ensure_columns(&self) -> Result<(), StorageError> {
-        let mut has_pid = false;
-        let mut has_home = false;
-        let mut has_profile = false;
-        let mut stmt = self.conn.prepare("PRAGMA table_info(sessions)")?;
-        let rows = stmt.query_map([], |row| {
-            let name: String = row.get(1)?;
-            Ok(name)
-        })?;
-        for name in rows.flatten() {
-            if name == "supervisor_pid" {
-                has_pid = true;
+        let existing: Vec<String> = {
+            let mut stmt = self.conn.prepare("PRAGMA table_info(sessions)")?;
+            let rows = stmt.query_map([], |row| row.get::<_, String>(1))?;
+            rows.flatten().collect()
+        };
+        for (column, kind) in [
+            ("supervisor_pid", "INTEGER"),
+            ("ephemeral_home", "TEXT"),
+            ("profile_name", "TEXT"),
+            ("name", "TEXT"),
+            ("working_dir", "TEXT"),
+        ] {
+            if !existing.iter().any(|c| c == column) {
+                self.conn.execute(
+                    &format!("ALTER TABLE sessions ADD COLUMN {column} {kind}"),
+                    [],
+                )?;
             }
-            if name == "ephemeral_home" {
-                has_home = true;
-            }
-            if name == "profile_name" {
-                has_profile = true;
-            }
-        }
-        if !has_pid {
-            self.conn
-                .execute("ALTER TABLE sessions ADD COLUMN supervisor_pid INTEGER", [])?;
-        }
-        if !has_home {
-            self.conn
-                .execute("ALTER TABLE sessions ADD COLUMN ephemeral_home TEXT", [])?;
-        }
-        if !has_profile {
-            self.conn
-                .execute("ALTER TABLE sessions ADD COLUMN profile_name TEXT", [])?;
         }
         Ok(())
     }
@@ -111,8 +102,8 @@ impl SessionStore {
     pub fn upsert_running(&self, record: &RunningSessionInsert) -> Result<(), StorageError> {
         let now = time_now();
         self.conn.execute(
-            "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+            "INSERT INTO sessions (id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)
              ON CONFLICT(id) DO UPDATE SET
                lifecycle_state=excluded.lifecycle_state,
                supervisor_pid=excluded.supervisor_pid,
@@ -128,6 +119,8 @@ impl SessionStore {
                 record.supervisor_pid.map(|p| p as i64),
                 record.ephemeral_home,
                 record.profile_name,
+                record.name,
+                record.working_dir,
             ],
         )?;
         Ok(())
@@ -185,7 +178,7 @@ impl SessionStore {
 
     pub fn get_session(&self, id: &str) -> Result<Option<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
              FROM sessions WHERE id = ?1",
         )?;
         let mut rows = stmt.query([id])?;
@@ -196,9 +189,44 @@ impl SessionStore {
         }
     }
 
+    /// Finds a session by full id, unique id prefix, or exact name (newest
+    /// running session with that name first).
+    pub fn find_session(&self, key: &str) -> Result<Option<SessionRecord>, StorageError> {
+        if let Some(record) = self.get_session(key)? {
+            return Ok(Some(record));
+        }
+        let mut stmt = self.conn.prepare(
+            "SELECT id FROM sessions WHERE name = ?1
+             ORDER BY lifecycle_state = 'running' DESC, created_at DESC LIMIT 1",
+        )?;
+        if let Some(id) = stmt
+            .query_row([key], |row| row.get::<_, String>(0))
+            .optional()?
+        {
+            return self.get_session(&id);
+        }
+        if key.len() < 4 || !key.chars().all(|c| c.is_ascii_hexdigit() || c == '-') {
+            return Ok(None);
+        }
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id FROM sessions WHERE id LIKE ?1 || '%' LIMIT 2")?;
+        let ids: Vec<String> = stmt
+            .query_map([key], |row| row.get(0))?
+            .filter_map(Result::ok)
+            .collect();
+        match ids.as_slice() {
+            [id] => self.get_session(id),
+            [] => Ok(None),
+            _ => Err(StorageError::Message(format!(
+                "session id prefix {key} is ambiguous; give more characters"
+            ))),
+        }
+    }
+
     pub fn list_recent(&self, limit: usize) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
              FROM sessions ORDER BY created_at DESC LIMIT ?1",
         )?;
         let rows = stmt.query_map([limit as i64], row_to_record)?;
@@ -207,7 +235,7 @@ impl SessionStore {
 
     pub fn list_running(&self) -> Result<Vec<SessionRecord>, StorageError> {
         let mut stmt = self.conn.prepare(
-            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name
+            "SELECT id, session_type, shell, policy_name, lifecycle_state, created_at, supervisor_pid, ephemeral_home, profile_name, name, working_dir, ended_at
              FROM sessions WHERE lifecycle_state = 'running' ORDER BY created_at DESC",
         )?;
         let rows = stmt.query_map([], row_to_record)?;
@@ -223,6 +251,8 @@ pub struct RunningSessionInsert<'a> {
     pub supervisor_pid: Option<u32>,
     pub ephemeral_home: Option<&'a str>,
     pub profile_name: Option<&'a str>,
+    pub name: Option<&'a str>,
+    pub working_dir: Option<&'a str>,
 }
 
 fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRecord> {
@@ -237,6 +267,9 @@ fn row_to_record(row: &rusqlite::Row<'_>) -> rusqlite::Result<SessionRecord> {
         supervisor_pid: pid.map(|p| p as u32),
         ephemeral_home: row.get(7)?,
         profile_name: row.get(8)?,
+        name: row.get(9)?,
+        working_dir: row.get(10)?,
+        ended_at: row.get(11)?,
     })
 }
 

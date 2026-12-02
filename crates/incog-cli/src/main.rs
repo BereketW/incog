@@ -55,6 +55,14 @@ struct Cli {
     #[arg(long, global = true, default_value = "private")]
     policy: String,
 
+    /// Start the session in this project directory (it is the writable working directory)
+    #[arg(long, global = true, value_name = "DIR")]
+    project: Option<std::path::PathBuf>,
+
+    /// Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
+    #[arg(long, global = true)]
+    name: Option<String>,
+
     #[command(subcommand)]
     command: Option<Commands>,
 }
@@ -66,11 +74,21 @@ enum Commands {
         #[arg(long)]
         all: bool,
     },
-    /// Close a session (or all running sessions with `--all`)
+    /// Close a session by id, id prefix or name (or all running sessions with `--all`)
     Close {
         session_id: Option<String>,
         #[arg(long)]
         all: bool,
+        /// Do not ask for confirmation with `--all`
+        #[arg(long, short = 'y')]
+        yes: bool,
+    },
+    /// Show details of one session (id, id prefix or name)
+    Inspect { session: String },
+    /// Print a shell completion script (bash, zsh, fish, elvish, powershell)
+    Completion {
+        #[arg(value_name = "SHELL")]
+        target: clap_complete::Shell,
     },
     /// Diagnostics for kernel and sandbox dependencies
     Doctor,
@@ -181,6 +199,10 @@ enum ProfileCommands {
         name: String,
     },
     Delete {
+        name: String,
+    },
+    /// Open the profile file in $VISUAL/$EDITOR and validate it on save
+    Edit {
         name: String,
     },
     Update {
@@ -328,6 +350,14 @@ fn main() {
     if cli.window {
         open_in_window();
     }
+    if let Some(dir) = &cli.project {
+        enter_project(dir);
+    }
+    if let Some(name) = &cli.name {
+        if let Err(msg) = validate_session_name(name) {
+            die_usage(&msg);
+        }
+    }
     wire_incog_exec_env();
     if matches!(
         cli.command,
@@ -363,25 +393,43 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             Ok(rows) if rows.is_empty() => println!("no sessions recorded yet"),
             Ok(rows) => {
                 for row in rows {
+                    let opt = |key: &str, v: &Option<String>| {
+                        v.as_ref()
+                            .map(|v| format!("  {key}={v}"))
+                            .unwrap_or_default()
+                    };
                     println!(
-                        "{}  {}  {}  policy={}  state={}  started={}{}",
+                        "{}  {}  {}  policy={}  state={}  started={}{}{}{}",
                         row.id,
                         row.session_type,
                         row.shell,
                         row.policy_name,
                         row.lifecycle_state,
-                        row.created_at,
-                        row.profile_name
-                            .as_ref()
-                            .map(|p| format!("  profile={p}"))
-                            .unwrap_or_default()
+                        format_time(&row.created_at),
+                        opt("name", &row.name),
+                        opt("profile", &row.profile_name),
+                        opt("cwd", &row.working_dir),
                     );
                 }
             }
             Err(err) => die_core(err),
         },
-        Commands::Close { session_id, all } => {
+        Commands::Inspect { session } => inspect_session(session),
+        Commands::Completion { target } => {
+            use clap::CommandFactory;
+            use std::io::Write;
+            let mut script = Vec::new();
+            clap_complete::generate(*target, &mut Cli::command(), "incog", &mut script);
+            // Ignore a closed pipe (`incog completion zsh | head`).
+            let _ = std::io::stdout().write_all(&script);
+        }
+        Commands::Close {
+            session_id,
+            all,
+            yes,
+        } => {
             if *all {
+                confirm_close_all(*yes);
                 match incog_core::close_all_sessions() {
                     Ok(n) => println!("closed {n} session(s)"),
                     Err(err) => die_core(err),
@@ -616,6 +664,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
                 Err(err) => die_core(err),
             },
+            ProfileCommands::Edit { name } => edit_profile(name),
             ProfileCommands::Show { name } => match show_profile(name) {
                 Ok(doc) => {
                     let home = incog_profile::ProfileStore::home_path(&doc.name);
@@ -866,6 +915,7 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
         policy_name,
         profile_name: cli.profile.clone(),
         run_command,
+        name: cli.name.clone(),
     };
 
     let (kind, label) = match cli.profile.as_deref() {
@@ -1001,4 +1051,201 @@ fn fallback_private_policy() -> SecurityPolicy {
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,
     }
+}
+
+/// `--project DIR`: run from that directory, so it becomes the session's
+/// writable working directory (and the only one under default-deny policies).
+fn enter_project(dir: &std::path::Path) {
+    let canonical = match std::fs::canonicalize(dir) {
+        Ok(p) if p.is_dir() => p,
+        Ok(p) => die_usage(&format!("--project: {} is not a directory", p.display())),
+        Err(e) => die_usage(&format!("--project {}: {e}", dir.display())),
+    };
+    if let Err(e) = std::env::set_current_dir(&canonical) {
+        die_usage(&format!("--project {}: {e}", canonical.display()));
+    }
+}
+
+fn validate_session_name(name: &str) -> Result<(), String> {
+    let ok = !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'));
+    if ok {
+        Ok(())
+    } else {
+        Err("session name: 1-64 letters, digits, `-`, `_` or `.`".into())
+    }
+}
+
+/// Unix seconds to local `YYYY-MM-DD HH:MM`; anything else is shown as stored.
+fn format_time(stored: &str) -> String {
+    let Ok(secs) = stored.trim().parse::<i64>() else {
+        return stored.to_string();
+    };
+    // `time_t` is 32-bit on some targets, so keep the checked conversion.
+    #[allow(clippy::useless_conversion)]
+    let Some(t) = libc::time_t::try_from(secs).ok() else {
+        return stored.to_string();
+    };
+    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+    if unsafe { libc::localtime_r(&t, &mut tm) }.is_null() {
+        return stored.to_string();
+    }
+    format!(
+        "{:04}-{:02}-{:02} {:02}:{:02}",
+        tm.tm_year + 1900,
+        tm.tm_mon + 1,
+        tm.tm_mday,
+        tm.tm_hour,
+        tm.tm_min
+    )
+}
+
+fn inspect_session(key: &str) {
+    let record = match incog_core::find_session(key) {
+        Ok(Some(r)) => r,
+        Ok(None) => die_usage(&format!("session not found: {key}")),
+        Err(err) => die_core(err),
+    };
+    let pid = incog_core::resolve_supervisor_pid(&record);
+    let alive = pid.is_some_and(incog_process::is_alive);
+    println!("id:        {}", record.id);
+    if let Some(name) = &record.name {
+        println!("name:      {name}");
+    }
+    println!("type:      {}", record.session_type);
+    if let Some(profile) = &record.profile_name {
+        println!("profile:   {profile}");
+    }
+    println!("policy:    {}", record.policy_name);
+    println!("shell:     {}", record.shell);
+    println!("state:     {}", record.lifecycle_state);
+    println!("started:   {}", format_time(&record.created_at));
+    if let Some(ended) = &record.ended_at {
+        println!("ended:     {}", format_time(ended));
+    }
+    if let Some(cwd) = &record.working_dir {
+        println!("cwd:       {cwd}");
+    }
+    match &record.ephemeral_home {
+        Some(home) => println!(
+            "home:      {home} (temporary{})",
+            if std::path::Path::new(home).exists() {
+                ""
+            } else {
+                ", removed"
+            }
+        ),
+        None => {
+            if let Some(profile) = &record.profile_name {
+                let home = incog_profile::ProfileStore::home_path(profile);
+                println!("home:      {} (profile)", home.display());
+            }
+        }
+    }
+    if let Some(pid) = pid {
+        println!(
+            "process:   {pid} ({})",
+            if alive { "running" } else { "not running" }
+        );
+    }
+    if record.lifecycle_state == "running" && !alive && pid.is_some() {
+        println!("note:      the process is gone; `incog recover` will clean this up");
+    }
+}
+
+fn confirm_close_all(yes: bool) {
+    if yes {
+        return;
+    }
+    let running = match list_active_sessions() {
+        Ok(rows) => rows.len(),
+        Err(err) => die_core(err),
+    };
+    if running == 0 {
+        return;
+    }
+    use std::io::{BufRead, IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        die_usage("close --all needs confirmation; pass --yes when not running interactively");
+    }
+    eprint!("Close {running} running session(s)? Unsaved work in them is lost. [y/N] ");
+    let _ = std::io::stderr().flush();
+    let mut answer = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut answer);
+    if !matches!(answer.trim(), "y" | "Y" | "yes" | "YES" | "Yes") {
+        eprintln!("cancelled");
+        std::process::exit(ExitCode::Usage.as_i32());
+    }
+}
+
+/// `profile edit`: edit a copy, validate it, and only then replace the profile.
+fn edit_profile(name: &str) {
+    let path = incog_profile::profile_config_path(name);
+    if !path.is_file() {
+        die_usage(&format!("profile not found: {name}"));
+    }
+    let editor = std::env::var("VISUAL")
+        .or_else(|_| std::env::var("EDITOR"))
+        .ok()
+        .filter(|e| !e.trim().is_empty())
+        .unwrap_or_else(|| "vi".into());
+    let draft = path.with_extension("toml.edit");
+    if let Err(e) = std::fs::copy(&path, &draft) {
+        die_usage(&format!("{}: {e}", path.display()));
+    }
+    loop {
+        // The editor value may carry arguments (`code --wait`); run it via sh.
+        let status = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(format!("{editor} \"$1\""))
+            .arg("incog-edit")
+            .arg(&draft)
+            .status();
+        if !status.is_ok_and(|s| s.success()) {
+            let _ = std::fs::remove_file(&draft);
+            die_usage(&format!("editor `{editor}` failed; profile unchanged"));
+        }
+        match check_profile_draft(name, &draft) {
+            Ok(()) => break,
+            Err(err) => {
+                eprintln!("error: {err}");
+                use std::io::{BufRead, IsTerminal, Write};
+                if !std::io::stdin().is_terminal() {
+                    let _ = std::fs::remove_file(&draft);
+                    std::process::exit(ExitCode::Usage.as_i32());
+                }
+                eprint!("Edit again? [Y/n] ");
+                let _ = std::io::stderr().flush();
+                let mut answer = String::new();
+                let _ = std::io::stdin().lock().read_line(&mut answer);
+                if matches!(answer.trim(), "n" | "N" | "no") {
+                    let _ = std::fs::remove_file(&draft);
+                    eprintln!("profile unchanged");
+                    std::process::exit(ExitCode::Usage.as_i32());
+                }
+            }
+        }
+    }
+    if let Err(e) = std::fs::rename(&draft, &path) {
+        let _ = std::fs::remove_file(&draft);
+        die_usage(&format!("{}: {e}", path.display()));
+    }
+    println!("profile {name} updated");
+}
+
+fn check_profile_draft(name: &str, draft: &std::path::Path) -> Result<(), String> {
+    let text = std::fs::read_to_string(draft).map_err(|e| e.to_string())?;
+    let doc: incog_profile::ProfileDocument =
+        toml::from_str(&text).map_err(|e| format!("invalid profile: {e}"))?;
+    if doc.name != name {
+        return Err(format!(
+            "`name` must stay \"{name}\" (create a new profile to rename)"
+        ));
+    }
+    load_policy_by_name(&doc.default_policy)
+        .map_err(|e| format!("default_policy \"{}\": {e}", doc.default_policy))?;
+    Ok(())
 }

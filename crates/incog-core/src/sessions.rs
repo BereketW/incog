@@ -11,3 +11,9 @@ pub fn list_recent_sessions(limit: usize) -> Result<Vec<SessionRecord>, CoreErro
     let store = SessionStore::open_default()?;
     Ok(store.list_recent(limit)?)
 }
+
+/// Looks a session up by id, unique id prefix, or name.
+pub fn find_session(key: &str) -> Result<Option<SessionRecord>, CoreError> {
+    let store = SessionStore::open_default()?;
+    Ok(store.find_session(key)?)
+}

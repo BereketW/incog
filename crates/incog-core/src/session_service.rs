@@ -25,6 +25,8 @@ pub struct CreateSessionRequest {
     pub profile_name: Option<String>,
     /// When set, run this executable instead of an interactive shell.
     pub run_command: Option<Vec<String>>,
+    /// Descriptive session name (FR-017), shown by `incog sessions`.
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone)]
@@ -195,6 +197,8 @@ impl<B: SandboxBackend> SessionService<B> {
             supervisor_pid: None,
             ephemeral_home: ephemeral_home.as_deref(),
             profile_name: request.profile_name.as_deref(),
+            name: request.name.as_deref(),
+            working_dir: plan.launch_cwd.as_deref(),
         })?;
 
         let execution = self.backend.execute(prepared, command);

@@ -38,6 +38,11 @@ cp -R policies "${pkg}/share/incog/policies"
 cp -R integrations "${pkg}/share/incog/integrations"
 install -m644 README.md LICENSE-APACHE LICENSE-MIT "${pkg}/share/doc/incog/"
 install -m644 docs/user/*.md "${pkg}/share/doc/incog/"
+install -d "${pkg}/share/bash-completion/completions" "${pkg}/share/zsh/site-functions" \
+  "${pkg}/share/fish/vendor_completions.d"
+target/release/incog completion bash > "${pkg}/share/bash-completion/completions/incog"
+target/release/incog completion zsh > "${pkg}/share/zsh/site-functions/_incog"
+target/release/incog completion fish > "${pkg}/share/fish/vendor_completions.d/incog.fish"
 
 # Fail the release if seccomp is still dynamically linked.
 if ldd "${pkg}/bin/incog-exec" | grep -q libseccomp; then

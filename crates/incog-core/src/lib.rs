@@ -9,7 +9,7 @@ pub mod recovery;
 pub mod session_service;
 pub mod sessions;
 
-pub use close::{close_all_sessions, close_session};
+pub use close::{close_all_sessions, close_session, resolve_supervisor_pid};
 pub use doctor::{print_doctor, run_doctor};
 pub use error::{die as die_error, CoreError};
 pub use incog_profile::ProfileUpdate;
@@ -24,4 +24,4 @@ pub use profile_service::{
 };
 pub use recovery::{recover_interrupted_sessions, RecoveryReport};
 pub use session_service::{CreateSessionRequest, SessionResult, SessionService};
-pub use sessions::{list_active_sessions, list_recent_sessions};
+pub use sessions::{find_session, list_active_sessions, list_recent_sessions};

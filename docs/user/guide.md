@@ -14,18 +14,26 @@ The launch directory is writable unless an explicit policy mount already makes i
 
 ```bash
 incog doctor
-incog sessions
-incog close --all
+incog sessions                 # running sessions; --all for history
+incog inspect build            # one session: id, id prefix or name
+incog close build
+incog close --all              # asks first; --yes to skip
 
 incognito
 incog --profile personal
+incog --profile work --name build --project ~/src/app   # named, starts in that project
 incog run --profile work -- npm test
 
 incog profile list
 incog profile create work --description "Day job"
+incog profile edit work                   # $EDITOR, validated before it is saved
 incog profile import-shell-config work    # host zshrc + omz mounts
 incog integrations import claude --profile personal --from host --full
 ```
+
+Incognito sessions are not kept in `incog sessions --all` once they end and their temporary home is removed. Profile sessions are.
+
+Shell completion is installed by the release tarball, `.deb` and AUR package. To set it up by hand: `incog completion zsh > ~/.local/share/zsh/site-functions/_incog` (that directory must be in `fpath`), `incog completion bash > ~/.local/share/bash-completion/completions/incog`, or `incog completion fish > ~/.config/fish/completions/incog.fish`.
 
 ## Shell integration
 

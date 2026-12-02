@@ -2,6 +2,20 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Security
+- `deny` rules now hide paths under allow-by-default policies (`private`, `standard`, custom); they were ignored before.
+- Incog's data dir, profile homes, locks and runtime files are owner-only (`0700`, database `0600`); existing installs are tightened on the next run.
+- Incognito sessions leave no row in the session history once cleaned up.
+
+### Added
+- `incog inspect <session>`, `incog completion <shell>`, `incog profile edit <name>`.
+- `--name` to label a session and `--project DIR` to start in a project; `close` and `inspect` take an id, id prefix or name.
+- `incog sessions` shows the name and working directory.
+- `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
+- Completion scripts in the release tarball, `.deb` and AUR package.
+
 ## 0.1.4 — 2026-12-02
 
 ### Security

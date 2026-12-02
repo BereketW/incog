@@ -23,6 +23,12 @@ override_dh_auto_install:
 	cp $(CURDIR)/docs/user/guide.md $(CURDIR)/debian/incog/usr/share/doc/incog/
 	cp $(CURDIR)/docs/user/install.md $(CURDIR)/debian/incog/usr/share/doc/incog/
 	cp $(CURDIR)/README.md $(CURDIR)/debian/incog/usr/share/doc/incog/README
+	install -d $(CURDIR)/debian/incog/usr/share/bash-completion/completions \
+		$(CURDIR)/debian/incog/usr/share/zsh/vendor-completions \
+		$(CURDIR)/debian/incog/usr/share/fish/vendor_completions.d
+	$(CURDIR)/target/release/incog completion bash > $(CURDIR)/debian/incog/usr/share/bash-completion/completions/incog
+	$(CURDIR)/target/release/incog completion zsh > $(CURDIR)/debian/incog/usr/share/zsh/vendor-completions/_incog
+	$(CURDIR)/target/release/incog completion fish > $(CURDIR)/debian/incog/usr/share/fish/vendor_completions.d/incog.fish
 
 override_dh_dwz:
 	:

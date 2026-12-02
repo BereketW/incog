@@ -43,6 +43,7 @@ fn run_shell(policy: &str, temporary: bool, script: &str) -> i32 {
             policy_name: policy.into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
+            name: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)

@@ -21,4 +21,9 @@ package() {
   cp -R share/incog/policies share/incog/integrations "$pkgdir/usr/share/incog/"
   install -Dm644 share/doc/incog/LICENSE-APACHE share/doc/incog/LICENSE-MIT -t "$pkgdir/usr/share/licenses/$pkgname/"
   install -Dm644 share/doc/incog/README.md -t "$pkgdir/usr/share/doc/$pkgname/"
+  if [ -d share/bash-completion ]; then
+    install -Dm644 share/bash-completion/completions/incog -t "$pkgdir/usr/share/bash-completion/completions/"
+    install -Dm644 share/zsh/site-functions/_incog -t "$pkgdir/usr/share/zsh/site-functions/"
+    install -Dm644 share/fish/vendor_completions.d/incog.fish -t "$pkgdir/usr/share/fish/vendor_completions.d/"
+  fi
 }

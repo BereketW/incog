@@ -44,6 +44,7 @@ fn run_private_ephemeral(script: &str) -> i32 {
             policy_name: "private".into(),
             profile_name: None,
             run_command: Some(vec!["/usr/bin/sh".into(), "-c".into(), script.into()]),
+            name: None,
         })
         .map(|r| r.exit_code)
         .unwrap_or(1)
@@ -124,6 +125,7 @@ sandbox_test! {
                 policy_name: "private".into(),
                 profile_name: None,
                 run_command: Some(vec!["/bin/true".into()]),
+                name: None,
             })
             .expect("session");
         let elapsed = start.elapsed();
