@@ -3,6 +3,7 @@ mod diagnostics;
 mod kitty;
 mod picker;
 mod term_ui;
+mod tray;
 mod window;
 
 use std::ffi::OsString;
@@ -78,6 +79,8 @@ enum Commands {
         #[command(subcommand)]
         command: DesktopCommands,
     },
+    /// Panel icon: running sessions, new Incog windows, start at login
+    Tray,
     /// Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)
     Pick {
         /// Print the chosen command line instead of running it (for shell widgets)
@@ -494,6 +497,12 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             Err(err) => die_core(err),
         },
         Commands::Pick { print } => pick_session(*print),
+        Commands::Tray => {
+            if let Err(err) = tray::run() {
+                eprintln!("error: {err}");
+                std::process::exit(1);
+            }
+        }
         Commands::Desktop { command } => match command {
             DesktopCommands::Install => match desktop::install(&profile_names()) {
                 Ok(path) => {
