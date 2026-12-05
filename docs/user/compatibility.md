@@ -33,6 +33,16 @@ Landlock needs Linux 5.13+ (6.7+ for restricted network). `incog doctor` reports
 
 Sessions run in any terminal. `--window` opens a new window with the Incog icon in kitty, WezTerm, foot and Alacritty, and falls back to GNOME Terminal, Konsole or `x-terminal-emulator` with the terminal's own icon.
 
+While an interactive session runs, its terminal shows it:
+
+| | Tab title | Prompt badge | Window styling |
+|---|---|---|---|
+| kitty (remote control on) | yes | yes | logo watermark, coloured tab, tinted background |
+| WezTerm, Ghostty, GNOME Terminal and other VTE terminals, Konsole, foot, Alacritty, xterm | yes | yes | tinted background (orange incognito, blue profile), put back when the session ends |
+| Inside tmux or screen, Linux console | yes | yes | none |
+
+The tint asks the terminal for its background first (OSC 11), followed by a request every terminal answers, so terminals that do not report their background are left unchanged and no reply reaches the shell. Checked against a simulated terminal; expected in the terminals listed, which all document OSC 11 and OSC 111. `INCOG_NO_INDICATOR=1` turns all of it off.
+
 ## Runtime requirements
 
 | Requirement | Notes |
@@ -47,7 +57,7 @@ Sessions run in any terminal. `--window` opens a new window with the Incog icon 
 | Feature | Used when | If missing |
 |---|---|---|
 | Landlock | `restricted` policy (`landlock = "required"`) | Session rejected; best-effort custom policies warn |
-| Landlock network (ABI 4, Linux 6.7+) | `[network] mode = "restricted"` | Session rejected |
+| Landlock network (ABI 4, Linux 6.7+) | `[network] mode = "restricted"` with `allow_tcp_ports` only | Session rejected (`allow_domains` does not need it) |
 | seccomp | `restricted` (`seccomp = "required"`) | Session rejected; best-effort custom policies warn |
 | systemd user session | `[limits]` processes, memory, CPU | Session rejected (`max_open_files` works without it) |
 

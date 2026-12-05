@@ -27,6 +27,8 @@ enum Graphics {
 pub struct Indicator {
     title_pushed: bool,
     _kitty: Option<crate::kitty::KittyStyle>,
+    /// Other terminals: background tint only. Dropped before the title pops.
+    _tint: Option<crate::osc_tint::OscTint>,
 }
 
 impl Indicator {
@@ -38,6 +40,7 @@ impl Indicator {
             return Self {
                 title_pushed: false,
                 _kitty: None,
+                _tint: None,
             };
         }
         let mut out = Vec::new();
@@ -52,9 +55,13 @@ impl Indicator {
         let kitty = interactive_shell
             .then(|| crate::kitty::KittyStyle::apply(kind))
             .flatten();
+        let tint = (interactive_shell && kitty.is_none())
+            .then(|| crate::osc_tint::OscTint::apply(kind))
+            .flatten();
         Self {
             title_pushed: true,
             _kitty: kitty,
+            _tint: tint,
         }
     }
 }

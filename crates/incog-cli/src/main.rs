@@ -1,6 +1,7 @@
 mod desktop;
 mod diagnostics;
 mod kitty;
+mod osc_tint;
 mod picker;
 mod term_ui;
 mod tray;

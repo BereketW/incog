@@ -12,6 +12,8 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 - **More shells:** dash, ksh and mksh get the session badge and tab title through `$ENV` (`~/.incog/prompt.sh`); Nushell through `config.nu` (`~/.incog/prompt.nu`), with history kept in the profile or deleted with the temporary home. All of them start interactive, and `incog doctor` lists them.
 
+- **Session colour beyond kitty:** WezTerm, Ghostty, GNOME Terminal and other VTE terminals, Konsole, foot, Alacritty and xterm get the background tinted orange (incognito) or blue (profile) while a session runs, and put back exactly afterwards. Terminals that do not report their background are left alone.
+
 ### Fixed
 
 - `ssh` (and git over SSH) failed in every session on systems whose `/etc/ssh/ssh_config.d` holds root-owned files, such as Ubuntu with systemd's `20-systemd-ssh-proxy.conf`: "Bad owner or permissions". Sessions now see user-owned copies of those files.
