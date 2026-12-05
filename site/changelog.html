@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · Incog</title>
+<meta name="description" content="Every Incog release: security fixes, bug fixes, new features and changes, straight from CHANGELOG.md on GitHub.">
+<meta name="theme-color" content="#f4f4f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath%20d=%27M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.950,7.950,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- taste-skill-ignore: JetBrains Mono is only for literal code; Schibsted Grotesk is the page face --><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f4f2; --surface:#eaeae7; --paper:#fff; --ink:#141416; --soft:#55585e; --blue:#2f7cf6; --hot:#ff8700;
+  --k-sec:#b3261e; --k-fix:#9a5b00; --k-add:#16763a; --k-chg:#1d5fc9;
+  --sans:"Schibsted Grotesk",system-ui,sans-serif;
+  --mono:"JetBrains Mono" /* taste-skill-ignore: code only */,ui-monospace,monospace;
+  --m:clamp(20px,3.2vw,48px); --ease:cubic-bezier(.2,.7,.1,1);
+  --side:clamp(320px,30vw,440px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:24px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+svg{display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+::selection{background:var(--hot);color:#1a1205}
+code{font-family:var(--mono);font-size:.84em;background:var(--bg);padding:.08em .4em;border-radius:5px;overflow-wrap:anywhere}
+
+/* left: fixed panel */
+.side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--bg);padding:28px var(--m) 28px;display:flex;flex-direction:column}
+/* the logo, top left */
+.side-brand{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;height:40px;padding:0 12px 0 6px;margin-left:-6px;border-radius:12px;font-weight:600;font-size:16px;letter-spacing:-.01em;text-decoration:none;transition:background-color .2s}
+.side-brand:hover{background:var(--surface)}
+.side-brand .mark{width:28px;height:28px;border-radius:8px;background:var(--hot);display:grid;place-items:center}
+.side-brand .mark svg{width:19px;height:19px;fill:#1a1205}
+.side-main{margin-top:auto;margin-bottom:auto;padding-block:40px}
+h1{font-size:clamp(2.25rem,1.6rem + 1.6vw,3.25rem);line-height:1.02;letter-spacing:-.04em;font-weight:600;margin:0}
+.lede{margin:16px 0 0;color:var(--soft);max-width:32ch}
+.facts{margin:32px 0 0;display:grid;gap:2px}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;font-size:.9375rem}
+.facts dt{color:var(--soft)}
+.facts dd{margin:0;font-weight:500}
+.side-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:500;text-decoration:none;padding:.55em 1em;border-radius:999px;background:var(--paper);transition:background-color .2s,color .2s}
+.pill:hover{background:var(--ink);color:#fff}
+.pill svg{width:16px;height:16px;fill:currentColor}
+.toc{margin-top:28px;display:grid;gap:2px}
+.toc a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;font-size:.9375rem;padding:6px 10px;margin-inline:-10px;border-radius:8px;color:var(--soft);transition:background-color .15s,color .15s}
+.toc a:hover{background:var(--paper);color:var(--ink)}
+.toc a.on{color:var(--ink);font-weight:600;background:var(--paper)}
+.toc small{font-size:.8125rem}
+.side-foot{display:flex;justify-content:space-between;gap:12px;font-size:.875rem;color:var(--soft)}
+.side-foot a{color:var(--soft);text-decoration:none}
+.side-foot a:hover{color:var(--ink)}
+
+/* right: the releases */
+main{margin-left:var(--side);padding:28px var(--m) 120px;max-width:calc(var(--side) + 900px)}
+.rel{padding-block:56px 64px}
+.rel+.rel{border-top:10px solid var(--bg)}
+.rel-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:24px}
+.rel h2{margin:0;font-size:clamp(2rem,1.5rem + 1.4vw,2.75rem);font-weight:600;letter-spacing:-.04em;line-height:1}
+.rel h2 a{text-decoration:none}
+.rel h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.date{color:var(--soft);font-size:.9375rem}
+.tag{font-size:.8125rem;font-weight:600;padding:.2em .7em;border-radius:999px;background:var(--ink);color:#fff}
+.tag.next{background:var(--bg);color:var(--soft)}
+.note{margin:0 0 20px;color:var(--soft);max-width:68ch}
+.alert{background:#fbeceb;border-radius:14px;padding:18px 22px;margin:0 0 28px;max-width:76ch}
+.alert h3{margin:0 0 8px;font-size:1rem;color:var(--k-sec)}
+.body{position:relative;max-width:76ch}
+.body h3{display:flex;align-items:center;gap:10px;font-size:1.125rem;font-weight:600;margin:28px 0 8px;letter-spacing:-.01em}
+.body h3 i{width:9px;height:9px;border-radius:50%}
+ul.items{list-style:none;margin:0;padding:0}
+.items li{position:relative;padding:5px 0 5px 22px}
+.items li::before{content:"–";position:absolute;left:2px;color:var(--soft)}
+.clip{/* taste-skill-ignore: fade-out mask on a collapsed release, not a colour fill */max-height:520px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.more{display:inline-flex;align-items:center;gap:8px;margin-top:18px;border:0;background:var(--bg);border-radius:999px;padding:.6em 1.15em;font-size:.875rem;font-weight:500;transition:background-color .2s}
+.more:hover{background:var(--ink);color:#fff}
+.more svg{width:14px;height:14px;fill:currentColor;transition:transform .25s var(--ease)}
+.more[aria-expanded=true] svg{transform:rotate(180deg)}
+.foot-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.rel .pill{background:var(--bg)}
+.rel{animation:rise .6s var(--ease) both;animation-delay:calc(var(--n,0)*70ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.rel{animation:none}}
+
+@media (max-width:900px){
+  main{padding-top:0}
+  .side{position:static;width:auto;padding-bottom:36px}
+  .side-main{padding-block:48px 0}
+  .toc,.side-foot{display:none}
+  main{margin-left:0}
+}
+</style>
+</head>
+<body>
+<aside class="side">
+  <a class="side-brand" href="./" aria-label="Incog home"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path class="hat" d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z"/><path class="specs" d="M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><span>Incog</span></a>
+  <div class="side-main">
+    <h1>Every change to Incog</h1>
+    <p class="lede">Security fixes, bug fixes and new features in each release, straight from GitHub.</p>
+    <dl class="facts">
+      <div><dt>Latest</dt><dd id="f-latest">v0.1.6</dd></div>
+      <div><dt>Released</dt><dd id="f-date">Dec 5, 2026</dd></div>
+    </dl>
+    <div class="side-links">
+      <a class="pill" href="https://github.com/BereketW/incog/releases"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M208.31,75.68A59.78,59.78,0,0,0,202.93,28,8,8,0,0,0,196,24a59.75,59.75,0,0,0-48,24H124A59.75,59.75,0,0,0,76,24a8,8,0,0,0-6.93,4,59.78,59.78,0,0,0-5.38,47.68A58.14,58.14,0,0,0,56,104v8a56.06,56.06,0,0,0,48.44,55.47A39.8,39.8,0,0,0,96,192v8H72a24,24,0,0,1-24-24A40,40,0,0,0,8,136a8,8,0,0,0,0,16,24,24,0,0,1,24,24,40,40,0,0,0,40,40H96v16a8,8,0,0,0,16,0V192a24,24,0,0,1,48,0v40a8,8,0,0,0,16,0V192a39.8,39.8,0,0,0-8.44-24.53A56.06,56.06,0,0,0,216,112v-8A58.14,58.14,0,0,0,208.31,75.68Z"/></svg>GitHub releases</a>
+      <a class="pill" href="https://github.com/BereketW/incog/blob/main/CHANGELOG.md">CHANGELOG.md</a>
+    </div>
+    <nav class="toc" id="toc" aria-label="Releases"></nav>
+  </div>
+  <div class="side-foot"><span>Apache-2.0 or MIT</span><a href="./">← Back to Incog</a></div>
+</aside>
+
+<main>
+  <div id="releases">
+    <noscript><p class="note">Read the <a href="https://github.com/BereketW/incog/blob/main/CHANGELOG.md">changelog on GitHub</a>.</p></noscript>
+  </div>
+</main>
+
+<script type="text/plain" id="snapshot"># Changelog
+
+All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## 0.1.6 — 2026-12-05
+
+### Fixed
+- Sessions started at the same moment could delete each other's temporary home (`bwrap: Can't find source path /tmp/incog-...`): the start-up recovery sweep removed homes whose session was not recorded yet. Sessions are now recorded before their home exists, and the sweep leaves homes younger than two minutes alone.
+
+### Added
+- `agent` policy preset for AI coding agents: like `project`, but outgoing TCP only to ports 22, 80 and 443, so the agent cannot reach local services (Linux 6.7+).
+- npm/pnpm and Docker CLI adapters: registry logins per profile (`npm_config_userconfig`, `DOCKER_CONFIG`); host `~/.npmrc` and `~/.docker` stay out. `incog integrations inspect TOOL` shows each adapter's versions, paths, authentication, state, cleanup and limits.
+- The session banner shows network and storage status next to the policy (`policy agent · network: TCP 22, 80, 443 only · temporary home`).
+- `incog sessions` shows `terminating` and `cleaning` while a session ends; `incog inspect` shows start time, cleanup result, the temporary home as an owned resource and the policy snapshot.
+- Cleanup is verified: a temporary home that still exists after removal is reported and left for `incog recover`.
+- `incog policy validate` with no name checks every policy; `incog policy inspect` with no name shows the default.
+- Profiles record `created_at`/`updated_at`; credential references get an id and creation time.
+- `scripts/bench.sh` measures start-up, cleanup, memory and concurrent sessions (SRS 16.5).
+
+### Changed
+- Session database schema version 2 (new columns and a `session_resources` table); older databases are migrated on first use.
+
+## 0.1.5 — 2026-12-02
+
+### Security
+- `deny` rules now hide paths under allow-by-default policies (`private`, `standard`, custom); they were ignored before.
+- Incog's data dir, profile homes, locks and runtime files are owner-only (`0700`, database `0600`); existing installs are tightened on the next run.
+- Incognito sessions leave no row in the session history once cleaned up.
+
+### Fixed
+- Sessions failed to start on Debian 12 (`bwrap: Can't create file at /lib64/ld-linux-x86-64.so.2`): the dynamic linker there is an absolute symlink, which bwrap cannot bind over. Linker paths that are symlinks are no longer bound separately.
+- zsh profile sessions kept no history (zsh's `SAVEHIST` defaults to 0) and pointed `HISTFILE` at `.bash_history`. zsh now uses `.zsh_history` with `SAVEHIST=5000`.
+
+### Changed
+- Supervisor PID files live in `$XDG_RUNTIME_DIR/incog` (falling back to the data dir); the tray lock and kitty logo use an owner-only runtime dir that refuses symlinks or other owners, instead of a shared `/tmp/incog`.
+- Profile environment entries are validated: shell variable names only, and Incog-managed names (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) are rejected. A profile that sets one of these no longer loads until the entry is removed.
+
+### Added
+- `incog inspect <session>`, `incog completion <shell>`, `incog profile edit <name>`.
+- `--name` to label a session and `--project DIR` to start in a project; `close` and `inspect` take an id, id prefix or name.
+- `incog sessions` shows the name and working directory.
+- `incog close --all` asks for confirmation (`--yes` to skip; refuses when not interactive).
+- Completion scripts in the release tarball, `.deb` and AUR package.
+- Credentials from secret managers: `incog profile credential add PROFILE NAME --env VAR -- COMMAND` runs the command at session start and passes the secret only through that session's environment (FR-044, FR-046).
+- RPM packaging (`packaging/rpm/incog.spec`, `scripts/build-rpm.sh`).
+- Docs: generated CLI reference (`docs/user/cli.md`), shell/distro compatibility, troubleshooting guide, `CONTRIBUTING.md`.
+- Config: `[general] cleanup_on_exit`, `[privacy] persist_ephemeral_metadata`, and `[defaults]` (`network = "disabled"` cuts the network for every session).
+- `project` policy preset: only system files (read-only) and the project directory (writable), with network.
+- Restricted network: `[network] mode = "restricted"` with `allow_tcp_ports` (Landlock, Linux 6.7+; fails closed).
+- `[limits]` in policies: `max_processes`, `max_memory_mb`, `max_cpu_percent` (systemd user scope) and `max_open_files`.
+- `--preview` shows what a session would be allowed to do without starting it; `policy inspect` prints the same summary.
+- Default-deny policies with network get the resolver files (`/etc/resolv.conf`, `/etc/hosts`) explicitly.
+- Session expiry: `--max-age` and `--idle-timeout` (and `max_session_age` / `idle_timeout` in config for incognito sessions) close the session and clean up.
+- Git signing in profiles: `--git-signing-key`, `--git-signing-format`, `--sign-commits` (SSH signing works through the forwarded agent).
+- `incog profile tool add|remove|list`: keep a CLI tool's config inside the profile home via an env var.
+- `incog profile env <name>`: the environment a profile session gets, secrets redacted.
+- Errors show a diagnostic id (`error[E-...]`), the failed operation and a suggested action.
+- `--debug` (debug logging with a disclosure notice) and `INCOG_LOG_FORMAT=json` (structured `session.start` / `session.end` events).
+- `incog doctor` lists installed shells and checks restricted-network and resource-limit support.
+- Config, profile and policy files carry a format `version`; files from a newer Incog are refused with a clear error. Unknown `[defaults]` keys are errors.
+
+## 0.1.4 — 2026-12-02
+
+### Security
+- Sessions get a minimal private `/dev` (`bwrap --dev`) instead of the host's: no host `/dev/shm`, no other terminals' `/dev/pts`, no raw devices. GPU devices (`/dev/dri`, `/dev/nvidia*`) are no longer visible inside sessions.
+
+### Added
+- `incog doctor` reports `host_socket_isolation` (Landlock scopes, Linux 6.12+).
+- Panel (tray) icon: `incog tray`.
+- `SECURITY.md` and GitHub private vulnerability reporting.
+- Website (`site/`, GitHub Pages) with a live terminal demo; README "Why Incog?" comparison.
+
+## 0.1.3 — 2026-12-02
+
+Includes 0.1.1 and 0.1.2, which were not published separately.
+
+### Security
+- Sandboxes that share the host network could connect to host abstract unix sockets (e.g. kitty remote control) and type into host terminals. Landlock now scopes abstract sockets and signals (Linux 6.12+).
+- `incog close` / `recover` now terminate sandboxes (previously no-ops).
+- Host `~/.codex` (including `auth.json`) is no longer mounted into sessions; tool mounts are narrow.
+- Bare `incog` uses a temporary home; only `--policy standard` exposes the real home.
+- Landlock / seccomp fail closed under `restricted`; the TIOCSTI guard cannot be bypassed with high ioctl bits.
+
+### Added
+- Session indicator: tab title, prompt badges (zsh, bash, fish), start banner with the Incog mark.
+- kitty: logo, tab colour and background tint while a session runs.
+- `--window`: new terminal window with the Incog icon in the dock.
+- `incog pick` (Ctrl+Alt+I), `incog desktop install`.
+- Per-profile SSH agent (`--ssh-agent`); job control in interactive sessions.
+- `[shell] incognito_theme`: host Oh My Zsh theme in incognito without the host `.zshrc`.
+- Prebuilt x86_64 / aarch64 releases, `.deb`, one-line installer.
+
+### Fixed
+- Oh My Zsh / Powerlevel10k in copied-shell profiles only worked in the first session; `~/.p10k.zsh` now shared (no configuration wizard).
+
+## 0.1.0 — 2026-12-01
+
+Initial public beta. Affected by the security issues fixed in 0.1.3.
+</script>
+<script>
+{
+const REPO = "https://github.com/BereketW/incog";
+const KIND = { Security: "var(--k-sec)", Fixed: "var(--k-fix)", Added: "var(--k-add)", Changed: "var(--k-chg)" };
+const ORDER = ["Fixed", "Added", "Changed"];
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const inline = t => esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  .replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, '<a href="$2">$1</a>');
+const fmt = d => d ? new Date(d + "T12:00:00").toLocaleDateString("en", { month: "short", day: "numeric", year: "numeric" }) : "";
+function parse(md) {
+  return md.split(/^## /m).slice(1).map(chunk => {
+    const lines = chunk.split("\n"), head = lines.shift().trim();
+    const m = head.match(/^([\w.\-]+)(?:\s+[—-]\s+(\d{4}-\d{2}-\d{2}))?/);
+    const r = { name: m ? m[1] : head, date: (m && m[2]) || "", note: [], items: [] };
+    let kind = "Changed";
+    for (const raw of lines) {
+      const l = raw.trimEnd();
+      if (/^### /.test(l)) kind = l.slice(4).trim();
+      else if (/^\s*[-*] /.test(l)) r.items.push({ kind, text: l.replace(/^\s*[-*] /, "") });
+      else if (/^\s{2,}\S/.test(l) && r.items.length) r.items[r.items.length - 1].text += " " + l.trim();
+      else if (l.trim() && !r.items.length) r.note.push(l.trim());
+    }
+    return r;
+  }).filter(r => r.items.length || r.note.length);
+}
+const chev = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,53.66,90.34L128,164.69l74.34-74.35a8,8,0,0,1,11.32,11.32Z"/></svg>';
+const slug = r => /^\d/.test(r.name) ? "v" + r.name : "next";
+function render(md) {
+  const rels = parse(md); if (!rels.length) return;
+  const latest = rels.find(r => /^\d/.test(r.name));
+  if (latest) { document.getElementById("f-latest").textContent = "v" + latest.name; document.getElementById("f-date").textContent = fmt(latest.date); }
+  document.getElementById("releases").innerHTML = rels.map((r, n) => {
+    const next = !/^\d/.test(r.name), id = slug(r);
+    const prev = rels.slice(n + 1).find(x => /^\d/.test(x.name));
+    const href = next ? (prev ? `${REPO}/compare/v${prev.name}...main` : `${REPO}/commits/main`) : `${REPO}/releases/tag/v${r.name}`;
+    const sec = r.items.filter(x => x.kind === "Security");
+    const kinds = [...ORDER.filter(k => r.items.some(x => x.kind === k)), ...new Set(r.items.map(x => x.kind).filter(k => k !== "Security" && !ORDER.includes(k)))];
+    const body = kinds.map(k => `<h3><i style="background:${KIND[k] || "var(--soft)"}"></i>${esc(k)}</h3><ul class="items">${r.items.filter(x => x.kind === k).map(x => `<li>${inline(x.text)}</li>`).join("")}</ul>`).join("");
+    const long = r.items.length - sec.length > 9;
+    return `<article class="rel" id="${id}" style="--n:${Math.min(n, 4)}" aria-labelledby="${id}-h">
+      <div class="rel-h"><h2 id="${id}-h"><a href="#${id}">${next ? "Next release" : "v" + esc(r.name)}</a></h2>
+        <span class="date">${next ? "On main, not released yet" : fmt(r.date)}</span>
+        ${r === latest ? '<span class="tag">Latest</span>' : next ? '<span class="tag next">Unreleased</span>' : ""}</div>
+      ${r.note.length ? `<p class="note">${inline(r.note.join(" "))}</p>` : ""}
+      ${sec.length ? `<div class="alert"><h3>Security</h3><ul class="items">${sec.map(x => `<li>${inline(x.text)}</li>`).join("")}</ul></div>` : ""}
+      ${body ? `<div class="body${long ? " clip" : ""}" id="${id}-b">${body}</div>` : ""}
+      ${long ? `<button class="more" type="button" aria-expanded="false" aria-controls="${id}-b">${chev}<span>Expand release</span></button>` : ""}
+      <div class="foot-links"><a class="pill" href="${href}">${next ? (prev ? `Compare v${prev.name}...main` : "Commits on main") : `v${esc(r.name)} on GitHub`}</a></div>
+    </article>`;
+  }).join("");
+  document.getElementById("toc").innerHTML = rels.map(r => `<a href="#${slug(r)}" data-id="${slug(r)}"><span>${/^\d/.test(r.name) ? "v" + esc(r.name) : "Next"}</span><small>${r.items.length ? r.items.length + " change" + (r.items.length === 1 ? "" : "s") : "first release"}</small></a>`).join("");
+  watch();
+}
+document.getElementById("releases").addEventListener("click", e => {
+  const b = e.target.closest(".more"); if (!b) return;
+  const body = document.getElementById(b.getAttribute("aria-controls"));
+  const open = b.getAttribute("aria-expanded") !== "true";
+  body.classList.toggle("clip", !open); b.setAttribute("aria-expanded", open);
+  b.querySelector("span").textContent = open ? "Collapse release" : "Expand release";
+  if (!open) b.closest(".rel").scrollIntoView({ block: "start" });
+});
+let io;
+function watch() {
+  io && io.disconnect();
+  const links = [...document.querySelectorAll("#toc a")];
+  io = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.dataset.id === e.target.id));
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll(".rel").forEach(el => io.observe(el));
+}
+render(document.getElementById("snapshot").textContent);
+const hash = location.hash;
+fetch("https://raw.githubusercontent.com/BereketW/incog/main/CHANGELOG.md", { cache: "no-cache" })
+  .then(r => r.ok ? r.text() : Promise.reject(r.status))
+  .then(md => { render(md); if (hash) document.querySelector(hash)?.scrollIntoView(); })
+  .catch(() => {});
+}
+</script>
+</body>
+</html>
