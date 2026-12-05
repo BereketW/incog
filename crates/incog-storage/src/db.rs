@@ -72,6 +72,9 @@ impl SessionStore {
 
     pub fn open(path: &Path) -> Result<Self, StorageError> {
         let conn = Connection::open(path)?;
+        // Sessions start side by side; one that finds the database locked waits for it
+        // (rusqlite's default, set here because the locked migration relies on it).
+        conn.busy_timeout(std::time::Duration::from_secs(5))?;
         // Deleted incognito rows are overwritten, not left in free pages.
         conn.execute_batch("PRAGMA secure_delete = ON;")?;
         let store = Self { conn };
@@ -79,7 +82,24 @@ impl SessionStore {
         Ok(store)
     }
 
+    /// Brings the schema up to date. Concurrent starts all run this: the write
+    /// lock is taken first (`BEGIN IMMEDIATE`), so the columns are checked and
+    /// added by one process at a time and never twice.
     fn migrate(&self) -> Result<(), StorageError> {
+        self.conn.execute_batch("BEGIN IMMEDIATE;")?;
+        match self.migrate_locked() {
+            Ok(()) => {
+                self.conn.execute_batch("COMMIT;")?;
+                Ok(())
+            }
+            Err(e) => {
+                let _ = self.conn.execute_batch("ROLLBACK;");
+                Err(e)
+            }
+        }
+    }
+
+    fn migrate_locked(&self) -> Result<(), StorageError> {
         self.conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS schema_version (version INTEGER NOT NULL);
              INSERT INTO schema_version (version)
@@ -435,6 +455,59 @@ fn time_now() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn concurrent_opens_upgrade_an_old_database_once() {
+        // A schema-1 database, as 0.1.5 left it, opened by many sessions at the same moment.
+        // The race window is small, so try it on many fresh databases.
+        for round in 0..5 {
+            upgrade_race_round(round);
+        }
+    }
+
+    fn upgrade_race_round(round: usize) {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("t.db");
+        Connection::open(&path)
+            .unwrap()
+            .execute_batch(
+                "CREATE TABLE schema_version (version INTEGER NOT NULL);
+                 INSERT INTO schema_version (version) VALUES (1);
+                 CREATE TABLE sessions (
+                    id TEXT PRIMARY KEY, session_type TEXT NOT NULL, shell TEXT NOT NULL,
+                    policy_name TEXT NOT NULL, lifecycle_state TEXT NOT NULL,
+                    created_at TEXT NOT NULL, ended_at TEXT);",
+            )
+            .unwrap();
+        let barrier = std::sync::Arc::new(std::sync::Barrier::new(16));
+        let opens: Vec<_> = (0..16)
+            .map(|_| {
+                let (path, barrier) = (path.clone(), barrier.clone());
+                std::thread::spawn(move || {
+                    barrier.wait();
+                    SessionStore::open(&path).map(|_| ())
+                })
+            })
+            .collect();
+        for open in opens {
+            if let Err(e) = open.join().unwrap() {
+                panic!("round {round}: a concurrent open failed: {e}");
+            }
+        }
+        let conn = Connection::open(&path).unwrap();
+        let columns: Vec<String> = conn
+            .prepare("PRAGMA table_info(sessions)")
+            .unwrap()
+            .query_map([], |row| row.get::<_, String>(1))
+            .unwrap()
+            .flatten()
+            .collect();
+        assert_eq!(columns.iter().filter(|c| *c == "name").count(), 1);
+        let version: i64 = conn
+            .query_row("SELECT version FROM schema_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(version, SCHEMA_VERSION);
+    }
 
     #[test]
     fn session_is_starting_until_its_process_exists() {
