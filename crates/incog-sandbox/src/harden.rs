@@ -16,6 +16,9 @@ pub const ENV_TTY_GUARD: &str = "INCOG_TTY_GUARD";
 pub const ENV_SCOPE: &str = "INCOG_SCOPE";
 /// Restricted network: comma-separated TCP ports the session may connect to.
 pub const ENV_NET_TCP_PORTS: &str = "INCOG_NET_TCP_PORTS";
+/// Host allow-list: the proxy socket inside the sandbox; `incog-exec` starts
+/// the loopback forwarder to it.
+pub const ENV_NET_PROXY: &str = "INCOG_NET_PROXY";
 
 /// Called from `incog-exec` immediately before `execvp`.
 pub fn apply_from_environment() -> Result<(), String> {

@@ -140,6 +140,21 @@ mode = "restricted"
 allow_tcp_ports = [443, 22]
 ```
 
+Restricted to hosts: add `allow_domains` and the session can reach only those hosts. It gets its own network namespace with nothing but loopback, so there is no direct TCP, no UDP and no DNS. Its only way out is a proxy Incog runs outside the sandbox, which connects to the listed hosts on the listed ports (80 and 443 if `allow_tcp_ports` is empty). This works on any kernel; it doesn't need Landlock network rules.
+
+```toml
+[network]
+mode = "restricted"
+allow_domains = ["github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org", "api.anthropic.com"]
+allow_tcp_ports = [443, 22]
+```
+
+- `github.com` matches only that name; `*.github.com` matches every name below it but not `github.com` itself. An IP address (`10.0.0.5`) matches only that address.
+- Programs find the proxy through `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`, which curl, git, npm, pnpm, pip, cargo, Go, Claude Code and Codex all use; Node's own `fetch` gets it through `NODE_USE_ENV_PROXY=1`. A program that ignores these variables cannot connect at all.
+- With port 22 allowed, `ssh` and git over SSH go through the proxy as well (`GIT_SSH_COMMAND`, plus a `ProxyCommand` for plain `ssh` where `/etc/ssh` is visible).
+- A name that resolves to this machine or to a link-local address (such as cloud metadata at `169.254.169.254`) is refused, even when it is listed; list the IP itself if you mean it.
+- When the session ends, Incog lists the destinations it blocked, so you know what to add.
+
 Resource limits. `max_processes`, `max_memory_mb` and `max_cpu_percent` put the session in its own systemd user scope (cgroup), so they need a systemd user session; `max_open_files` works everywhere.
 
 ```toml

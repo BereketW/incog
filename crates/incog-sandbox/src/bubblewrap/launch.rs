@@ -192,10 +192,21 @@ pub fn run_interactive(
     let needs_exec_helper = prepared.no_new_privileges
         || prepared.enforce_landlock
         || prepared.enforce_seccomp
-        || prepared.allowed_tcp_ports.is_some();
+        || prepared.allowed_tcp_ports.is_some()
+        || prepared.net_proxy.is_some();
     // `incog run -- vim` from a terminal needs job control too, not only shells.
     let interactive_tty = std::io::stdin().is_terminal();
     let share_tty = shares_host_tty(interactive_tty, needs_exec_helper);
+
+    // Host allow-list: the proxy runs here, outside the sandbox, for as long
+    // as the session does.
+    let net_proxy = match &prepared.net_proxy {
+        Some(rules) => Some(
+            crate::netproxy::NetProxy::start(rules.clone(), None)
+                .map_err(|e| SandboxError::InitializationFailed(format!("network proxy: {e}")))?,
+        ),
+        None => None,
+    };
 
     let mut cmd = bwrap_command(&bwrap, &prepared.limits)?;
     apply_open_file_limit(&mut cmd, prepared.limits.max_open_files);
@@ -261,6 +272,10 @@ pub fn run_interactive(
             .arg(format!("{home}/.gitconfig"));
     }
 
+    if let Some(rules) = &prepared.net_proxy {
+        apply_proxy_env(&mut cmd, rules);
+    }
+
     for (key, value) in &prepared.extra_env {
         cmd.arg("--setenv").arg(key).arg(value);
     }
@@ -275,6 +290,14 @@ pub fn run_interactive(
         let in_sandbox = "/run/incog-exec";
         cmd.arg("--dir").arg("/run");
         cmd.arg("--ro-bind").arg(&helper).arg(in_sandbox);
+        if let Some(proxy) = &net_proxy {
+            cmd.arg("--bind")
+                .arg(proxy.socket_path())
+                .arg(crate::netproxy::SANDBOX_SOCKET);
+            cmd.arg("--setenv")
+                .arg(crate::harden::ENV_NET_PROXY)
+                .arg(crate::netproxy::SANDBOX_SOCKET);
+        }
         if share_tty {
             cmd.arg("--setenv")
                 .arg(crate::harden::ENV_TTY_GUARD)
@@ -294,6 +317,14 @@ pub fn run_interactive(
             .arg("INCOG_SECCOMP_REQUIRED")
             .arg(if prepared.seccomp_required { "1" } else { "0" });
         let mut harden_mounts = prepared.mounts.clone();
+        if net_proxy.is_some() {
+            // ssh runs `incog-exec --connect` as its ProxyCommand.
+            harden_mounts.push(incog_domain::sandbox::MountSpec {
+                host: in_sandbox.into(),
+                target: in_sandbox.into(),
+                read_only: true,
+            });
+        }
         if !prepared.network_disabled {
             for path in dns_paths(prepared.filesystem_default_deny) {
                 harden_mounts.push(incog_domain::sandbox::MountSpec {
@@ -333,6 +364,11 @@ pub fn run_interactive(
     } else {
         None
     };
+
+    let _ssh_config_d = ssh_config_d_copy(prepared).map(|copy| {
+        cmd.arg("--ro-bind").arg(copy.path()).arg(SSH_CONFIG_D);
+        copy
+    });
 
     // Last, so deny rules win over every broader bind above.
     apply_masks(&mut cmd, &prepared.masked_paths);
@@ -387,7 +423,110 @@ pub fn run_interactive(
     }
     let status = status?;
     let exit_code = incog_process::exit_code(status);
+    if let Some(proxy) = net_proxy {
+        report_blocked(&proxy.blocked());
+    }
     Ok((pid, exit_code))
+}
+
+const SSH_CONFIG_D: &str = "/etc/ssh/ssh_config.d";
+
+/// OpenSSH refuses an `Include`d config file unless root or the user owns it.
+/// Inside the sandbox's user namespace root is unmapped, so the host's
+/// root-owned `/etc/ssh/ssh_config.d/*.conf` (Ubuntu ships one from systemd)
+/// show as `nobody` and every `ssh` exits with "Bad owner or permissions".
+/// When the session can see that directory, it gets user-owned copies with
+/// the same content. Kept until the session ends.
+fn ssh_config_d_copy(prepared: &PreparedSandbox) -> Option<tempfile::TempDir> {
+    let target = Path::new(SSH_CONFIG_D);
+    let visible = !prepared.filesystem_default_deny
+        || prepared
+            .mounts
+            .iter()
+            .any(|m| target.starts_with(&m.target));
+    if !visible || prepared.masked_paths.iter().any(|m| target.starts_with(m)) {
+        return None;
+    }
+    let entries: Vec<_> = std::fs::read_dir(target).ok()?.flatten().collect();
+    if entries.is_empty() {
+        return None;
+    }
+    let parent = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .filter(|p| p.is_dir())
+        .unwrap_or_else(std::env::temp_dir);
+    let dir = tempfile::Builder::new()
+        .prefix("incog-ssh-")
+        .tempdir_in(parent)
+        .ok()?;
+    use std::os::unix::fs::PermissionsExt;
+    let write = |name: &std::ffi::OsStr, text: &[u8]| {
+        let path = dir.path().join(name);
+        let _ = std::fs::write(&path, text);
+        // ssh also refuses group- or world-writable includes.
+        let _ = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644));
+    };
+    if prepared.net_proxy.is_some() {
+        // Sorts first, so plain `ssh` (not only git) goes through the proxy.
+        write(
+            std::ffi::OsStr::new("00-incog-proxy.conf"),
+            b"# Written by Incog: this session reaches the network only through its proxy.\n\
+              Host *\n    ProxyCommand /run/incog-exec --connect %h %p\n",
+        );
+    }
+    for entry in entries {
+        // Follows symlinks; unreadable files are left out, as ssh would fail on them too.
+        if let Ok(text) = std::fs::read(entry.path()) {
+            write(&entry.file_name(), &text);
+        }
+    }
+    let _ = std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755));
+    Some(dir)
+}
+
+/// Points HTTP clients (curl, git, npm, pip, cargo, Go, Node with
+/// `NODE_USE_ENV_PROXY`) at the in-sandbox forwarder, and git over SSH at
+/// `incog-exec --connect` when port 22 is allowed.
+fn apply_proxy_env(cmd: &mut Command, rules: &crate::netproxy::ProxyRules) {
+    let url = format!("http://127.0.0.1:{}", crate::netproxy::PROXY_PORT);
+    for key in [
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+    ] {
+        cmd.arg("--setenv").arg(key).arg(&url);
+    }
+    for key in ["NO_PROXY", "no_proxy"] {
+        cmd.arg("--setenv").arg(key).arg("localhost,127.0.0.1,::1");
+    }
+    cmd.arg("--setenv").arg("NODE_USE_ENV_PROXY").arg("1");
+    if rules.ports.contains(&22) {
+        cmd.arg("--setenv")
+            .arg("GIT_SSH_COMMAND")
+            .arg("ssh -o 'ProxyCommand=/run/incog-exec --connect %h %p'");
+    }
+}
+
+/// After the session: which destinations the policy kept out, so the user
+/// knows what to add to `allow_domains`.
+fn report_blocked(blocked: &[String]) {
+    if blocked.is_empty() {
+        return;
+    }
+    let shown: Vec<&str> = blocked.iter().take(8).map(String::as_str).collect();
+    let more = blocked.len().saturating_sub(shown.len());
+    let tail = if more > 0 {
+        format!(" and {more} more")
+    } else {
+        String::new()
+    };
+    eprintln!(
+        "incog: network blocked by policy: {}{tail} (add hosts to [network] allow_domains to permit them)",
+        shown.join(", ")
+    );
 }
 
 /// FR-029: closes the session after `max_age`, or after `idle` without
@@ -569,7 +708,7 @@ fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox, new_session: bo
         cmd.arg("--new-session");
     }
 
-    if prepared.network_disabled {
+    if prepared.network_disabled || prepared.net_proxy.is_some() {
         cmd.arg("--unshare-net");
     }
 

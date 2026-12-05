@@ -132,6 +132,7 @@ impl SandboxBackend for BubblewrapBackend {
                 || policy.enforce_landlock.enabled()
                 || policy.enforce_seccomp.enabled()
                 || policy.allowed_tcp_ports.is_some()
+                || policy.allowed_domains.is_some()
             {
                 exec_helper = incog_exec_path();
             }
@@ -179,10 +180,19 @@ impl SandboxBackend for BubblewrapBackend {
             seccomp_required: policy.enforce_seccomp.required(),
             launch_cwd: plan.launch_cwd.as_ref().map(std::path::PathBuf::from),
             masked_paths: plan.masked_paths.iter().map(PathBuf::from).collect(),
-            allowed_tcp_ports: if plan.network_disabled {
+            // With a host allow-list the ports are the proxy's to enforce;
+            // the session has no route out, so no Landlock port rules.
+            allowed_tcp_ports: if plan.network_disabled || policy.allowed_domains.is_some() {
                 None
             } else {
                 policy.allowed_tcp_ports.clone()
+            },
+            net_proxy: if plan.network_disabled {
+                None
+            } else {
+                policy.allowed_domains.clone().map(|domains| {
+                    crate::netproxy::ProxyRules::new(domains, policy.allowed_tcp_ports.as_deref())
+                })
             },
             limits: policy.limits.clone(),
             max_age: plan.max_age_secs.map(std::time::Duration::from_secs),

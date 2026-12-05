@@ -276,3 +276,84 @@ fn concurrent_starts_do_not_sweep_each_others_homes() {
         }
     }
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn allow_domains_permits_listed_hosts_only_through_the_proxy() {
+    let f = Fixture::new();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        for mut conn in listener.incoming().flatten() {
+            let mut buf = [0u8; 4096];
+            let _ = conn.read(&mut buf);
+            let _ = conn.write_all(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello",
+            );
+        }
+    });
+    f.write_policy(
+        "hosts",
+        &format!(
+            "[network]\nmode = \"restricted\"\nallow_domains = [\"127.0.0.1\"]\nallow_tcp_ports = [{port}]\n"
+        ),
+    );
+    // Through the proxy: the listed host answers. Directly: no route at all.
+    // Unlisted hosts get the proxy's 403. No DNS inside the session.
+    let probe = format!(
+        "test \"$(NO_PROXY= no_proxy= curl -s http://127.0.0.1:{port}/)\" = hello || exit 10; \
+         curl -s --noproxy '*' --max-time 3 http://127.0.0.1:{port}/ && exit 11; \
+         test \"$(curl -s -o /dev/null -w '%{{http_code}}' http://example.com/)\" = 403 || exit 12; \
+         getent hosts example.com >/dev/null && exit 13; exit 0"
+    );
+    let out = f.probe("hosts", &probe);
+    let stderr = String::from_utf8_lossy(&out.stderr).to_string();
+    assert_held(out, "allow_domains: proxy did not filter as listed");
+    assert!(
+        stderr.contains("network blocked by policy: example.com:80"),
+        "no blocked report: {stderr}"
+    );
+}
+
+#[test]
+fn allow_domains_rejects_bad_entries_and_needs_restricted_mode() {
+    let f = Fixture::new();
+    f.write_policy(
+        "bad1",
+        "[network]\nmode = \"restricted\"\nallow_domains = [\"https://github.com\"]\n",
+    );
+    f.write_policy("bad2", "[network]\nallow_domains = [\"github.com\"]\n");
+    for (name, want) in [("bad1", "without scheme"), ("bad2", "needs [network] mode")] {
+        let out = f
+            .command()
+            .args(["policy", "validate", name])
+            .output()
+            .unwrap();
+        let text = format!(
+            "{}{}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(
+            !out.status.success() && text.contains(want),
+            "{name}: {text}"
+        );
+    }
+}
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn ssh_accepts_the_system_config_inside_sessions() {
+    // Root-owned /etc/ssh/ssh_config.d includes show as `nobody` in the user
+    // namespace; ssh used to exit with "Bad owner or permissions" on them.
+    if !std::path::Path::new("/usr/bin/ssh").exists() {
+        eprintln!("skipped: no ssh");
+        return;
+    }
+    let f = Fixture::new();
+    assert_held(
+        f.probe("private", "ssh -G example.com >/dev/null"),
+        "private: ssh rejected the system config",
+    );
+}

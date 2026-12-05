@@ -87,6 +87,12 @@ pub struct SecurityPolicy {
     /// these ports and no TCP listening, enforced with Landlock (Linux 6.7+).
     #[serde(default)]
     pub allowed_tcp_ports: Option<Vec<u16>>,
+    /// Restricted network by host (`[network] allow_domains`): `Some(hosts)`
+    /// gives the session its own empty network namespace whose only way out
+    /// is Incog's filtering proxy, which connects to these hosts only, on the
+    /// `allowed_tcp_ports` (default 80 and 443). Patterns are normalized.
+    #[serde(default)]
+    pub allowed_domains: Option<Vec<String>>,
     /// Resource limits (FR-068).
     #[serde(default)]
     pub limits: ResourceLimits,

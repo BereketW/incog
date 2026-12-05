@@ -31,11 +31,42 @@ fn main() {
         });
     }
     let argv: Vec<_> = args.collect();
+    let proxy_socket = std::env::var_os(incog_sandbox::harden::ENV_NET_PROXY)
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from);
+
+    if program == "--connect" {
+        // SSH ProxyCommand: `incog-exec --connect %h %p`.
+        let (Some(socket), [host, port]) = (proxy_socket.as_ref(), argv.as_slice()) else {
+            eprintln!(
+                "usage: incog-exec --connect HOST PORT (inside a session with allow_domains)"
+            );
+            std::process::exit(2);
+        };
+        if let Err(e) = incog_sandbox::netproxy::connect_stdio(
+            socket,
+            &host.to_string_lossy(),
+            &port.to_string_lossy(),
+        ) {
+            eprintln!("{e}");
+            std::process::exit(1);
+        }
+        std::process::exit(0);
+    }
 
     let ret = unsafe { libc::prctl(PR_SET_NO_NEW_PRIVS, 1, 0, 0, 0) };
     if ret != 0 {
         eprintln!("PR_SET_NO_NEW_PRIVS failed");
         std::process::exit(1);
+    }
+
+    // Before hardening, so the forwarder is not bound by the session's
+    // seccomp filter; it lives inside the sandbox all the same.
+    if let Some(socket) = &proxy_socket {
+        if let Err(e) = incog_sandbox::netproxy::spawn_forwarder(socket) {
+            eprintln!("incog-exec network proxy failed: {e}");
+            std::process::exit(1);
+        }
     }
 
     if let Err(e) = incog_sandbox::harden::apply_from_environment() {

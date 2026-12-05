@@ -87,6 +87,22 @@ pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
             document.name
         ));
     }
+    if !document.network.allow_domains.is_empty() && !restricted {
+        return Err(format!(
+            "policy {}: allow_domains needs [network] mode = \"restricted\"",
+            document.name
+        ));
+    }
+    for entry in &document.network.allow_domains {
+        incog_domain::netrule::normalize_domain_pattern(entry)
+            .map_err(|e| format!("policy {}: {e}", document.name))?;
+    }
+    if document.network.allow_tcp_ports.contains(&0) {
+        return Err(format!(
+            "policy {}: allow_tcp_ports cannot contain 0",
+            document.name
+        ));
+    }
     let limits = &document.limits;
     if limits.max_processes == Some(0)
         || limits.max_memory_mb == Some(0)

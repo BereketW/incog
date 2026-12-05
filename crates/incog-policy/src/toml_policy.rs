@@ -76,6 +76,10 @@ pub struct NetworkSection {
     /// `mode = "restricted"`: TCP ports the session may connect to.
     #[serde(default)]
     pub allow_tcp_ports: Vec<u16>,
+    /// `mode = "restricted"`: hosts the session may reach, through Incog's
+    /// proxy (`github.com`, `*.npmjs.org`). Empty: limit by port only.
+    #[serde(default)]
+    pub allow_domains: Vec<String>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -125,6 +129,16 @@ pub fn policy_from_toml(document: &PolicyFile) -> SecurityPolicy {
         enforce_seccomp: document.process.seccomp,
         allowed_tcp_ports: matches!(document.network.mode, NetworkModeToml::Restricted)
             .then(|| document.network.allow_tcp_ports.clone()),
+        allowed_domains: (matches!(document.network.mode, NetworkModeToml::Restricted)
+            && !document.network.allow_domains.is_empty())
+        .then(|| {
+            document
+                .network
+                .allow_domains
+                .iter()
+                .filter_map(|d| incog_domain::netrule::normalize_domain_pattern(d).ok())
+                .collect()
+        }),
         limits: document.limits.clone(),
     }
 }

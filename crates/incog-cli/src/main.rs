@@ -1277,6 +1277,15 @@ fn pick_session(print: bool) {
     std::process::exit(1);
 }
 
+/// `github.com, npmjs.org +3` for the banner.
+fn summarize_domains(domains: &[String]) -> String {
+    let shown: Vec<&str> = domains.iter().take(2).map(String::as_str).collect();
+    match domains.len().saturating_sub(shown.len()) {
+        0 => shown.join(", "),
+        more => format!("{} +{more}", shown.join(", ")),
+    }
+}
+
 /// Policy, network and storage of a session, for the start banner (SRS 17.2).
 fn session_summary(
     request: &CreateSessionRequest,
@@ -1287,6 +1296,8 @@ fn session_summary(
         || config.defaults.network == incog_core::policy::DefaultNetwork::Disabled
     {
         "no network".to_string()
+    } else if let Some(domains) = &policy.allowed_domains {
+        format!("network: {} only", summarize_domains(domains))
     } else if let Some(ports) = &policy.allowed_tcp_ports {
         let ports: Vec<String> = ports.iter().map(u16::to_string).collect();
         format!("network: TCP {} only", ports.join(", "))
@@ -1345,6 +1356,7 @@ fn fallback_private_policy() -> SecurityPolicy {
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,
         allowed_tcp_ports: None,
+        allowed_domains: None,
         limits: Default::default(),
     }
 }
@@ -1617,6 +1629,14 @@ fn print_effective_permissions(
     }
     let network = if offline {
         "none (only loopback)".to_string()
+    } else if let Some(domains) = &policy.allowed_domains {
+        let ports = incog_core::netproxy_ports(policy.allowed_tcp_ports.as_deref());
+        let ports: Vec<String> = ports.iter().map(u16::to_string).collect();
+        format!(
+            "restricted to hosts, through Incog's proxy: {} on TCP {}; own network namespace, no direct TCP, UDP or DNS",
+            domains.join(", "),
+            ports.join(", ")
+        )
     } else if let Some(ports) = &policy.allowed_tcp_ports {
         let list: Vec<String> = ports.iter().map(u16::to_string).collect();
         format!(

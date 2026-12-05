@@ -6,6 +6,7 @@ pub mod env_filter;
 pub mod error;
 pub mod harden;
 pub mod landlock;
+pub mod netproxy;
 pub mod seccomp;
 pub mod traits;
 

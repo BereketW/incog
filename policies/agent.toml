@@ -9,6 +9,11 @@
 # - a cap on open files.
 # Use it with a profile so the agent keeps its own login:
 #   incog --profile work --policy agent
+# Tighter: copy this file to ~/.config/incog/policies/ and list the hosts the
+# agent needs; it then reaches only those, through Incog's proxy (no DNS, no
+# UDP, any kernel):
+#   allow_domains = ["api.anthropic.com", "github.com", "*.github.com",
+#                    "*.githubusercontent.com", "registry.npmjs.org"]
 name = "agent"
 
 [filesystem]

@@ -27,6 +27,11 @@ pub use recovery::{recover_interrupted_sessions, RecoveryReport};
 pub use session_service::{CreateSessionRequest, SessionDetails, SessionResult, SessionService};
 pub use sessions::{find_session, list_active_sessions, list_recent_sessions};
 
+/// Ports a host allow-list policy permits through the proxy.
+pub fn netproxy_ports(policy_ports: Option<&[u16]>) -> Vec<u16> {
+    incog_sandbox::netproxy::ProxyRules::new(Vec::new(), policy_ports).ports
+}
+
 /// Policy loading and compilation, for the CLI (SAD 14: CLI → core).
 pub mod policy {
     pub use incog_policy::{

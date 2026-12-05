@@ -119,8 +119,8 @@ Status: **done**: implemented and checked. **done (doc)**: the requirement is do
 
 | Req | Status | Where / how checked |
 |---|---|---|
-| FR-081 host / disabled / restricted / custom | done | `[network] mode`, `allow_tcp_ports`, `[defaults] network` |
-| FR-083 restrictions | done | `restricted_network_allows_only_listed_tcp_ports`, `agent_preset_cannot_reach_local_services` |
+| FR-081 host / disabled / restricted / custom | done | `[network] mode`, `allow_tcp_ports`, `allow_domains`, `[defaults] network` |
+| FR-083 restrictions | done | `restricted_network_allows_only_listed_tcp_ports`, `agent_preset_cannot_reach_local_services`, `allow_domains_permits_listed_hosts_only_through_the_proxy` |
 | FR-084 DNS | done | resolver files bound for default-deny with network |
 | FR-085 visibility | done | `--preview`, `policy inspect`, session banner |
 

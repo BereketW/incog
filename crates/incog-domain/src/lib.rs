@@ -6,6 +6,7 @@ pub mod error;
 pub mod exit;
 pub mod format;
 pub mod ids;
+pub mod netrule;
 pub mod policy;
 pub mod profile;
 pub mod redact;

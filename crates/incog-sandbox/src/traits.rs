@@ -51,6 +51,9 @@ pub struct PreparedSandbox {
     pub masked_paths: Vec<std::path::PathBuf>,
     /// Restricted network: outgoing TCP only to these ports.
     pub allowed_tcp_ports: Option<Vec<u16>>,
+    /// Host allow-list: the session gets its own network namespace and
+    /// reaches out only through Incog's filtering proxy.
+    pub net_proxy: Option<crate::netproxy::ProxyRules>,
     pub limits: incog_domain::policy::ResourceLimits,
     pub max_age: Option<std::time::Duration>,
     pub idle_timeout: Option<std::time::Duration>,
