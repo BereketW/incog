@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.6 — 2026-12-05
 
 ### Fixed
 - Sessions started at the same moment could delete each other's temporary home (`bwrap: Can't find source path /tmp/incog-...`): the start-up recovery sweep removed homes whose session was not recorded yet. Sessions are now recorded before their home exists, and the sweep leaves homes younger than two minutes alone.

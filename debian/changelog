@@ -1,3 +1,13 @@
+incog (0.1.6-1) unstable; urgency=medium
+
+  * Fix sessions started at the same moment deleting each other's homes.
+  * agent policy preset for AI coding agents (TCP 22, 80, 443 only).
+  * Per-profile npm/pnpm and Docker logins; incog integrations inspect.
+  * Verified cleanup, session states and incog inspect details.
+  * Session database schema version 2, migrated on first use.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Sat, 05 Dec 2026 22:30:00 +0300
+
 incog (0.1.5-1) unstable; urgency=medium
 
   * Fix sessions failing to start on Debian 12 (absolute linker symlink).
