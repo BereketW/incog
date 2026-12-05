@@ -300,7 +300,7 @@ details:not([open])>p{display:none}
 
 <main>
 <section class="hero" id="top" aria-labelledby="title">
-  <a class="whatsnew rise" style="--i:0" href="changelog.html"><b>v0.1.6</b><span id="wn-text">What's new</span><span aria-hidden="true">→</span></a>
+  <a class="whatsnew rise" style="--i:0" href="changelog.html"><b>v0.1.7</b><span id="wn-text">What's new</span><span aria-hidden="true">→</span></a>
   <h1 id="title" class="rise" style="--i:1">Incognito mode for your terminal.</h1>
   <p class="lede rise" style="--i:2">A shell that forgets everything when you exit, and separate work and personal logins for git, SSH, Claude&nbsp;Code and Codex.</p>
   <div class="cta rise" style="--i:3">
@@ -358,11 +358,11 @@ details:not([open])>p{display:none}
       <div class="fshot"><samp class="mini" data-ui><span class="ln"><span class="dim">~/code/api $</span> incog --policy restricted</span><span class="ln"><span class="badge b-rst">restricted</span> <span class="dim">~/code/api $</span> curl -sI example.com</span><span class="ln"><span class="err">curl: (6) Could not resolve host: example.com</span></span><span class="ln"><span class="badge b-rst">restricted</span> <span class="dim">~/code/api $</span> ls ~/.aws</span><span class="ln"><span class="err">ls: cannot open directory: Permission denied</span></span></samp></div>
     </div>
 <div class="fpanel" role="tabpanel" id="p-agent" aria-labelledby="t-agent" hidden>
-      <div class="ftext"><h3>Let an agent work, not wander.</h3><p>Run Claude Code or Codex under the <code>agent</code> policy. It reaches the internet over HTTPS and git over SSH, but not the databases, dev servers or Docker API on your machine.</p><ul><li>Outgoing TCP to ports 22, 80 and 443 only</li><li>Needs Linux 6.7 or newer</li></ul></div>
+      <div class="ftext"><h3>Let an agent work, not wander.</h3><p>Run Claude Code or Codex under the <code>agent</code> policy. It reaches the internet over HTTPS and git over SSH, but not the databases, dev servers or Docker API on your machine.</p><ul><li>Outgoing TCP to ports 22, 80 and 443 only</li><li>Or only the hosts you list, with <code>allow_domains</code></li></ul></div>
       <div class="fshot"><samp class="mini" data-ui><span class="ln"><span class="dim">~/code/api $</span> incog --profile work --policy agent -- claude</span><span class="ln"><span class="badge b-work">work</span> <span class="dim">agent ·</span> git push origin main</span><span class="ln"><span class="ok">To github.com:you/api.git  a1f3e2c..9b0d7aa</span></span><span class="ln"><span class="badge b-work">work</span> <span class="dim">agent ·</span> psql -h localhost</span><span class="ln"><span class="err">psql: error: connection to server at "localhost" refused</span></span></samp></div>
     </div>
 <div class="fpanel" role="tabpanel" id="p-pick" aria-labelledby="t-pick" hidden>
-      <div class="ftext"><h3>Switch from anywhere.</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> in any shell for a menu of sessions. Every session marks itself: a coloured badge in the prompt, its name in the tab title, and in kitty the whole window.</p><ul><li>Orange is incognito, blue is a profile</li><li>Also from the panel icon and the app launcher</li></ul></div>
+      <div class="ftext"><h3>Switch from anywhere.</h3><p>Press <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>I</kbd> in any shell for a menu of sessions. Every session marks itself: a coloured badge in the prompt, its name in the tab title, and a tinted background in kitty, WezTerm, Ghostty and GNOME Terminal.</p><ul><li>Orange is incognito, blue is a profile</li><li>Also from the panel icon and the app launcher</li></ul></div>
       <div class="fshot"><div class="picker" data-ui role="listbox" aria-label="incog pick menu, opened with Ctrl+Alt+I">
       <samp class="pk-title">incog pick</samp>
       <div class="pk-item" role="option" tabindex="0"><samp class="pk-key">1</samp><span class="pk-name"><span class="dotc" style="background:var(--hot)"></span>Incognito</span><span class="pk-note">temporary home, deleted on exit</span></div>
@@ -455,7 +455,7 @@ details:not([open])>p{display:none}
   </div>
   <div class="acc" data-reveal style="--d:1">
     <details name="faq" open><summary>Does it need root?<span class="pm" aria-hidden="true"></span></summary><p>No. Bubblewrap runs unprivileged on user namespaces, which are on by default on Ubuntu, Debian, Fedora and Arch. <code>incog doctor</code> shows what your kernel supports.</p></details>
-    <details name="faq"><summary>Which shells and terminals work?<span class="pm" aria-hidden="true"></span></summary><p>bash, zsh and fish, checked on Ubuntu, Debian 12, Fedora 41 and Arch. Any terminal works, because Incog runs inside it; in kitty the window itself takes the session's colour while it runs.</p></details>
+    <details name="faq"><summary>Which shells and terminals work?<span class="pm" aria-hidden="true"></span></summary><p>bash, zsh and fish, checked on Ubuntu, Debian 12, Fedora 41 and Arch; dash, ksh and Nushell get the session badge too. Any terminal works, because Incog runs inside it; in kitty, WezTerm, Ghostty, GNOME Terminal, Konsole, foot and Alacritty the background takes the session's colour while it runs.</p></details>
     <details name="faq"><summary>Can I run an AI coding agent inside it?<span class="pm" aria-hidden="true"></span></summary><p>Yes: <code>incog --profile work --policy agent</code>. The agent can reach the internet over HTTPS and git over SSH, but not the databases, dev servers or Docker API on your machine. Needs Linux 6.7 or newer.</p></details>
     <details name="faq"><summary>What happens to my SSH keys?<span class="pm" aria-hidden="true"></span></summary><p>They stay where they are. A profile made with <code>--ssh-agent</code> can use your host agent for <code>git push</code> and <code>ssh</code>; the keys stay in the agent and the session cannot read them. It is off by default.</p></details>
     <details name="faq"><summary>Do I keep my Oh My Zsh setup?<span class="pm" aria-hidden="true"></span></summary><p>In a profile, yes: it can copy your <code>.zshrc</code> and use your theme and plugins read-only. Incognito starts clean, or with only your theme if you turn on <code>incognito_theme</code>.</p></details>

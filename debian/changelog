@@ -1,3 +1,15 @@
+incog (0.1.7-1) unstable; urgency=medium
+
+  * Host allow-lists for restricted policies (allow_domains), through a
+    filtering proxy; no direct TCP, UDP or DNS from the session.
+  * Fix ssh failing in sessions where /etc/ssh/ssh_config.d is root-owned.
+  * Forward the host gpg-agent into profiles for OpenPGP commit signing.
+  * Session badge for dash, ksh, mksh and Nushell.
+  * Background tint in WezTerm, Ghostty, VTE terminals, Konsole, foot and
+    Alacritty.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Sat, 05 Dec 2026 23:45:00 +0300
+
 incog (0.1.6-1) unstable; urgency=medium
 
   * Fix sessions started at the same moment deleting each other's homes.

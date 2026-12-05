@@ -104,7 +104,7 @@ ul.items{list-style:none;margin:0;padding:0}
     <h1>Every change to Incog</h1>
     <p class="lede">Security fixes, bug fixes and new features in each release, straight from GitHub.</p>
     <dl class="facts">
-      <div><dt>Latest</dt><dd id="f-latest">v0.1.6</dd></div>
+      <div><dt>Latest</dt><dd id="f-latest">v0.1.7</dd></div>
       <div><dt>Released</dt><dd id="f-date">Dec 5, 2026</dd></div>
     </dl>
     <div class="side-links">
@@ -125,6 +125,17 @@ ul.items{list-style:none;margin:0;padding:0}
 <script type="text/plain" id="snapshot"># Changelog
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## 0.1.7 — 2026-12-05
+
+### Added
+- **Host allow-lists:** `[network] allow_domains = ["github.com", "*.npmjs.org"]` in a restricted policy. The session gets its own network namespace and reaches out only through a filtering proxy Incog runs outside the sandbox: listed hosts on listed ports (80 and 443 by default), no direct TCP, UDP or DNS. Works on any kernel. HTTP clients use it through `HTTPS_PROXY`/`HTTP_PROXY`; git and `ssh` go through it on port 22. Names that resolve to loopback or link-local addresses are refused. Blocked destinations are listed when the session ends.
+- **OpenPGP signing in profiles:** `incog profile update work --gpg-agent` forwards the host gpg-agent's restricted extra socket (sign and decrypt; no key export or deletion). The profile's OpenPGP signing key's public half is imported at session start, so signed commits work as they do on the host. Policy key: `[process] allow_gpg_agent`.
+- **More shells:** dash, ksh and mksh get the session badge and tab title through `$ENV` (`~/.incog/prompt.sh`); Nushell through `config.nu` (`~/.incog/prompt.nu`), with history kept in the profile or deleted with the temporary home. All of them start interactive, and `incog doctor` lists them.
+- **Session colour beyond kitty:** WezTerm, Ghostty, GNOME Terminal and other VTE terminals, Konsole, foot, Alacritty and xterm get the background tinted orange (incognito) or blue (profile) while a session runs, and put back exactly afterwards. Terminals that do not report their background are left alone.
+
+### Fixed
+- `ssh` (and git over SSH) failed in every session on systems whose `/etc/ssh/ssh_config.d` holds root-owned files, such as Ubuntu with systemd's `20-systemd-ssh-proxy.conf`: "Bad owner or permissions". Sessions now see user-owned copies of those files.
 
 ## 0.1.6 — 2026-12-05
 
