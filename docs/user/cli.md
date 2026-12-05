@@ -320,6 +320,7 @@ Options:
       --temporary                  Ephemeral / incognito session
       --profile <PROFILE>          Identity profile name
       --ssh-agent                  Forward the host SSH agent into this profile's sessions (not under restricted policies)
+      --gpg-agent                  Forward the host gpg-agent (signing only) into this profile's sessions
       --shell <SHELL>              Shell executable
       --policy <POLICY>            Security policy preset name [default: private]
       --project <DIR>              Start the session in this project directory (it is the writable working directory)
@@ -478,6 +479,10 @@ Options:
       --ssh-agent
           Forward the host SSH agent into this profile's sessions
       --no-ssh-agent
+
+      --gpg-agent
+          Forward the host gpg-agent (signing only) into this profile's sessions
+      --no-gpg-agent
 
       --copy-shell-config
           Re-copy host shell rc into the profile home
