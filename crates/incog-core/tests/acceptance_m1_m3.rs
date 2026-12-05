@@ -209,6 +209,7 @@ fn fallback_private() -> SecurityPolicy {
         network_disabled: false,
         no_new_privileges: true,
         allow_ssh_agent: false,
+        allow_gpg_agent: false,
         sanitize_host_env: true,
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,

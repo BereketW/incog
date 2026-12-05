@@ -74,6 +74,9 @@ pub struct SecurityPolicy {
     /// Forward host SSH agent socket (default off, AC-010).
     #[serde(default)]
     pub allow_ssh_agent: bool,
+    /// Forward the host gpg-agent's restricted socket (signing only).
+    #[serde(default)]
+    pub allow_gpg_agent: bool,
     /// Strip sensitive host environment variables (default on, AC-011).
     #[serde(default = "default_sanitize_host_env")]
     pub sanitize_host_env: bool,

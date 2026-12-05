@@ -170,6 +170,7 @@ impl SandboxBackend for BubblewrapBackend {
                 .collect(),
             persistent_profile: plan.isolated_home.is_some() && !plan.ephemeral,
             allow_ssh_agent: policy.allow_ssh_agent,
+            allow_gpg_agent: policy.allow_gpg_agent,
             sanitize_host_env: policy.sanitize_host_env,
             enforce_landlock: policy.enforce_landlock.enabled()
                 && (policy.enforce_landlock.required() || crate::landlock::is_available()),

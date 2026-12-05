@@ -357,3 +357,89 @@ fn ssh_accepts_the_system_config_inside_sessions() {
         "private: ssh rejected the system config",
     );
 }
+
+#[test]
+#[ignore = "requires bubblewrap, gpg and built incog binaries"]
+fn gpg_agent_forwarding_signs_commits_but_cannot_export_keys() {
+    if !std::path::Path::new("/usr/bin/gpg").exists() {
+        eprintln!("skipped: no gpg");
+        return;
+    }
+    let f = Fixture::new();
+    // A throwaway host keyring; gpg sockets need a short path.
+    let gnupg = tempfile::Builder::new()
+        .prefix("ig")
+        .tempdir_in("/tmp")
+        .unwrap();
+    std::fs::set_permissions(gnupg.path(), std::fs::Permissions::from_mode(0o700)).unwrap();
+    let gpg = |args: &[&str]| {
+        Command::new("gpg")
+            .env("GNUPGHOME", gnupg.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let made = gpg(&[
+        "--batch",
+        "--passphrase",
+        "",
+        "--quick-gen-key",
+        "Incog Test <test@example.invalid>",
+        "ed25519",
+        "sign",
+        "never",
+    ]);
+    assert!(
+        made.status.success(),
+        "{}",
+        String::from_utf8_lossy(&made.stderr)
+    );
+    let listing = String::from_utf8(gpg(&["--list-keys", "--with-colons"]).stdout).unwrap();
+    let key = listing
+        .lines()
+        .find_map(|l| l.strip_prefix("fpr:::::::::"))
+        .unwrap()
+        .trim_end_matches(':')
+        .to_string();
+    let incog = |args: &[&str]| {
+        f.command()
+            .env("GNUPGHOME", gnupg.path())
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    assert_held(
+        incog(&["profile", "create", "signer", "--gpg-agent"]),
+        "create",
+    );
+    assert_held(
+        incog(&[
+            "profile",
+            "update",
+            "signer",
+            "--git-name",
+            "Incog Test",
+            "--git-email",
+            "test@example.invalid",
+            "--git-signing-key",
+            &key,
+            "--sign-commits",
+        ]),
+        "update",
+    );
+    let out = incog(&[
+        "--profile", "signer", "run", "--", "/bin/sh", "-c",
+        "cd \"$(mktemp -d)\" && git init -q && git commit -q --allow-empty -m s || exit 10; \
+         git log --show-signature -1 2>&1 | grep -q 'Good signature' || exit 11; \
+         gpg --batch --export-secret-keys -a 2>/dev/null | grep -q PRIVATE && exit 12; echo SIGNED-OK; exit 0",
+    ]);
+    let _ = Command::new("gpgconf")
+        .env("GNUPGHOME", gnupg.path())
+        .args(["--kill", "gpg-agent"])
+        .output();
+    assert!(
+        String::from_utf8_lossy(&out.stdout).contains("SIGNED-OK"),
+        "probe did not run"
+    );
+    assert_held(out, "gpg agent: commit not signed, or secret key exported");
+}

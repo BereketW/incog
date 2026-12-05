@@ -41,6 +41,7 @@ pub struct PreparedSandbox {
     /// Persistent managed profile home (history + dotfiles kept in profile tree).
     pub persistent_profile: bool,
     pub allow_ssh_agent: bool,
+    pub allow_gpg_agent: bool,
     pub sanitize_host_env: bool,
     pub enforce_landlock: bool,
     pub enforce_seccomp: bool,

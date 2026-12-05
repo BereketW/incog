@@ -8,6 +8,8 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 - **Host allow-lists:** `[network] allow_domains = ["github.com", "*.npmjs.org"]` in a restricted policy. The session gets its own network namespace and reaches out only through a filtering proxy Incog runs outside the sandbox: listed hosts on listed ports (80 and 443 by default), no direct TCP, UDP or DNS. Works on any kernel. HTTP clients use it through `HTTPS_PROXY`/`HTTP_PROXY`; git and `ssh` go through it on port 22. Names that resolve to loopback or link-local addresses are refused. Blocked destinations are listed when the session ends.
 
+- **OpenPGP signing in profiles:** `incog profile update work --gpg-agent` forwards the host gpg-agent's restricted extra socket (sign and decrypt; no key export or deletion). The profile's OpenPGP signing key's public half is imported at session start, so signed commits work as they do on the host. Policy key: `[process] allow_gpg_agent`.
+
 ### Fixed
 
 - `ssh` (and git over SSH) failed in every session on systems whose `/etc/ssh/ssh_config.d` holds root-owned files, such as Ubuntu with systemd's `20-systemd-ssh-proxy.conf`: "Bad owner or permissions". Sessions now see user-owned copies of those files.

@@ -91,6 +91,9 @@ Icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).
 incog profile update work --ssh-agent --git-signing-format ssh \
   --git-signing-key "key::$(cat ~/.ssh/id_ed25519.pub)" --sign-commits
 
+# OpenPGP commit signing through the forwarded gpg-agent:
+incog profile update work --gpg-agent --git-signing-key 0xYOURKEYID --sign-commits
+
 # Keep a tool's config in the profile home even if it ignores $HOME/XDG dirs:
 incog profile tool add work gh GH_CONFIG_DIR=.config/gh
 incog profile tool list work
@@ -98,7 +101,7 @@ incog profile tool list work
 incog profile env work      # what a session gets; secret values shown as [REDACTED]
 ```
 
-OpenPGP signing needs a gpg-agent, which is not forwarded into sessions; use SSH signing. Profile environment names must be valid shell names, and Incog's own variables (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) cannot be overridden.
+Profile environment names must be valid shell names, and Incog's own variables (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) cannot be overridden.
 
 ## SSH agent in profiles
 
@@ -110,6 +113,10 @@ incog profile update work --ssh-agent        # --no-ssh-agent to turn it off
 ```
 
 The agent socket is mounted read-only at `/run/incog/ssh-auth.sock` and `SSH_AUTH_SOCK` points there. Your private keys stay in the host agent; code in the session can *use* them while the session runs but cannot read them. Under default-deny policies such as `restricted`, the profile switch is ignored with a warning; only `allow_ssh_agent = true` in the policy itself can enable it there.
+
+## gpg-agent in profiles
+
+Off by default. `--gpg-agent` (`--no-gpg-agent` to turn it off) forwards your host gpg-agent's *extra* socket, the restricted one GnuPG provides for remote use: the session can sign (and decrypt) with your host keys, with the passphrase asked by your host's pinentry, but cannot export, import or delete keys. When the profile has an OpenPGP `--git-signing-key`, its public key is copied into the profile's keyring at session start, so `git commit -S` works without importing anything. The same rules as the SSH agent apply: ignored under default-deny policies unless the policy sets `allow_gpg_agent = true`.
 
 ## Policies
 

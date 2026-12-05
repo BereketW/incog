@@ -97,6 +97,8 @@ pub struct ProcessSection {
     pub new_privileges: bool,
     #[serde(default)]
     pub allow_ssh_agent: bool,
+    #[serde(default)]
+    pub allow_gpg_agent: bool,
     #[serde(default = "default_sanitize_host_env")]
     pub sanitize_host_env: bool,
     #[serde(default)]
@@ -124,6 +126,7 @@ pub fn policy_from_toml(document: &PolicyFile) -> SecurityPolicy {
         network_disabled: matches!(document.network.mode, NetworkModeToml::Disabled),
         no_new_privileges: !document.process.new_privileges,
         allow_ssh_agent: document.process.allow_ssh_agent,
+        allow_gpg_agent: document.process.allow_gpg_agent,
         sanitize_host_env: document.process.sanitize_host_env,
         enforce_landlock: document.process.landlock,
         enforce_seccomp: document.process.seccomp,

@@ -205,6 +205,9 @@ enum ProfileCommands {
         /// Forward the host SSH agent into this profile's sessions (not under restricted policies)
         #[arg(long)]
         ssh_agent: bool,
+        /// Forward the host gpg-agent (signing only) into this profile's sessions
+        #[arg(long)]
+        gpg_agent: bool,
     },
     /// Import or refresh shell startup from the host into a profile home
     ImportShellConfig {
@@ -270,6 +273,11 @@ enum ProfileCommands {
         ssh_agent: bool,
         #[arg(long, conflicts_with = "ssh_agent")]
         no_ssh_agent: bool,
+        /// Forward the host gpg-agent (signing only) into this profile's sessions
+        #[arg(long, conflicts_with = "no_gpg_agent")]
+        gpg_agent: bool,
+        #[arg(long, conflicts_with = "gpg_agent")]
+        no_gpg_agent: bool,
         /// Re-copy host shell rc into the profile home
         #[arg(long)]
         copy_shell_config: bool,
@@ -739,6 +747,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 description,
                 copy_shell_config,
                 ssh_agent,
+                gpg_agent,
             } => {
                 match create_profile_with_options(name, description.as_deref(), *copy_shell_config)
                 {
@@ -758,13 +767,21 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         } else {
                             eprintln!("shell: minimal zsh/bash/fish templates — edit under profile home or run `incog profile import-shell-config {name}`");
                         }
-                        if *ssh_agent {
+                        if *ssh_agent || *gpg_agent {
                             let patch = ProfileUpdate {
-                                ssh_agent: Some(true),
+                                ssh_agent: ssh_agent.then_some(true),
+                                gpg_agent: gpg_agent.then_some(true),
                                 ..ProfileUpdate::default()
                             };
                             match update_profile(name, patch) {
-                                Ok(_) => eprintln!("ssh agent: forwarded into profile sessions (not under restricted policies)"),
+                                Ok(_) => {
+                                    if *ssh_agent {
+                                        eprintln!("ssh agent: forwarded into profile sessions (not under restricted policies)");
+                                    }
+                                    if *gpg_agent {
+                                        eprintln!("gpg agent: forwarded into profile sessions, signing only (not under restricted policies)");
+                                    }
+                                }
                                 Err(err) => die_core(err),
                             }
                         }
@@ -891,10 +908,11 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         }
                     }
                     println!(
-                        "integrations: claude_code={} codex={} ssh_agent={}",
+                        "integrations: claude_code={} codex={} ssh_agent={} gpg_agent={}",
                         doc.integrations.claude_code,
                         doc.integrations.codex,
-                        doc.integrations.ssh_agent
+                        doc.integrations.ssh_agent,
+                        doc.integrations.gpg_agent
                     );
                     if doc.git.signing_key.is_some() || doc.git.sign_commits {
                         println!(
@@ -938,6 +956,8 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 no_codex,
                 ssh_agent,
                 no_ssh_agent,
+                gpg_agent,
+                no_gpg_agent,
                 copy_shell_config,
             } => {
                 let patch = ProfileUpdate {
@@ -974,6 +994,13 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     ssh_agent: if *no_ssh_agent {
                         Some(false)
                     } else if *ssh_agent {
+                        Some(true)
+                    } else {
+                        None
+                    },
+                    gpg_agent: if *no_gpg_agent {
+                        Some(false)
+                    } else if *gpg_agent {
                         Some(true)
                     } else {
                         None
@@ -1352,6 +1379,7 @@ fn fallback_private_policy() -> SecurityPolicy {
         network_disabled: false,
         no_new_privileges: true,
         allow_ssh_agent: false,
+        allow_gpg_agent: false,
         sanitize_host_env: true,
         enforce_landlock: incog_domain::policy::HardeningMode::Off,
         enforce_seccomp: incog_domain::policy::HardeningMode::Off,
@@ -1661,6 +1689,9 @@ fn print_effective_permissions(
         "not forwarded"
     };
     println!("ssh agent:   {agent}");
+    if policy.allow_gpg_agent {
+        println!("gpg agent:   forwarded (policy), signing only");
+    }
     let mode = |m: incog_domain::policy::HardeningMode| {
         if m.required() {
             "required"

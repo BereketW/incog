@@ -16,6 +16,11 @@ pub struct ProfileIntegrations {
     /// Off by default; never overrides a default-deny (restricted) policy.
     #[serde(default)]
     pub ssh_agent: bool,
+    /// Forward the host gpg-agent (its restricted "extra" socket) so commits
+    /// can be signed with OpenPGP keys that stay on the host. Same rules as
+    /// `ssh_agent`.
+    #[serde(default)]
+    pub gpg_agent: bool,
 }
 
 impl Default for ProfileIntegrations {
@@ -24,6 +29,7 @@ impl Default for ProfileIntegrations {
             claude_code: true,
             codex: true,
             ssh_agent: false,
+            gpg_agent: false,
         }
     }
 }
@@ -132,6 +138,7 @@ pub struct ProfileUpdate {
     pub claude_code: Option<bool>,
     pub codex: Option<bool>,
     pub ssh_agent: Option<bool>,
+    pub gpg_agent: Option<bool>,
     pub copy_shell_config: Option<bool>,
 }
 
@@ -264,6 +271,9 @@ impl ProfileDocument {
         }
         if let Some(on) = patch.ssh_agent {
             self.integrations.ssh_agent = on;
+        }
+        if let Some(on) = patch.gpg_agent {
+            self.integrations.gpg_agent = on;
         }
         if patch.copy_shell_config == Some(true) {
             self.shell_bootstrap.mode = ShellBootstrapMode::CopyHost;

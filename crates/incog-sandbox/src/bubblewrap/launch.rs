@@ -243,6 +243,11 @@ pub fn run_interactive(
     if prepared.allow_ssh_agent {
         forward_ssh_agent(&mut cmd);
     }
+    if prepared.allow_gpg_agent {
+        forward_gpg_agent(&mut cmd, &prepared.home);
+    } else {
+        drop_gpg_redirect(&prepared.home);
+    }
 
     if prepared.ephemeral {
         cmd.arg("--setenv").arg("INCOG_SESSION").arg("ephemeral");
@@ -676,6 +681,80 @@ fn forward_ssh_agent(cmd: &mut Command) {
     cmd.arg("--setenv")
         .arg("SSH_AUTH_SOCK")
         .arg(SANDBOX_SSH_AUTH_SOCK);
+}
+
+/// Fixed in-sandbox path for the forwarded gpg-agent socket.
+pub const SANDBOX_GPG_AGENT_SOCK: &str = "/run/incog/gpg-agent.sock";
+const GPG_REDIRECT: &str = "%Assuan%\nsocket=/run/incog/gpg-agent.sock\n";
+
+/// Forward the host gpg-agent's "extra" socket, the restricted one GnuPG
+/// provides for remote use: it signs and decrypts with host keys (asking
+/// through the host's pinentry) but cannot export, import or delete keys.
+/// Inside the sandbox gpg looks for its agent at `$HOME/.gnupg/S.gpg-agent`
+/// (there is no `/run/user`); an Assuan redirect file there points it at the
+/// forwarded socket.
+fn forward_gpg_agent(cmd: &mut Command, home: &Path) {
+    let Some(host_sock) = host_gpg_extra_socket() else {
+        eprintln!(
+            "warning: gpg agent forwarding is on, but the host gpg-agent's extra socket is not available \
+             (is gpg installed, and `extra-socket` not disabled in gpg-agent.conf?)"
+        );
+        return;
+    };
+    let gnupg = home.join(".gnupg");
+    use std::os::unix::fs::PermissionsExt;
+    let written = std::fs::create_dir_all(&gnupg)
+        .and_then(|()| std::fs::set_permissions(&gnupg, std::fs::Permissions::from_mode(0o700)))
+        .and_then(|()| {
+            let socket = gnupg.join("S.gpg-agent");
+            // A real socket left by an agent started inside an earlier session.
+            if std::fs::symlink_metadata(&socket).is_ok_and(|m| !m.is_file()) {
+                std::fs::remove_file(&socket)?;
+            }
+            std::fs::write(socket, GPG_REDIRECT)
+        });
+    if let Err(e) = written {
+        eprintln!(
+            "warning: gpg agent not forwarded: cannot write {}: {e}",
+            gnupg.display()
+        );
+        return;
+    }
+    cmd.arg("--ro-bind")
+        .arg(&host_sock)
+        .arg(SANDBOX_GPG_AGENT_SOCK);
+}
+
+/// A profile that stops forwarding must not keep pointing gpg at a socket
+/// that is no longer there: gpg would neither connect nor start its own agent.
+fn drop_gpg_redirect(home: &Path) {
+    let file = home.join(".gnupg/S.gpg-agent");
+    if std::fs::read_to_string(&file).is_ok_and(|t| t == GPG_REDIRECT) {
+        let _ = std::fs::remove_file(file);
+    }
+}
+
+/// The host agent's extra socket, starting the agent if needed. Honours the
+/// host `GNUPGHOME`.
+fn host_gpg_extra_socket() -> Option<PathBuf> {
+    use std::os::unix::fs::FileTypeExt;
+    let gpgconf = ["/usr/bin/gpgconf", "/bin/gpgconf", "/usr/local/bin/gpgconf"]
+        .into_iter()
+        .find(|p| Path::new(p).is_executable())?;
+    let quiet = |args: &[&str]| {
+        Command::new(gpgconf)
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+    };
+    quiet(&["--launch", "gpg-agent"])?;
+    let out = quiet(&["--list-dirs", "agent-extra-socket"])?;
+    let path = PathBuf::from(String::from_utf8_lossy(&out.stdout).trim());
+    let is_socket = std::fs::metadata(&path).is_ok_and(|m| m.file_type().is_socket());
+    is_socket.then_some(path)
 }
 
 fn host_ssh_agent_socket() -> Option<PathBuf> {

@@ -179,6 +179,23 @@ impl<B: SandboxBackend> SessionService<B> {
                 ),
                 SshAgentDecision::Unchanged => {}
             }
+            match profile_ssh_agent(
+                doc.integrations.gpg_agent,
+                plan.effective_policy.allow_gpg_agent,
+                plan.filesystem_default_deny,
+            ) {
+                SshAgentDecision::Forward => plan.effective_policy.allow_gpg_agent = true,
+                SshAgentDecision::BlockedByPolicy => eprintln!(
+                    "warning: profile `{}` enables the gpg agent, but policy `{}` denies the \
+                     filesystem by default; agent not forwarded (set allow_gpg_agent in the policy \
+                     to allow it)",
+                    doc.name, request.policy_name
+                ),
+                SshAgentDecision::Unchanged => {}
+            }
+            if plan.effective_policy.allow_gpg_agent {
+                import_signing_public_key(&home_path, doc);
+            }
             let opts = doc.integration_options();
             plan.mounts.extend(incog_adapters::tool_execution_mounts(
                 opts.claude_code,
@@ -445,6 +462,56 @@ fn build_command_spec(
 pub fn resolve_shell_path(shell: Option<OsString>) -> Result<PathBuf, CoreError> {
     resolve_shell(shell).map_err(CoreError::from)
 }
+/// With the gpg agent forwarded, gpg in the session still needs the public
+/// half of the signing key to sign. Copies it from the host keyring into the
+/// profile's (public keys only; secret keys stay with the host agent).
+fn import_signing_public_key(home: &std::path::Path, doc: &incog_profile::ProfileDocument) {
+    let Some(key) = doc.git.signing_key.as_deref() else {
+        return;
+    };
+    if !matches!(doc.git.signing_format.as_deref(), None | Some("openpgp"))
+        || key.starts_with("key::")
+    {
+        return;
+    }
+    let gnupg = home.join(".gnupg");
+    use std::os::unix::fs::PermissionsExt;
+    if std::fs::create_dir_all(&gnupg).is_err()
+        || std::fs::set_permissions(&gnupg, std::fs::Permissions::from_mode(0o700)).is_err()
+    {
+        return;
+    }
+    let exported = std::process::Command::new("gpg")
+        .args(["--batch", "--no-autostart", "--export", key])
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output();
+    let Ok(exported) = exported.map(|o| o.stdout) else {
+        return;
+    };
+    if exported.is_empty() {
+        eprintln!(
+            "warning: gpg signing key {key} not found in the host keyring; signing will fail"
+        );
+        return;
+    }
+    let child = std::process::Command::new("gpg")
+        .arg("--homedir")
+        .arg(&gnupg)
+        .args(["--batch", "--no-autostart", "--import"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+    if let Ok(mut child) = child {
+        use std::io::Write;
+        if let Some(mut stdin) = child.stdin.take() {
+            let _ = stdin.write_all(&exported);
+        }
+        let _ = child.wait();
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 enum SshAgentDecision {
     Forward,
