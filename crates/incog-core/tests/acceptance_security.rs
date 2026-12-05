@@ -317,32 +317,6 @@ fn allow_domains_permits_listed_hosts_only_through_the_proxy() {
 }
 
 #[test]
-fn allow_domains_rejects_bad_entries_and_needs_restricted_mode() {
-    let f = Fixture::new();
-    f.write_policy(
-        "bad1",
-        "[network]\nmode = \"restricted\"\nallow_domains = [\"https://github.com\"]\n",
-    );
-    f.write_policy("bad2", "[network]\nallow_domains = [\"github.com\"]\n");
-    for (name, want) in [("bad1", "without scheme"), ("bad2", "needs [network] mode")] {
-        let out = f
-            .command()
-            .args(["policy", "validate", name])
-            .output()
-            .unwrap();
-        let text = format!(
-            "{}{}",
-            String::from_utf8_lossy(&out.stdout),
-            String::from_utf8_lossy(&out.stderr)
-        );
-        assert!(
-            !out.status.success() && text.contains(want),
-            "{name}: {text}"
-        );
-    }
-}
-
-#[test]
 #[ignore = "requires bubblewrap and built incog binaries"]
 fn ssh_accepts_the_system_config_inside_sessions() {
     // Root-owned /etc/ssh/ssh_config.d includes show as `nobody` in the user

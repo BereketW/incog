@@ -116,3 +116,35 @@ pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
     }
     Ok(policy_from_toml(&document))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn load(body: &str) -> Result<SecurityPolicy, String> {
+        let dir = tempfile::TempDir::new().unwrap();
+        let path = dir.path().join("p.toml");
+        std::fs::write(&path, format!("name = \"p\"\n{body}")).unwrap();
+        load_policy_file(&path)
+    }
+
+    #[test]
+    fn allow_domains_are_checked_and_need_restricted_mode() {
+        let err =
+            load("[network]\nmode = \"restricted\"\nallow_domains = [\"https://github.com\"]\n")
+                .unwrap_err();
+        assert!(err.contains("without scheme"), "{err}");
+        let err = load("[network]\nallow_domains = [\"github.com\"]\n").unwrap_err();
+        assert!(err.contains("needs [network] mode"), "{err}");
+        let err = load("[network]\nmode = \"restricted\"\nallow_tcp_ports = [0]\n").unwrap_err();
+        assert!(err.contains("cannot contain 0"), "{err}");
+        let ok = load(
+            "[network]\nmode = \"restricted\"\nallow_domains = [\"GitHub.com\", \"*.npmjs.org\"]\n",
+        )
+        .unwrap();
+        assert_eq!(
+            ok.allowed_domains,
+            Some(vec!["github.com".to_string(), "*.npmjs.org".to_string()])
+        );
+    }
+}
