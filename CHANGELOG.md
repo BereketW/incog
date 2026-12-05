@@ -10,6 +10,8 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 - **OpenPGP signing in profiles:** `incog profile update work --gpg-agent` forwards the host gpg-agent's restricted extra socket (sign and decrypt; no key export or deletion). The profile's OpenPGP signing key's public half is imported at session start, so signed commits work as they do on the host. Policy key: `[process] allow_gpg_agent`.
 
+- **More shells:** dash, ksh and mksh get the session badge and tab title through `$ENV` (`~/.incog/prompt.sh`); Nushell through `config.nu` (`~/.incog/prompt.nu`), with history kept in the profile or deleted with the temporary home. All of them start interactive, and `incog doctor` lists them.
+
 ### Fixed
 
 - `ssh` (and git over SSH) failed in every session on systems whose `/etc/ssh/ssh_config.d` holds root-owned files, such as Ubuntu with systemd's `20-systemd-ssh-proxy.conf`: "Bad owner or permissions". Sessions now see user-owned copies of those files.

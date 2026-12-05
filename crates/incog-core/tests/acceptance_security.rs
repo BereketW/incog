@@ -443,3 +443,33 @@ fn gpg_agent_forwarding_signs_commits_but_cannot_export_keys() {
     );
     assert_held(out, "gpg agent: commit not signed, or secret key exported");
 }
+
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn posix_shells_get_the_session_badge_through_env() {
+    if !std::path::Path::new("/usr/bin/dash").exists() {
+        eprintln!("skipped: no dash");
+        return;
+    }
+    let f = Fixture::new();
+    let out = f
+        .command()
+        .args([
+            "--temporary",
+            "run",
+            "--",
+            "/usr/bin/dash",
+            "-ic",
+            "echo \"PS1=$PS1\"",
+        ])
+        .output()
+        .unwrap();
+    let stdout = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        out.status.success()
+            && stdout.contains(" incognito ")
+            && stdout.contains("incog: incognito"),
+        "dash prompt has no badge: {stdout:?} {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+}

@@ -59,7 +59,7 @@ fn on_path(bin: &str) -> Option<std::path::PathBuf> {
 
 /// FR-074: which supported shells are installed.
 fn check_shells() -> Check {
-    let found: Vec<String> = ["zsh", "bash", "fish"]
+    let found: Vec<String> = ["zsh", "bash", "fish", "nu", "dash", "ksh", "mksh"]
         .into_iter()
         .filter_map(|s| on_path(s).map(|p| format!("{s} ({})", p.display())))
         .collect();

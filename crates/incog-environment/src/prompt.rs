@@ -1,4 +1,4 @@
-//! Session prompt markers (`INCOG_*` + `~/.incog/prompt.{zsh,bash,fish}`).
+//! Session prompt markers (`INCOG_*` + `~/.incog/prompt.{zsh,bash,fish,sh,nu}`).
 
 use std::path::Path;
 
@@ -7,6 +7,12 @@ use crate::EnvError;
 const PROMPT_ZSH: &str = include_str!("../../../integrations/zsh/incog-prompt.zsh");
 const PROMPT_BASH: &str = include_str!("../../../integrations/bash/incog-prompt.bash");
 const PROMPT_FISH: &str = include_str!("../../../integrations/fish/incog-prompt.fish");
+/// dash, ksh, mksh: read through `$ENV` (see `POSIX_ENV_FILE`).
+const PROMPT_SH: &str = include_str!("../../../integrations/sh/incog-prompt.sh");
+const PROMPT_NU: &str = include_str!("../../../integrations/nu/incog-prompt.nu");
+
+/// `$ENV` for sessions: interactive POSIX shells read it at start.
+pub const POSIX_ENV_FILE: &str = ".incog/prompt.sh";
 
 /// Shell startup for homes that have none yet (incognito sessions). Keeps zsh
 /// out of its new-user wizard and gives every shell the session badge.
@@ -19,6 +25,9 @@ PS1='\\w \\$ '\n\
 [ -f \"$HOME/.profile.incog\" ] && . \"$HOME/.profile.incog\"\n";
 const MINIMAL_FISH: &str = "# Incog session shell (temporary home)\n\
 test -f \"$HOME/.profile.incog\"; and source \"$HOME/.profile.incog\"\n";
+const MINIMAL_NU: &str = "# Incog session shell (temporary home)\nsource ~/.incog/prompt.nu\n";
+/// Older Nushell asks to create a default config when either file is missing.
+const MINIMAL_NU_ENV: &str = "# Incog session shell (temporary home)\n";
 
 pub fn write_prompt_files(home: &Path, session: &str, indicator: &str) -> Result<(), EnvError> {
     let io = |e: std::io::Error| EnvError::Io(e.to_string());
@@ -28,6 +37,8 @@ pub fn write_prompt_files(home: &Path, session: &str, indicator: &str) -> Result
         ("prompt.zsh", PROMPT_ZSH),
         ("prompt.bash", PROMPT_BASH),
         ("prompt.fish", PROMPT_FISH),
+        ("prompt.sh", PROMPT_SH),
+        ("prompt.nu", PROMPT_NU),
     ] {
         std::fs::write(incog_dir.join(name), body).map_err(io)?;
     }
@@ -44,11 +55,15 @@ pub fn write_prompt_files(home: &Path, session: &str, indicator: &str) -> Result
 pub fn write_minimal_shell_rc(home: &Path) -> Result<(), EnvError> {
     let io = |e: std::io::Error| EnvError::Io(e.to_string());
     let fish_dir = home.join(".config/fish");
+    let nu_dir = home.join(".config/nushell");
     std::fs::create_dir_all(&fish_dir).map_err(io)?;
+    std::fs::create_dir_all(&nu_dir).map_err(io)?;
     for (path, body) in [
         (home.join(".zshrc"), MINIMAL_ZSHRC),
         (home.join(".bashrc"), MINIMAL_BASHRC),
         (fish_dir.join("config.fish"), MINIMAL_FISH),
+        (nu_dir.join("config.nu"), MINIMAL_NU),
+        (nu_dir.join("env.nu"), MINIMAL_NU_ENV),
     ] {
         if !path.exists() {
             std::fs::write(path, body).map_err(io)?;
@@ -102,6 +117,19 @@ mod tests {
         assert!(!m.contains("[["), "fish cannot parse [[");
         assert!(m.contains("\"$FISH_VERSION\" && test -f \"$HOME/.incog/prompt.fish\""));
         assert_eq!(quote("a'b\\c\x1b"), "'abc'");
+    }
+
+    #[test]
+    fn posix_and_nushell_prompts_are_written() {
+        let dir = tempfile::TempDir::new().unwrap();
+        write_prompt_files(dir.path(), "ephemeral", "incognito").unwrap();
+        write_minimal_shell_rc(dir.path()).unwrap();
+        let sh = std::fs::read_to_string(dir.path().join(POSIX_ENV_FILE)).unwrap();
+        assert!(!sh.contains("source "), "dash has no `source`");
+        assert!(dir.path().join(".incog/prompt.nu").is_file());
+        let nu = std::fs::read_to_string(dir.path().join(".config/nushell/config.nu")).unwrap();
+        assert!(nu.contains("source ~/.incog/prompt.nu"));
+        assert!(dir.path().join(".config/nushell/env.nu").is_file());
     }
 
     #[test]

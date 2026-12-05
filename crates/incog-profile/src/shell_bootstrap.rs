@@ -9,6 +9,7 @@ use crate::document::{ProfileDocument, ShellBootstrapMode};
 const TEMPLATE_ZSH: &str = include_str!("../../../integrations/zsh/incog-profile.zsh");
 const TEMPLATE_BASH: &str = include_str!("../../../integrations/bash/incog-profile.bash");
 const TEMPLATE_FISH: &str = include_str!("../../../integrations/fish/incog-profile.fish");
+const TEMPLATE_NU: &str = include_str!("../../../integrations/nu/incog-profile.nu");
 
 const INCOG_SHELL_MARKER: &str = "# incog profile shell";
 
@@ -47,6 +48,10 @@ fn install_minimal_templates(home: &Path) -> Result<(), String> {
     let fish_dir = home.join(".config/fish");
     std::fs::create_dir_all(&fish_dir).map_err(|e| e.to_string())?;
     write_if_absent_or_incog_only(fish_dir.join("config.fish"), TEMPLATE_FISH)?;
+    let nu_dir = home.join(".config/nushell");
+    std::fs::create_dir_all(&nu_dir).map_err(|e| e.to_string())?;
+    write_if_absent_or_incog_only(nu_dir.join("config.nu"), TEMPLATE_NU)?;
+    write_if_absent_or_incog_only(nu_dir.join("env.nu"), "")?;
     ensure_bash_login_chain(home)?;
     Ok(())
 }

@@ -392,7 +392,7 @@ pub fn run_interactive(
             .file_name()
             .and_then(|s| s.to_str())
             .unwrap_or("");
-        if matches!(base, "bash" | "zsh" | "fish" | "sh") {
+        if is_known_shell(base) {
             cmd.arg("-i");
         }
     }
@@ -587,17 +587,30 @@ fn expiry_watchdog(
     Some(done)
 }
 
+/// Shells Incog starts with `-i` when no command is given.
+fn is_known_shell(base: &str) -> bool {
+    matches!(
+        base,
+        "bash" | "zsh" | "fish" | "sh" | "dash" | "ksh" | "mksh" | "nu"
+    )
+}
+
 /// History file for a profile shell. zsh gets its own file and SAVEHIST
 /// (its default is 0, which saves nothing); sharing `.bash_history` would
 /// also mix zsh's `: time:0;cmd` lines into bash's history.
 fn profile_history_file(home: &str, shell: &str) -> String {
     match Path::new(shell).file_name().and_then(|n| n.to_str()) {
         Some("zsh") => format!("{home}/.zsh_history"),
+        // ksh's history format is its own; dash keeps none; Nushell ignores HISTFILE.
+        Some("ksh" | "mksh") => format!("{home}/.ksh_history"),
         _ => format!("{home}/.bash_history"),
     }
 }
 
 fn apply_profile_persistent_env(cmd: &mut Command, home: &str, shell: &str) {
+    cmd.arg("--setenv")
+        .arg("ENV")
+        .arg(format!("{home}/{}", incog_environment::POSIX_ENV_FILE));
     cmd.arg("--setenv")
         .arg("HISTFILE")
         .arg(profile_history_file(home, shell));
@@ -624,6 +637,9 @@ fn apply_profile_persistent_env(cmd: &mut Command, home: &str, shell: &str) {
 }
 
 fn apply_ephemeral_privacy_env(cmd: &mut Command, home: &str) {
+    cmd.arg("--setenv")
+        .arg("ENV")
+        .arg(format!("{home}/{}", incog_environment::POSIX_ENV_FILE));
     cmd.arg("--setenv").arg("HISTFILE").arg("/dev/null");
     cmd.arg("--setenv").arg("SAVEHIST").arg("0");
     cmd.arg("--setenv").arg("HISTSIZE").arg("0");

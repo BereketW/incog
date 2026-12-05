@@ -4,16 +4,16 @@ What Incog does for each shell and where that has been checked. "Checked" means 
 
 ## Shells
 
-| | bash | zsh | fish | other (`sh`, `dash`, ...) |
-|---|---|---|---|---|
-| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | checked (`fish_history=""`) | no history to begin with |
-| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | checked (`~/.local/share/fish/fish_history`) | n/a |
-| Profile rc template | `.bashrc` | `.zshrc` | `config.fish` | none; runs as given |
-| `import-shell-config` (copy host rc) | yes | yes, incl. Oh My Zsh / Powerlevel10k | yes | no |
-| Session indicator in the prompt | yes | yes | yes | `INCOG_*` variables only |
-| `Ctrl+Alt+I` picker helper | yes | yes | yes | no |
+| | bash | zsh | fish | dash, ksh, mksh | Nushell | other |
+|---|---|---|---|---|---|---|
+| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | checked (`fish_history=""`) | dash keeps none; ksh: `HISTFILE=/dev/null` (expected) | history stays in the temporary home, deleted with it (expected) | depends on the shell |
+| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | checked (`~/.local/share/fish/fish_history`) | ksh: `.ksh_history` (expected) | `~/.config/nushell` (expected) | n/a |
+| Profile rc template | `.bashrc` | `.zshrc` | `config.fish` | none (`$ENV` file below) | `config.nu`, `env.nu` | none; runs as given |
+| `import-shell-config` (copy host rc) | yes | yes, incl. Oh My Zsh / Powerlevel10k | yes | no | no | no |
+| Session indicator in the prompt | yes | yes | yes | checked on dash (`$ENV` → `~/.incog/prompt.sh`) | expected (`~/.incog/prompt.nu`) | `INCOG_*` variables only |
+| `Ctrl+Alt+I` picker helper | yes | yes | yes | no | no | no |
 
-`incog doctor` lists which of these shells are installed. Any other executable works with `--shell` or `incog run`; Incog only adjusts history and prompt for the three above.
+`incog doctor` lists which of these shells are installed. Any other executable works with `--shell` or `incog run`; it gets the `INCOG_*` variables but no prompt badge. Nushell support has not been run yet: it was written against Nushell's documented config and prompt hooks.
 
 ## Distributions
 
