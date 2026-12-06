@@ -1,3 +1,11 @@
+incog (0.1.11-1) unstable; urgency=medium
+
+  * Signed APT repository at https://incog-cli.vercel.app/apt.
+  * Ship the repository key in /usr/share/keyrings so upgrades keep it
+    current.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Sun, 06 Dec 2026 23:30:00 +0300
+
 incog (0.1.10-1) unstable; urgency=medium
 
   * Listings (sessions, profiles, policies, doctor, inspect) are tables

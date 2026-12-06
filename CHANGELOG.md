@@ -2,11 +2,15 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.11 — 2026-12-06
 
 ### Added
 - **APT repository** for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at `https://incog-cli.vercel.app/apt`. `apt upgrade` keeps Incog current; setup is in the [install guide](docs/user/install.md). Each published release is added by a workflow (`.github/workflows/apt.yml`, `scripts/build-apt-repo.sh`).
 - The `.deb` installs the repository's public key at `/usr/share/keyrings/incog-archive-keyring.gpg`, so upgrades keep it current. The signing key now expires in December 2030.
+- **Documentation site:** install, guide, commands, compatibility, troubleshooting, security model, threat model and changelog share one layout, with search (Ctrl/Cmd+K), an outline of each page, Copy markdown, and previous/next links. The command reference turns each `--help` into usage, argument and option tables. Pages are rendered by `scripts/gen-site-docs.py`.
+
+### Changed
+- The website's home page and docs share one design system (`site/tokens.css`) and one light/dark theme, which follows the system until you choose and is remembered across pages and tabs.
 
 ## 0.1.10 — 2026-12-06
 
