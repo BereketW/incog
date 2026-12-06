@@ -200,6 +200,22 @@ fn apply_seccomp_restricted() -> Result<(), String> {
         "userfaultfd",
         "perf_event_open",
         "process_vm_readv",
+        // io_uring: a large kernel attack surface most sandboxes close
+        // (Docker's default profile, ChromeOS, Android).
+        "io_uring_setup",
+        "io_uring_enter",
+        "io_uring_register",
+    ];
+    // The newer mount API. Useless without mount privileges, blocked like
+    // `mount`; skipped where the installed libseccomp does not know them.
+    const BLOCKED_IF_KNOWN: &[&str] = &[
+        "fsopen",
+        "fsconfig",
+        "fsmount",
+        "fspick",
+        "move_mount",
+        "open_tree",
+        "mount_setattr",
     ];
 
     for name in BLOCKED {
@@ -207,11 +223,57 @@ fn apply_seccomp_restricted() -> Result<(), String> {
         ctx.add_rule(ScmpAction::Errno(libc::EPERM), syscall)
             .map_err(|e| format!("seccomp rule {name}: {e}"))?;
     }
+    for name in BLOCKED_IF_KNOWN {
+        if let Ok(syscall) = ScmpSyscall::from_name(name) {
+            ctx.add_rule(ScmpAction::Errno(libc::EPERM), syscall)
+                .map_err(|e| format!("seccomp rule {name}: {e}"))?;
+        }
+    }
+    add_namespace_rules(&mut ctx)?;
 
     add_tty_injection_rules(&mut ctx)?;
     ctx.load().map_err(|e| format!("seccomp load: {e}"))?;
     Ok(())
 }
+
+/// No new namespaces. Blocking `unshare` alone is not enough: `clone` with
+/// `CLONE_NEW*` flags creates them too, and a nested user namespace hands the
+/// process capabilities over its own network and mount namespaces, which
+/// reaches kernel code (nftables, for one) behind many privilege escalations.
+/// `clone3` passes its flags in memory that seccomp cannot read, so it fails
+/// with `ENOSYS` and C libraries fall back to `clone` (as under Docker).
+fn add_namespace_rules(ctx: &mut libseccomp::ScmpFilterContext) -> Result<(), String> {
+    use libseccomp::{ScmpAction, ScmpArgCompare, ScmpCompareOp, ScmpSyscall};
+
+    let clone = ScmpSyscall::from_name("clone").map_err(|e| format!("seccomp clone: {e}"))?;
+    for flag in NAMESPACE_FLAGS {
+        ctx.add_rule_conditional(
+            ScmpAction::Errno(libc::EPERM),
+            clone,
+            &[ScmpArgCompare::new(
+                0,
+                ScmpCompareOp::MaskedEqual(flag),
+                flag,
+            )],
+        )
+        .map_err(|e| format!("seccomp clone rule: {e}"))?;
+    }
+    if let Ok(clone3) = ScmpSyscall::from_name("clone3") {
+        ctx.add_rule(ScmpAction::Errno(libc::ENOSYS), clone3)
+            .map_err(|e| format!("seccomp clone3: {e}"))?;
+    }
+    Ok(())
+}
+
+const NAMESPACE_FLAGS: [u64; 7] = [
+    libc::CLONE_NEWUSER as u64,
+    libc::CLONE_NEWNS as u64,
+    libc::CLONE_NEWNET as u64,
+    libc::CLONE_NEWPID as u64,
+    libc::CLONE_NEWIPC as u64,
+    libc::CLONE_NEWUTS as u64,
+    libc::CLONE_NEWCGROUP as u64,
+];
 
 /// Deny terminal input injection (`TIOCSTI`) and console control (`TIOCLINUX`).
 ///

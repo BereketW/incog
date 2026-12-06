@@ -447,3 +447,99 @@ fn posix_shells_get_the_session_badge_through_env() {
         String::from_utf8_lossy(&out.stderr)
     );
 }
+
+/// Blocking `unshare` is not enough: `clone(CLONE_NEWUSER)` and `clone3` also
+/// create namespaces, and a nested user namespace reaches kernel code (nftables
+/// and others) behind many privilege escalations. io_uring is closed too.
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn hardened_policies_block_nested_namespaces_and_io_uring() {
+    if Command::new("python3").arg("-V").output().is_err() {
+        eprintln!("skipped: python3 not installed");
+        return;
+    }
+    let f = Fixture::new();
+    let probe = r#"
+import ctypes, os, struct, sys
+libc = ctypes.CDLL(None, use_errno=True)
+L = ctypes.c_long
+NEWUSER, NEWNET, SIGCHLD = 0x10000000, 0x40000000, 17
+def forked(r, name):
+    if r == 0:
+        os._exit(0)
+    if r > 0:
+        os.waitpid(r, 0)
+        sys.exit(name + " created a namespace")
+for flags in (NEWUSER, NEWNET, NEWUSER | NEWNET):
+    forked(libc.syscall(L(56), L(flags | SIGCHLD), L(0), L(0), L(0), L(0)), "clone")
+args = ctypes.create_string_buffer(struct.pack("8Q", NEWUSER, 0, 0, 0, SIGCHLD, 0, 0, 0), 64)
+forked(libc.syscall(L(435), args, L(64)), "clone3")
+if libc.syscall(L(425), L(1), L(0)) >= 0 or ctypes.get_errno() != 1:
+    sys.exit("io_uring_setup reachable")
+# Ordinary process creation still works (fork, threads, subprocesses).
+import subprocess, threading
+t = threading.Thread(target=lambda: None); t.start(); t.join()
+sys.exit(subprocess.run(["true"]).returncode)
+"#;
+    for policy in ["project", "restricted"] {
+        let out = f
+            .command()
+            .args(["--policy", policy, "run", "--", "python3", "-c", probe])
+            .output()
+            .unwrap();
+        assert_held(out, &format!("{policy}: namespace or io_uring escape"));
+    }
+}
+
+/// Closing the terminal window (SIGHUP) or `kill` (SIGTERM) must still end
+/// the session cleanly: sandbox gone, temporary home deleted, no history row.
+#[test]
+#[ignore = "requires bubblewrap and built incog binaries"]
+fn hangup_and_sigterm_still_clean_up_the_session() {
+    let f = Fixture::new();
+    for (signal, name) in [(1, "hup"), (15, "term")] {
+        let marker = f.project.join(format!("home-{name}"));
+        let script = format!(
+            "echo \"$HOME\" > {}; echo data > \"$HOME/notes\"; exec sleep 60",
+            marker.display()
+        );
+        let mut child = f
+            .command()
+            .args(["--policy", "private", "run", "--name", name, "--"])
+            .args(["/bin/sh", "-c", &script])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        let mut home = String::new();
+        for _ in 0..100 {
+            home = std::fs::read_to_string(&marker).unwrap_or_default();
+            if !home.trim().is_empty() && PathBuf::from(home.trim()).join("notes").exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+        }
+        let home = PathBuf::from(home.trim());
+        assert!(home.join("notes").exists(), "{name}: session did not start");
+        unsafe { libc_kill(child.id() as i32, signal) };
+        let started = std::time::Instant::now();
+        let _ = child.wait();
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(10),
+            "{name}: supervisor did not stop the sandbox"
+        );
+        assert!(!home.exists(), "{name}: temporary home left on disk");
+        let listed = f.command().args(["sessions", "--all"]).output().unwrap();
+        let listed = String::from_utf8_lossy(&listed.stdout);
+        assert!(
+            !listed.contains(&format!("name={name}")),
+            "{name}: incognito session left a row: {listed}"
+        );
+    }
+}
+
+extern "C" {
+    #[link_name = "kill"]
+    fn libc_kill(pid: i32, sig: i32) -> i32;
+}
