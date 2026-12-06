@@ -7,6 +7,8 @@ use thiserror::Error;
 pub enum ShellError {
     #[error("no usable shell found (set SHELL or install bash/zsh)")]
     NotFound,
+    #[error("--shell {0}: not found or not executable")]
+    NotExecutable(String),
 }
 
 /// Resolve the user's interactive shell: `SHELL`, then `/etc/passwd`, then `/bin/bash`.
@@ -39,10 +41,19 @@ pub fn resolve_shell(explicit: Option<OsString>) -> Result<PathBuf, ShellError> 
         Some(s) => {
             let path = PathBuf::from(&s);
             if path.is_executable() {
-                Ok(path)
-            } else {
-                Err(ShellError::NotFound)
+                return Ok(path);
             }
+            // A bare name (`--shell fish`): look it up on PATH.
+            if path.components().count() == 1 {
+                if let Some(found) = std::env::var_os("PATH").and_then(|dirs| {
+                    std::env::split_paths(&dirs)
+                        .map(|d| d.join(&path))
+                        .find(|p| p.is_executable())
+                }) {
+                    return Ok(found);
+                }
+            }
+            Err(ShellError::NotExecutable(s.to_string_lossy().into_owned()))
         }
         None => detect_user_shell(),
     }

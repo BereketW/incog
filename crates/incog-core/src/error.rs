@@ -41,6 +41,10 @@ impl CoreError {
     /// Stable exit code for the CLI (NFR-034).
     pub fn exit_code(&self) -> i32 {
         match self {
+            // Same code as a missing profile found while starting a session.
+            CoreError::InvalidRequest(msg) if msg.starts_with("profile not found") => {
+                ExitCode::Config.as_i32()
+            }
             CoreError::InvalidRequest(_) => ExitCode::Usage.as_i32(),
             CoreError::Domain(e) => match e {
                 incog_domain::DomainError::PolicyValidation(_)
@@ -97,6 +101,14 @@ impl CoreError {
                 "E-SESSION-ENDED",
                 "the session already ended; `incog inspect <id>` shows its details",
             ),
+            CoreError::InvalidRequest(msg) if msg.starts_with("profile not found") => (
+                "E-PROFILE-NOT-FOUND",
+                "list profiles with `incog profile list`",
+            ),
+            CoreError::InvalidRequest(msg) if msg.starts_with("profile name") => (
+                "E-REQUEST",
+                "use letters, digits, `-` and `_` (e.g. `work`, `client-a`)",
+            ),
             CoreError::InvalidRequest(_) => ("E-REQUEST", "check the command with `incog --help`"),
             CoreError::Domain(D::PolicyValidation(_)) => (
                 "E-POLICY-INVALID",
@@ -130,7 +142,7 @@ impl CoreError {
             ),
             CoreError::Shell(_) => (
                 "E-SHELL",
-                "pass a supported shell with --shell (zsh, bash or fish); `incog doctor` lists them",
+                "pass an installed shell with --shell, as a path or a name (zsh, bash, fish); `incog doctor` lists them",
             ),
             CoreError::Storage(_) => (
                 "E-STORAGE",

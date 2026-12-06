@@ -81,9 +81,17 @@ fn main() {
     cmd.stderr(std::process::Stdio::inherit());
 
     let error = cmd.exec();
-    eprintln!(
-        "incog-exec failed to exec {}: {error}",
-        program.to_string_lossy()
-    );
-    std::process::exit(1);
+    // Shell conventions, which scripts and agents rely on: 127 when the
+    // command does not exist, 126 when it exists but cannot be run.
+    let name = program.to_string_lossy();
+    let (code, why) = match error.kind() {
+        std::io::ErrorKind::NotFound => (127, "command not found".to_string()),
+        std::io::ErrorKind::PermissionDenied => (
+            126,
+            "permission denied (not executable, or not allowed by the policy)".to_string(),
+        ),
+        _ => (126, error.to_string()),
+    };
+    eprintln!("incog: {name}: {why}");
+    std::process::exit(code);
 }
