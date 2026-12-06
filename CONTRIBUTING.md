@@ -4,7 +4,7 @@ Thanks for helping. Incog is a security tool, so changes are judged first on whe
 
 ## Build and test
 
-Linux only. You need Rust (see `rust-toolchain.toml`), `bubblewrap` and `libseccomp-dev` (`libseccomp-devel` on Fedora).
+Linux only. You need Rust (see `rust-toolchain.toml`), `bubblewrap` and libseccomp: `libseccomp-dev` (`libseccomp-devel` on Fedora), or just the runtime library `libseccomp2`, which the build links against directly.
 
 ```bash
 cargo build --bins
