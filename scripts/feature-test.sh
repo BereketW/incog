@@ -78,6 +78,9 @@ check_not "host SSH key not visible"     "HOST-PRIVATE-KEY"        -- run -- /bi
 check "host git identity not used"       "^none$"                  -- run -- /bin/sh -c 'git config user.name || echo none'
 out=$(inc run -- /bin/sh -c 'exit 7' 2>/dev/null; echo "rc=$?"); grep -q "rc=7" <<<"$out" && ok "exit code is the command's" || bad "exit code is the command's" "$out"
 inc run -- /bin/sh -c 'echo x > $HOME/f' >/dev/null 2>&1
+check "options after run work too"       "^restricted-offline$"    -- run --policy restricted -- /bin/sh -c 'getent hosts example.com >/dev/null || echo restricted-offline'
+check "options before run work"          "^restricted-offline$"    -- --policy restricted run -- /bin/sh -c 'getent hosts example.com >/dev/null || echo restricted-offline'
+check_not "subcommand help is not cluttered" "--max-age|--window"  -- profile create --help
 [ "$(temp_homes)" = 0 ] && ok "home deleted on exit" || bad "home deleted on exit" "$(ls "$FX/tmp")"
 [ "$(rows "select count(*) from sessions where session_type='ephemeral'")" = 0 ] && ok "no session record left" || bad "no session record left"
 mkdir -p "$FX/other"
@@ -88,6 +91,15 @@ check "--preview shows, does not start"  "network|filesystem|Policy|policy" -- r
 check_not "--preview runs nothing"       "^SHOULD-NOT-RUN$"        -- run --preview -- /bin/echo SHOULD-NOT-RUN
 check "--debug logs to stderr"           "DEBUG|debug|bwrap"       -- --debug run -- /bin/true
 check_not "--debug redacts secrets"      "ft-host-token-leak"      -- --debug run -- /bin/true
+
+# Started from the home directory (a fresh terminal): the session must start,
+# in its own home, without sharing the host home.
+inc_home() { (cd "$H" && env -i HOME="$H" PATH=/usr/bin:/bin XDG_CONFIG_HOME="$FX/config" XDG_DATA_HOME="$FX/data" \
+        XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" TMPDIR="$FX/tmp" INCOG_EXEC="${INCOG_EXEC:-}" "$INCOG" "$@" 2>&1); }
+out=$(inc_home run -- /bin/sh -c "pwd; cat $H/.ssh/id_ed25519 2>/dev/null; echo done")
+grep -q "^done$" <<<"$out" && ! grep -q HOST-PRIVATE-KEY <<<"$out" && grep -q "^$FX/tmp/incog-" <<<"$out" \
+  && ok "starts from the home directory, without sharing it" || bad "starts from the home directory, without sharing it" "$out"
+grep -q "Not sharing this directory" <<<"$out" && ok "says why the directory is not shared" || bad "says why the directory is not shared" "$out"
 
 section "Session management"
 (inc run --name ft-bg -- /bin/sleep 60 >/dev/null 2>&1 &)
@@ -154,6 +166,8 @@ EXTRA_ENV=(EDITOR=true VISUAL=true)
 check "profile edit (validates on save)" "work|saved|unchanged|^$" -- profile edit work ; true
 EXTRA_ENV=()
 check_not "bad profile env rejected"     "^updated"                -- profile update work --set-env HOME=/evil
+out=$(inc_home --profile work run -- /bin/sh -c 'echo profile-from-home:$(pwd)')
+grep -q "profile-from-home:$FX/data/incog/profiles/work" <<<"$out" && ok "profile starts from the home directory" || bad "profile starts from the home directory" "$out"
 check "profile in another policy"        "^/project-ok$"           -- --profile work --policy project run -- /bin/sh -c 'test -w . && echo /project-ok'
 
 section "SSH agent and signing"
@@ -236,7 +250,11 @@ check "desktop remove"                   "removed|Incog|desktop"   -- desktop re
 ls "$FX/data/applications/"*incog*.desktop >/dev/null 2>&1 && bad "launcher entry removed" || ok "launcher entry removed"
 
 section "Cleanup of profiles"
-check "profile delete"                   "deleted|removed|work"    -- profile delete work
+check "profile delete"                   "deleted|removed|work"    -- profile delete work --yes
+inc profile create ft-keep >/dev/null 2>&1
+check "profile delete asks first"        "pass --yes"              -- profile delete ft-keep
+inc profile list 2>&1 | grep -qw ft-keep && ok "unconfirmed delete keeps the profile" || bad "unconfirmed delete keeps the profile"
+check "profile delete --yes"             "deleted"                 -- profile delete ft-keep --yes
 inc profile list 2>&1 | grep -qw work && bad "profile is gone" "$(inc profile list 2>&1)" || ok "profile is gone"
 
 section "Not checked here (need a desktop or another machine)"
