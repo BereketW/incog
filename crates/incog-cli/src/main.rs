@@ -915,6 +915,13 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         doc.integrations.ssh_agent,
                         doc.integrations.gpg_agent
                     );
+                    if doc.git.user_name.is_some() || doc.git.user_email.is_some() {
+                        println!(
+                            "git: {} <{}>",
+                            doc.git.user_name.as_deref().unwrap_or("-"),
+                            doc.git.user_email.as_deref().unwrap_or("-")
+                        );
+                    }
                     if doc.git.signing_key.is_some() || doc.git.sign_commits {
                         println!(
                             "git signing: key={} format={} sign_commits={}",

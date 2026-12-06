@@ -2,6 +2,15 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Added
+- `scripts/feature-test.sh`: end-to-end check of every feature through the real binary, in an isolated fixture (97 checks: sessions, profiles, credentials, SSH agent and signing, shells, policies, limits, allow-lists, integrations, launcher). Exits 1 on any failure.
+- Website: a security page (`security.html`) rendering the security model, with the per-policy table colour-coded.
+
+### Fixed
+- `incog profile show` now shows the profile's git name and email.
+
 ## 0.1.8 — 2026-12-06
 
 ### Added
