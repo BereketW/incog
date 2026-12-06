@@ -65,7 +65,7 @@ Prompt badge: orange `incognito` or a blue profile name (a Powerlevel10k segment
 - Config lives under the profile home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
 - Import host sessions: `incog integrations import claude --profile NAME --from host --full`.
 - Host project paths listed in Claude `projects/` are **read-only** mounted at the same absolute path (not whole `$HOME`).
-- For an agent you let run commands on its own, use the `agent` policy: `incog --profile work --policy agent`. It can reach the internet over HTTPS and git over SSH, but not services on your machine (databases, dev servers, the Docker API).
+- For an agent you let run commands on its own, use the `agent` policy: `incog --profile work --policy agent`. It can reach the internet over HTTPS and git over SSH, but not services on your machine (databases, dev servers, the Docker API). `agent-strict` goes further: only the hosts Claude Code, Codex, GitHub and the main package registries need. Copy `policies/agent-strict.toml` to `~/.config/incog/policies/` under a new name to change the list.
 
 ## npm, pnpm and Docker in profiles
 
@@ -137,6 +137,7 @@ incog --policy restricted --temporary
 | `project` | temporary | only system files read-only and the project writable; `~/.ssh`, `~/.gnupg`, `~/.aws` hidden | host |
 | `restricted` | temporary | like `project` | none |
 | `agent` | temporary | like `project` | outgoing TCP to 22, 80, 443 only (no local services); Linux 6.7+ |
+| `agent-strict` | temporary | like `project` | only listed hosts (Claude Code, Codex, GitHub, npm, PyPI, crates.io) through Incog's proxy; no DNS or UDP; any kernel |
 | `standard` | your real home | everything | host |
 
 Restricted network (Linux 6.7+): outgoing TCP only to the listed ports, and no listening on TCP. UDP (so DNS) and unix sockets are not affected. If the kernel cannot enforce it, the session does not start.

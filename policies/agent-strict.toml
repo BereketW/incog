@@ -1,0 +1,91 @@
+# AI agent sandbox with a host allow-list: like `agent` (system files
+# read-only, only the project directory writable, no host home, keys or
+# sockets), but the session reaches only the hosts below, through Incog's
+# filtering proxy. It gets its own network namespace: no direct TCP, no UDP,
+# no DNS, nothing on your machine or your LAN. Works on any kernel.
+# - The list covers Claude Code, Codex, GitHub and the npm, Yarn, PyPI and
+#   crates.io registries. When the session ends, Incog lists what it
+#   blocked; to allow more, copy this file to ~/.config/incog/policies/
+#   under a new name and extend allow_domains.
+# Use it with a profile so the agent keeps its own login:
+#   incog --profile work --policy agent-strict
+name = "agent-strict"
+
+[filesystem]
+default = "deny"
+
+[[filesystem.rules]]
+path = "/usr"
+access = "read"
+
+[[filesystem.rules]]
+path = "/bin"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib"
+access = "read"
+
+[[filesystem.rules]]
+path = "/lib64"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/passwd"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/group"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/nsswitch.conf"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ld.so.cache"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/localtime"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/ssl"
+access = "read"
+
+[[filesystem.rules]]
+path = "$HOME/.ssh"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.gnupg"
+access = "deny"
+
+[[filesystem.rules]]
+path = "$HOME/.aws"
+access = "deny"
+
+[network]
+mode = "restricted"
+allow_tcp_ports = [22, 80, 443]
+allow_domains = [
+  # Claude Code
+  "api.anthropic.com", "console.anthropic.com", "claude.ai", "statsig.anthropic.com",
+  # Codex
+  "api.openai.com", "auth.openai.com", "chatgpt.com",
+  # GitHub (git over HTTPS and SSH, API, raw files, release downloads)
+  "github.com", "*.github.com", "*.githubusercontent.com",
+  # Package registries: npm, Yarn, PyPI, crates.io
+  "registry.npmjs.org", "registry.yarnpkg.com",
+  "pypi.org", "files.pythonhosted.org",
+  "crates.io", "index.crates.io", "static.crates.io",
+]
+
+[limits]
+max_open_files = 4096
+
+[process]
+new_privileges = false
+landlock = "required"
+seccomp = "required"
