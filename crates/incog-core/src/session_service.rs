@@ -123,9 +123,8 @@ impl<B: SandboxBackend> SessionService<B> {
         plan.idle_timeout_secs = request
             .idle_timeout_secs
             .or_else(|| from_config(&config.general.idle_timeout));
-        plan.launch_cwd = std::env::current_dir()
-            .ok()
-            .map(|p| p.display().to_string());
+        plan.launch_cwd =
+            incog_domain::sandbox::shareable_launch_dir().map(|p| p.display().to_string());
         plan.ephemeral = request.temporary;
         plan.session_marker_id = Some(session.id.to_string());
         if request.temporary && request.profile_name.is_none() {

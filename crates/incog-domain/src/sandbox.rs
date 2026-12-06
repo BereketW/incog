@@ -101,3 +101,69 @@ mod duration_tests {
         assert!(parse_duration_secs("h").is_err());
     }
 }
+
+/// Host directories under `$HOME` that hold identity data and are never
+/// shared with a session as its working directory.
+pub const IDENTITY_DIRS: &[&str] = &[
+    ".ssh",
+    ".gnupg",
+    ".aws",
+    ".config",
+    ".local/share",
+    ".codex",
+    ".claude",
+];
+
+/// Whether `cwd` may be bind-mounted writable into a session as its working
+/// directory. Not your home itself, not a directory above it (`/`, `/home`),
+/// and not anything inside an identity directory: sharing those would expose
+/// keys and logins. Such a session starts in its own home instead.
+pub fn launch_dir_shareable(cwd: &std::path::Path, home: &std::path::Path) -> bool {
+    if home.starts_with(cwd) {
+        return false;
+    }
+    !IDENTITY_DIRS
+        .iter()
+        .any(|rel| cwd.starts_with(home.join(rel)))
+}
+
+/// The current directory, if it can be shared with a session
+/// (see [`launch_dir_shareable`]). Paths are compared after resolving symlinks.
+pub fn shareable_launch_dir() -> Option<std::path::PathBuf> {
+    let cwd = std::env::current_dir().ok()?;
+    let real = |p: &std::path::Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
+        return Some(cwd);
+    };
+    launch_dir_shareable(&real(&cwd), &real(&home)).then_some(cwd)
+}
+
+#[cfg(test)]
+mod launch_dir_tests {
+    use super::launch_dir_shareable;
+    use std::path::Path;
+
+    #[test]
+    fn home_its_parents_and_identity_dirs_are_not_shared() {
+        let home = Path::new("/home/u");
+        for cwd in [
+            "/home/u",
+            "/home",
+            "/",
+            "/home/u/.ssh",
+            "/home/u/.config/gh",
+            "/home/u/.local/share/x",
+        ] {
+            assert!(!launch_dir_shareable(Path::new(cwd), home), "{cwd}");
+        }
+        for cwd in [
+            "/home/u/code/app",
+            "/home/u/.local/bin",
+            "/srv/repo",
+            "/home/u2",
+            "/home/u/.sshx",
+        ] {
+            assert!(launch_dir_shareable(Path::new(cwd), home), "{cwd}");
+        }
+    }
+}

@@ -112,7 +112,7 @@ pub fn bubblewrap_smoke() -> Result<(), String> {
         .arg("--tmpfs")
         .arg("/tmp");
     append_open_policy_ro_binds(&mut cmd);
-    if let Ok(cwd) = std::env::current_dir() {
+    if let Some(cwd) = incog_domain::sandbox::shareable_launch_dir() {
         cmd.arg("--bind").arg(&cwd).arg(&cwd);
     }
     cmd.arg("--").arg(true_bin);
@@ -826,7 +826,7 @@ fn push_base_args(cmd: &mut Command, prepared: &PreparedSandbox, new_session: bo
     cmd.arg("--tmpfs").arg("/tmp");
 
     if !prepared.filesystem_default_deny {
-        if let Ok(cwd) = std::env::current_dir() {
+        if let Some(cwd) = incog_domain::sandbox::shareable_launch_dir() {
             cmd.arg("--bind").arg(&cwd).arg(&cwd);
         }
     }

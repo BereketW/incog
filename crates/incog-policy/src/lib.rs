@@ -15,8 +15,8 @@ use incog_domain::policy::{FilesystemAccess, FilesystemDefault, SecurityPolicy};
 use incog_domain::sandbox::{MountSpec, SandboxPlan};
 
 pub use loader::{
-    list_policy_names, load_policy_by_name, load_policy_file, policy_search_dirs,
-    resolve_policy_path,
+    list_policy_names, load_policy_by_name, load_policy_file, load_policy_text, policy_search_dirs,
+    policy_text, resolve_policy_path, BUILTIN_POLICIES,
 };
 pub use paths::{canonicalize_for_policy, expand_policy_path};
 
@@ -186,7 +186,11 @@ fn build_mounts(
 }
 
 fn append_working_directory_mount(mounts: &mut Vec<MountSpec>) -> Result<(), DomainError> {
-    let cwd = std::env::current_dir().map_err(|e| DomainError::PolicyValidation(e.to_string()))?;
+    // Your home (or a directory holding it, or an identity directory) is never
+    // shared as the working directory; the session starts in its own home.
+    let Some(cwd) = incog_domain::sandbox::shareable_launch_dir() else {
+        return Ok(());
+    };
     let canonical = canonicalize_for_policy(&cwd).map_err(DomainError::PolicyValidation)?;
     let cwd_display = canonical.display().to_string();
     if mounts.iter().any(|m| m.host == cwd_display) {
