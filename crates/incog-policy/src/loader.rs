@@ -21,14 +21,44 @@ pub fn policy_search_dirs() -> Vec<PathBuf> {
         }
     }
     dirs.push(PathBuf::from("/usr/share/incog/policies"));
-
-    dirs.push(
-        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../policies")
-            .canonicalize()
-            .unwrap_or_else(|_| PathBuf::from("policies")),
-    );
     dirs
+}
+
+/// The bundled presets, compiled in. Policy files on disk (your own in
+/// `~/.config/incog/policies`, or the packaged copies) take precedence; these
+/// make a lone binary (`cargo install`, a copied executable) work too.
+pub const BUILTIN_POLICIES: &[(&str, &str)] = &[
+    ("private", include_str!("../../../policies/private.toml")),
+    (
+        "ephemeral",
+        include_str!("../../../policies/ephemeral.toml"),
+    ),
+    ("project", include_str!("../../../policies/project.toml")),
+    (
+        "restricted",
+        include_str!("../../../policies/restricted.toml"),
+    ),
+    ("agent", include_str!("../../../policies/agent.toml")),
+    (
+        "agent-strict",
+        include_str!("../../../policies/agent-strict.toml"),
+    ),
+    ("standard", include_str!("../../../policies/standard.toml")),
+];
+
+fn builtin_policy(name: &str) -> Option<&'static str> {
+    BUILTIN_POLICIES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, text)| *text)
+}
+
+/// The TOML text of a policy: the first file found, else the built-in preset.
+pub fn policy_text(name: &str) -> Option<String> {
+    match resolve_policy_path(name) {
+        Some(path) => std::fs::read_to_string(path).ok(),
+        None => builtin_policy(name).map(str::to_string),
+    }
 }
 
 pub fn list_policy_names() -> Vec<String> {
@@ -51,6 +81,11 @@ pub fn list_policy_names() -> Vec<String> {
             }
         }
     }
+    for (name, _) in BUILTIN_POLICIES {
+        if !names.iter().any(|n| n == name) {
+            names.push(name.to_string());
+        }
+    }
     names.sort();
     names
 }
@@ -66,13 +101,20 @@ pub fn resolve_policy_path(name: &str) -> Option<PathBuf> {
 }
 
 pub fn load_policy_by_name(name: &str) -> Result<SecurityPolicy, String> {
-    let path = resolve_policy_path(name).ok_or_else(|| format!("policy not found: {name}"))?;
-    load_policy_file(&path)
+    if let Some(path) = resolve_policy_path(name) {
+        return load_policy_file(&path);
+    }
+    let text = builtin_policy(name).ok_or_else(|| format!("policy not found: {name}"))?;
+    load_policy_text(text)
 }
 
 pub fn load_policy_file(path: &Path) -> Result<SecurityPolicy, String> {
     let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let document: PolicyFile = toml::from_str(&text).map_err(|e| e.to_string())?;
+    load_policy_text(&text)
+}
+
+pub fn load_policy_text(text: &str) -> Result<SecurityPolicy, String> {
+    let document: PolicyFile = toml::from_str(text).map_err(|e| e.to_string())?;
     incog_domain::format::check_format_version(
         &format!("policy {}", document.name),
         document.version,
@@ -146,5 +188,35 @@ mod tests {
             ok.allowed_domains,
             Some(vec!["github.com".to_string(), "*.npmjs.org".to_string()])
         );
+    }
+}
+
+#[cfg(test)]
+mod builtin_tests {
+    use super::*;
+
+    #[test]
+    fn every_bundled_preset_is_built_in_and_loads() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../policies");
+        let mut on_disk: Vec<String> = std::fs::read_dir(&dir)
+            .unwrap()
+            .flatten()
+            .filter_map(|e| {
+                let p = e.path();
+                (p.extension()? == "toml").then(|| p.file_stem()?.to_str().map(str::to_string))?
+            })
+            .collect();
+        on_disk.sort();
+        let mut built_in: Vec<String> = BUILTIN_POLICIES
+            .iter()
+            .map(|(n, _)| n.to_string())
+            .collect();
+        built_in.sort();
+        assert_eq!(on_disk, built_in, "policies/ and BUILTIN_POLICIES differ");
+        for (name, text) in BUILTIN_POLICIES {
+            let policy = load_policy_text(text).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert_eq!(policy.name, *name);
+            crate::compile_policy(&policy).unwrap_or_else(|e| panic!("{name}: {e}"));
+        }
     }
 }
