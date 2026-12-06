@@ -55,11 +55,11 @@ Arguments:
 Options:
       --window                   Open in a new terminal window that shows the Incog icon in the dock
       --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
+      --profile <run_profile>    Identity profile name
+      --shell <run_shell>        Shell executable
+      --policy <run_policy>      Security policy preset name [default: private]
       --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
+      --name <run_name>          Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
       --preview                  Show what the session would be allowed to do, then exit without starting it
       --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
       --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
@@ -75,19 +75,9 @@ List sessions (default: active only)
 Usage: incog sessions [OPTIONS]
 
 Options:
-      --all
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --all    Include ended sessions (incognito sessions leave no record)
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog inspect`
@@ -101,18 +91,8 @@ Arguments:
   <SESSION>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog close`
@@ -126,20 +106,10 @@ Arguments:
   [SESSION_ID]
 
 Options:
-      --all
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-  -y, --yes                      Do not ask for confirmation with `--all`
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --all    Close every running session
+  -y, --yes    Do not ask for confirmation with `--all`
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog recover`
@@ -150,18 +120,8 @@ Recover stale session metadata and temporary directories
 Usage: incog recover [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog doctor`
@@ -172,18 +132,8 @@ Diagnostics for kernel and sandbox dependencies
 Usage: incog doctor [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog pick`
@@ -194,19 +144,9 @@ Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)
 Usage: incog pick [OPTIONS]
 
 Options:
-      --print                    Print the chosen command line instead of running it (for shell widgets)
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --print  Print the chosen command line instead of running it (for shell widgets)
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog tray`
@@ -217,18 +157,8 @@ Panel icon: running sessions, new Incog windows, start at login
 Usage: incog tray [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog desktop`
@@ -244,18 +174,8 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog completion`
@@ -269,18 +189,8 @@ Arguments:
   <SHELL>  [possible values: bash, elvish, fish, powershell, zsh]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog version`
@@ -291,18 +201,8 @@ Show version information
 Usage: incog version [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile create`
@@ -315,19 +215,10 @@ Arguments:
 
 Options:
       --description <DESCRIPTION>
-      --window                     Open in a new terminal window that shows the Incog icon in the dock
       --copy-shell-config          Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md
-      --temporary                  Ephemeral / incognito session
-      --profile <PROFILE>          Identity profile name
       --ssh-agent                  Forward the host SSH agent into this profile's sessions (not under restricted policies)
       --gpg-agent                  Forward the host gpg-agent (signing only) into this profile's sessions
-      --shell <SHELL>              Shell executable
-      --policy <POLICY>            Security policy preset name [default: private]
-      --project <DIR>              Start the session in this project directory (it is the writable working directory)
-      --preview                    Show what the session would be allowed to do, then exit without starting it
       --debug                      Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>         Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>    Close the session after this long without keyboard input (30m, 2h)
   -h, --help                       Print help
 ```
 
@@ -337,18 +228,8 @@ Options:
 Usage: incog profile list [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile show`
@@ -360,17 +241,8 @@ Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile edit`
@@ -384,17 +256,8 @@ Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile env`
@@ -408,17 +271,8 @@ Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile update`
@@ -432,14 +286,8 @@ Arguments:
 Options:
       --description <DESCRIPTION>
 
-      --window
-          Open in a new terminal window that shows the Incog icon in the dock
       --policy <POLICY>
 
-      --temporary
-          Ephemeral / incognito session
-      --profile <PROFILE>
-          Identity profile name
       --shell <SHELL>
 
       --git-name <GIT_NAME>
@@ -448,24 +296,16 @@ Options:
 
       --git-signing-key <GIT_SIGNING_KEY>
           Git signing key: a GPG key id, or `key::ssh-ed25519 AAAA...` (works with the forwarded agent)
-      --project <DIR>
-          Start the session in this project directory (it is the writable working directory)
       --git-signing-format <GIT_SIGNING_FORMAT>
           Git signing format: openpgp, ssh or x509 [possible values: openpgp, ssh, x509]
-      --preview
-          Show what the session would be allowed to do, then exit without starting it
       --sign-commits
           Sign commits and tags
       --debug
           Debug logging to stderr for this run (secrets redacted, nothing saved)
       --no-sign-commits
 
-      --max-age <DURATION>
-          Close the session after this long (90s, 30m, 2h, 1d)
       --set-env <SET_ENV>
 
-      --idle-timeout <DURATION>
-          Close the session after this long without keyboard input (30m, 2h)
       --unset-env <UNSET_ENV>
 
       --claude
@@ -493,23 +333,17 @@ Options:
 ## `incog profile delete`
 
 ```text
+Delete a profile and its home (logins, history, files). Asks first
+
 Usage: incog profile delete [OPTIONS] <NAME>
 
 Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+  -y, --yes    Do not ask for confirmation
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile import-shell-config`
@@ -523,17 +357,8 @@ Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile credential`
@@ -548,18 +373,8 @@ Commands:
   help    Print this message or the help of the given subcommand(s)
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile tool`
@@ -576,18 +391,8 @@ Commands:
   help    Print this message or the help of the given subcommand(s)
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile tool add`
@@ -603,17 +408,8 @@ Arguments:
   <ENV>...
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile tool remove`
@@ -626,17 +422,8 @@ Arguments:
   <TOOL>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog profile tool list`
@@ -648,17 +435,8 @@ Arguments:
   <PROFILE>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog policy list`
@@ -667,18 +445,8 @@ Options:
 Usage: incog policy list [OPTIONS]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog policy show`
@@ -690,17 +458,8 @@ Arguments:
   <NAME>
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog policy validate`
@@ -714,17 +473,8 @@ Arguments:
   [NAME]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog policy inspect`
@@ -738,17 +488,8 @@ Arguments:
   [NAME]
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```
 
 ## `incog integrations`
@@ -766,16 +507,6 @@ Commands:
   help     Print this message or the help of the given subcommand(s)
 
 Options:
-      --window                   Open in a new terminal window that shows the Incog icon in the dock
-      --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-      --preview                  Show what the session would be allowed to do, then exit without starting it
-      --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
-  -h, --help                     Print help
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
 ```

@@ -11,7 +11,7 @@ use std::ffi::OsString;
 
 use clap::{Parser, Subcommand};
 use incog_core::policy::{
-    compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
+    compile_policy, list_policy_names, load_config, load_policy_by_name, policy_text,
     validate_deny_vs_mounts,
 };
 use incog_core::tools::list_import_block_reason;
@@ -37,35 +37,35 @@ Terminal scrollback, swap, backups, and other host logs are outside Incog's cont
 #[command(name = "incog", version = VERSION, about = "Terminal session isolation and privacy")]
 struct Cli {
     /// Open in a new terminal window that shows the Incog icon in the dock
-    #[arg(long, global = true)]
+    #[arg(long)]
     window: bool,
 
     /// Ephemeral / incognito session
-    #[arg(long, global = true)]
+    #[arg(long)]
     temporary: bool,
 
     /// Identity profile name
-    #[arg(long, global = true)]
+    #[arg(long)]
     profile: Option<String>,
 
     /// Shell executable
-    #[arg(long, global = true)]
+    #[arg(long)]
     shell: Option<OsString>,
 
     /// Security policy preset name
-    #[arg(long, global = true, default_value = "private")]
+    #[arg(long, default_value = "private")]
     policy: String,
 
     /// Start the session in this project directory (it is the writable working directory)
-    #[arg(long, global = true, value_name = "DIR")]
+    #[arg(long, value_name = "DIR")]
     project: Option<std::path::PathBuf>,
 
     /// Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
-    #[arg(long, global = true)]
+    #[arg(long)]
     name: Option<String>,
 
     /// Show what the session would be allowed to do, then exit without starting it
-    #[arg(long, global = true)]
+    #[arg(long)]
     preview: bool,
 
     /// Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -73,27 +73,99 @@ struct Cli {
     debug: bool,
 
     /// Close the session after this long (90s, 30m, 2h, 1d)
-    #[arg(long, global = true, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_duration_secs)]
+    #[arg(long, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_duration_secs)]
     max_age: Option<u64>,
 
     /// Close the session after this long without keyboard input (30m, 2h)
-    #[arg(long, global = true, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_idle_timeout_secs)]
+    #[arg(long, value_name = "DURATION", value_parser = incog_domain::sandbox::parse_idle_timeout_secs)]
     idle_timeout: Option<u64>,
 
     #[command(subcommand)]
     command: Option<Commands>,
 }
 
+/// Session options accepted after `run` as well as before it
+/// (`incog run --profile work -- cmd` and `incog --profile work run -- cmd`).
+#[derive(clap::Args, Clone, Default)]
+struct RunOpts {
+    /// Open in a new terminal window that shows the Incog icon in the dock
+    #[arg(long = "window", id = "run_window")]
+    window: bool,
+    /// Ephemeral / incognito session
+    #[arg(long = "temporary", id = "run_temporary")]
+    temporary: bool,
+    /// Identity profile name
+    #[arg(long = "profile", id = "run_profile")]
+    profile: Option<String>,
+    /// Shell executable
+    #[arg(long = "shell", id = "run_shell")]
+    shell: Option<OsString>,
+    /// Security policy preset name [default: private]
+    #[arg(long = "policy", id = "run_policy")]
+    policy: Option<String>,
+    /// Start the session in this project directory (it is the writable working directory)
+    #[arg(long = "project", id = "run_project", value_name = "DIR")]
+    project: Option<std::path::PathBuf>,
+    /// Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
+    #[arg(long = "name", id = "run_name")]
+    name: Option<String>,
+    /// Show what the session would be allowed to do, then exit without starting it
+    #[arg(long = "preview", id = "run_preview")]
+    preview: bool,
+    /// Close the session after this long (90s, 30m, 2h, 1d)
+    #[arg(long = "max-age", id = "run_max_age", value_name = "DURATION", value_parser = incog_domain::sandbox::parse_duration_secs)]
+    max_age: Option<u64>,
+    /// Close the session after this long without keyboard input (30m, 2h)
+    #[arg(long = "idle-timeout", id = "run_idle_timeout", value_name = "DURATION", value_parser = incog_domain::sandbox::parse_idle_timeout_secs)]
+    idle_timeout: Option<u64>,
+}
+
+impl Cli {
+    /// Options given after `run` win over the same options given before it.
+    fn merge_run_opts(&mut self) {
+        let Some(Commands::Run { opts, .. }) = &self.command else {
+            return;
+        };
+        let o = opts.clone();
+        self.window |= o.window;
+        self.temporary |= o.temporary;
+        self.preview |= o.preview;
+        if o.profile.is_some() {
+            self.profile = o.profile;
+        }
+        if o.shell.is_some() {
+            self.shell = o.shell;
+        }
+        if let Some(p) = o.policy {
+            self.policy = p;
+        }
+        if o.project.is_some() {
+            self.project = o.project;
+        }
+        if o.name.is_some() {
+            self.name = o.name;
+        }
+        if o.max_age.is_some() {
+            self.max_age = o.max_age;
+        }
+        if o.idle_timeout.is_some() {
+            self.idle_timeout = o.idle_timeout;
+        }
+    }
+}
+
 #[derive(Subcommand)]
 enum Commands {
     /// List sessions (default: active only)
     Sessions {
+        /// Include ended sessions (incognito sessions leave no record)
         #[arg(long)]
         all: bool,
     },
     /// Close a session by id, id prefix or name (or all running sessions with `--all`)
     Close {
         session_id: Option<String>,
+        /// Close every running session
         #[arg(long)]
         all: bool,
         /// Do not ask for confirmation with `--all`
@@ -126,6 +198,8 @@ enum Commands {
     Version,
     /// Run a command in an isolated session
     Run {
+        #[command(flatten)]
+        opts: RunOpts,
         #[arg(trailing_var_arg = true, allow_hyphen_values = true, required = true)]
         command: Vec<String>,
     },
@@ -218,8 +292,12 @@ enum ProfileCommands {
     Show {
         name: String,
     },
+    /// Delete a profile and its home (logins, history, files). Asks first.
     Delete {
         name: String,
+        /// Do not ask for confirmation
+        #[arg(long, short = 'y')]
+        yes: bool,
     },
     /// Open the profile file in $VISUAL/$EDITOR and validate it on save
     Edit {
@@ -490,7 +568,8 @@ fn operation_name(cmd: Option<&Commands>) -> &'static str {
 }
 
 fn main() {
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    cli.merge_run_opts();
     init_logging(cli.debug);
     incog_core::set_operation(operation_name(cli.command.as_ref()));
     if cli.window {
@@ -739,7 +818,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 println!("bubblewrap: {}", path.display());
             }
         }
-        Commands::Run { command } => {
+        Commands::Run { command, .. } => {
             run_session(cli, Some(command.clone()));
         }
         Commands::Profile { command } => match command {
@@ -938,13 +1017,16 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
                 Err(err) => die_core(err),
             },
-            ProfileCommands::Delete { name } => match delete_profile(name) {
-                Ok(()) => {
-                    println!("deleted profile `{name}`");
-                    desktop::refresh_if_installed(&profile_names());
+            ProfileCommands::Delete { name, yes } => {
+                confirm_profile_delete(name, *yes);
+                match delete_profile(name) {
+                    Ok(()) => {
+                        println!("deleted profile `{name}`");
+                        desktop::refresh_if_installed(&profile_names());
+                    }
+                    Err(err) => die_core(err),
                 }
-                Err(err) => die_core(err),
-            },
+            }
             ProfileCommands::Update {
                 name,
                 description,
@@ -1102,10 +1184,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
             }
             PolicyCommands::Show { name } => {
-                let Some(path) = resolve_policy_path(name) else {
+                let Some(text) = policy_text(name) else {
                     die_policy(&format!("policy not found: {name}"));
                 };
-                let text = std::fs::read_to_string(path).expect("read policy");
                 print!("{text}");
             }
             PolicyCommands::Validate { name: Some(name) } => match check_policy(name) {
@@ -1196,6 +1277,12 @@ fn run_session(cli: &Cli, run_command: Option<Vec<String>>) {
     }
     if temporary && config.privacy.show_ephemeral_disclaimer {
         eprintln!("{EPHEMERAL_DISCLAIMER}");
+    }
+    if policy.name != "standard" && incog_domain::sandbox::shareable_launch_dir().is_none() {
+        eprintln!(
+            "Not sharing this directory (your home, or one holding keys and logins): \
+the session starts in its own home. cd into a project, or use --project DIR, to work on one."
+        );
     }
     let shell = cli.shell.clone().or_else(|| {
         config
@@ -1517,6 +1604,33 @@ fn inspect_session(key: &str) {
     }
     if record.lifecycle_state == "running" && !alive && pid.is_some() {
         println!("note:      the process is gone; `incog recover` will clean this up");
+    }
+}
+
+/// A profile's home holds logins, keys in agents' configs and history: ask
+/// before deleting it, and refuse without `--yes` when nobody can answer.
+fn confirm_profile_delete(name: &str, yes: bool) {
+    let home = match show_profile(name) {
+        Ok(doc) => incog_core::profile::home_path(&doc.name),
+        Err(err) => die_core(err),
+    };
+    if yes {
+        return;
+    }
+    use std::io::{BufRead, IsTerminal, Write};
+    if !std::io::stdin().is_terminal() {
+        die_usage("profile delete needs confirmation; pass --yes when not running interactively");
+    }
+    eprint!(
+        "Delete profile `{name}` and its home {}? Logins, history and files in it are lost. [y/N] ",
+        home.display()
+    );
+    let _ = std::io::stderr().flush();
+    let mut answer = String::new();
+    let _ = std::io::stdin().lock().read_line(&mut answer);
+    if !matches!(answer.trim(), "y" | "Y" | "yes" | "YES" | "Yes") {
+        eprintln!("cancelled");
+        std::process::exit(ExitCode::Usage.as_i32());
     }
 }
 

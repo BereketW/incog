@@ -211,16 +211,24 @@ fn deletion_requires_ownership_and_stale_lock_files_do_not_block() {
     let home = f.root.path().join("data/incog/profiles/work");
     let marker = std::fs::read(home.join(".incog-session")).unwrap();
     std::fs::write(home.join(".incog-session"), "wrong-owner").unwrap();
-    assert!(!f.run(&["profile", "delete", "work"]).status.success());
+    assert!(!f
+        .run(&["profile", "delete", "work", "--yes"])
+        .status
+        .success());
     assert!(home.exists());
     std::fs::write(home.join(".incog-session"), marker).unwrap();
+    // Not interactive and no --yes: refused, nothing deleted.
+    let refused = f.run(&["profile", "delete", "work"]);
+    assert!(!refused.status.success());
+    assert!(String::from_utf8_lossy(&refused.stderr).contains("--yes"));
+    assert!(home.exists());
     std::fs::create_dir_all(f.root.path().join("data/incog/locks")).unwrap();
     std::fs::write(
         f.root.path().join("data/incog/locks/work.lock"),
         "missing-row",
     )
     .unwrap();
-    success(f.run(&["profile", "delete", "work"]));
+    success(f.run(&["profile", "delete", "work", "--yes"]));
     assert!(!home.exists());
 }
 
