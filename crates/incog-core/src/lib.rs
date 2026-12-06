@@ -35,8 +35,8 @@ pub fn netproxy_ports(policy_ports: Option<&[u16]>) -> Vec<u16> {
 /// Policy loading and compilation, for the CLI (SAD 14: CLI → core).
 pub mod policy {
     pub use incog_policy::{
-        compile_policy, list_policy_names, load_config, load_policy_by_name, resolve_policy_path,
-        validate_deny_vs_mounts, DefaultNetwork, IncogConfig,
+        compile_policy, list_policy_names, load_config, load_policy_by_name, policy_text,
+        resolve_policy_path, validate_deny_vs_mounts, DefaultNetwork, IncogConfig,
     };
 }
 
