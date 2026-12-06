@@ -1,6 +1,6 @@
 # Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
 pkgname=incog-bin
-pkgver=0.1.9
+pkgver=0.1.10
 pkgrel=1
 pkgdesc="Private and per-identity terminal sessions (Bubblewrap, Landlock, seccomp)"
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,8 @@ provides=('incog')
 conflicts=('incog')
 source_x86_64=("$url/releases/download/v$pkgver/incog-x86_64-unknown-linux-gnu.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/incog-aarch64-unknown-linux-gnu.tar.gz")
-sha256sums_x86_64=('93f28b460aeff4e096e0fcfef36bd3f84ad45a1fbf5fb81391399a83523e51c3')
-sha256sums_aarch64=('7898a110d1a76e822bd56ac906a04372b6629ed17a392a3d6361970e42dc7716')
+sha256sums_x86_64=('98f3e3142975ee9a9e1cb1ac19dc64948b376cef91f0bedb8d000595899a244b')
+sha256sums_aarch64=('9e68c43bf7948cb3a649481ba5a31ee8a47c9e3d411beb7568b69d0c5a312368')
 
 package() {
   cd "incog-${CARCH}-unknown-linux-gnu"
@@ -25,8 +25,5 @@ package() {
     install -Dm644 share/bash-completion/completions/incog -t "$pkgdir/usr/share/bash-completion/completions/"
     install -Dm644 share/zsh/site-functions/_incog -t "$pkgdir/usr/share/zsh/site-functions/"
     install -Dm644 share/fish/vendor_completions.d/incog.fish -t "$pkgdir/usr/share/fish/vendor_completions.d/"
-  fi
-  if [ -d share/man/man1 ]; then
-    install -Dm644 share/man/man1/*.1.gz -t "$pkgdir/usr/share/man/man1/"
   fi
 }
