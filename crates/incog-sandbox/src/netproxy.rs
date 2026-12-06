@@ -13,7 +13,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, Shutdown, SocketAddr, TcpStream, ToSocketAddrs};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -26,6 +26,9 @@ pub const DEFAULT_PORTS: [u16; 2] = [80, 443];
 
 const MAX_HEAD: usize = 16 * 1024;
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+/// Connections served at once. Each holds a host thread, so code in the
+/// session must not be able to open them without bound.
+const MAX_CONNECTIONS: usize = 256;
 
 #[derive(Debug, Clone)]
 pub struct ProxyRules {
@@ -49,6 +52,30 @@ impl ProxyRules {
         }
     }
 
+    /// Which addresses `host` may connect to, once it passed [`Self::check`].
+    fn reach(&self, host: &str) -> Reach {
+        let bare = host.trim_start_matches('[').trim_end_matches(']');
+        if self.allow_loopback || bare.parse::<IpAddr>().is_ok() {
+            // A listed IP literal is the user's explicit choice (a local
+            // registry, say).
+            return Reach::Any;
+        }
+        let exact: Vec<String> = self
+            .domains
+            .iter()
+            .filter(|p| !p.starts_with("*."))
+            .cloned()
+            .collect();
+        if incog_domain::netrule::domain_allowed(&exact, host) {
+            // Named on its own (`git.corp.example`): may be an internal host.
+            Reach::NotLocal
+        } else {
+            // Only matched by a wildcard: anyone who controls a name under it
+            // could point it at the LAN, so only public addresses.
+            Reach::PublicOnly
+        }
+    }
+
     fn check(&self, host: &str, port: u16) -> Result<(), String> {
         if !incog_domain::netrule::domain_allowed(&self.domains, host) {
             return Err("host is not in allow_domains".into());
@@ -58,6 +85,15 @@ impl ProxyRules {
         }
         Ok(())
     }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Reach {
+    Any,
+    /// Not this machine, link-local (cloud metadata) or multicast.
+    NotLocal,
+    /// Also not private, shared (CGNAT) or unique-local ranges.
+    PublicOnly,
 }
 
 /// A running proxy. Dropping it stops accepting and removes the socket.
@@ -85,6 +121,7 @@ impl NetProxy {
         let stop = Arc::new(AtomicBool::new(false));
         let blocked = Arc::new(Mutex::new(Vec::new()));
         let rules = Arc::new(rules);
+        let active = Arc::new(AtomicUsize::new(0));
         {
             let (stop, blocked) = (stop.clone(), blocked.clone());
             std::thread::Builder::new()
@@ -94,11 +131,27 @@ impl NetProxy {
                         if stop.load(Ordering::Relaxed) {
                             break;
                         }
-                        let Ok(conn) = conn else { continue };
-                        let (rules, blocked) = (rules.clone(), blocked.clone());
-                        let _ = std::thread::Builder::new()
+                        let Ok(mut conn) = conn else { continue };
+                        if active.fetch_add(1, Ordering::SeqCst) >= MAX_CONNECTIONS {
+                            active.fetch_sub(1, Ordering::SeqCst);
+                            let _ = respond(
+                                &mut conn,
+                                503,
+                                "incog proxy: too many connections from this session",
+                            );
+                            continue;
+                        }
+                        let (rules, blocked, slot) =
+                            (rules.clone(), blocked.clone(), active.clone());
+                        let spawned = std::thread::Builder::new()
                             .name("incog-netproxy-conn".into())
-                            .spawn(move || serve(conn, &rules, &blocked));
+                            .spawn(move || {
+                                serve(conn, &rules, &blocked);
+                                slot.fetch_sub(1, Ordering::SeqCst);
+                            });
+                        if spawned.is_err() {
+                            active.fetch_sub(1, Ordering::SeqCst);
+                        }
                     }
                 })?;
         }
@@ -171,15 +224,7 @@ fn serve(client: UnixStream, rules: &ProxyRules, blocked: &Mutex<Vec<String>>) {
         );
         return;
     }
-    // A listed IP literal is the user's explicit choice (a local registry,
-    // say); only names that resolve to this machine are refused.
-    let literal = request
-        .host
-        .trim_start_matches('[')
-        .trim_end_matches(']')
-        .parse::<IpAddr>()
-        .is_ok();
-    let upstream = match connect(&request.host, request.port, rules.allow_loopback || literal) {
+    let upstream = match connect(&request.host, request.port, rules.reach(&request.host)) {
         Ok(s) => s,
         Err(e) => {
             if e.starts_with("refused") {
@@ -340,17 +385,32 @@ fn split_host_port(authority: &str, default_port: Option<u16>) -> Result<(String
     Ok((host.to_string(), port))
 }
 
-/// Addresses an allowed name must not resolve to: this machine and
-/// link-local (cloud metadata, `169.254.169.254`).
-fn refused_address(ip: IpAddr) -> bool {
-    let ip = match ip {
-        IpAddr::V6(v6) => v6.to_ipv4_mapped().map(IpAddr::V4).unwrap_or(ip),
-        v4 => v4,
-    };
+/// IPv4 inside an IPv6 address: mapped (`::ffff:a.b.c.d`) or the NAT64
+/// well-known prefix (`64:ff9b::a.b.c.d`).
+fn unwrap_v4(ip: IpAddr) -> IpAddr {
     match ip {
+        IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return IpAddr::V4(v4);
+            }
+            let s = v6.segments();
+            if s[..6] == [0x64, 0xff9b, 0, 0, 0, 0] {
+                let o = v6.octets();
+                return IpAddr::V4(std::net::Ipv4Addr::new(o[12], o[13], o[14], o[15]));
+            }
+            ip
+        }
+        v4 => v4,
+    }
+}
+
+/// This machine, link-local (cloud metadata, `169.254.169.254`), multicast,
+/// broadcast: never reached through a name.
+fn local_address(ip: IpAddr) -> bool {
+    match unwrap_v4(ip) {
         IpAddr::V4(v4) => {
             v4.is_loopback()
-                || v4.is_unspecified()
+                || v4.octets()[0] == 0
                 || v4.is_link_local()
                 || v4.is_broadcast()
                 || v4.is_multicast()
@@ -364,21 +424,50 @@ fn refused_address(ip: IpAddr) -> bool {
     }
 }
 
-fn connect(host: &str, port: u16, allow_loopback: bool) -> Result<TcpStream, String> {
+/// Private networks: RFC 1918, shared address space (CGNAT, Tailscale) and
+/// IPv6 unique-local addresses.
+fn private_address(ip: IpAddr) -> bool {
+    match unwrap_v4(ip) {
+        IpAddr::V4(v4) => {
+            let o = v4.octets();
+            v4.is_private() || (o[0] == 100 && (o[1] & 0xc0) == 64)
+        }
+        IpAddr::V6(v6) => (v6.segments()[0] & 0xfe00) == 0xfc00,
+    }
+}
+
+fn refused(ip: IpAddr, reach: Reach) -> Option<&'static str> {
+    match reach {
+        Reach::Any => None,
+        _ if local_address(ip) => Some("a loopback or link-local address"),
+        Reach::PublicOnly if private_address(ip) => {
+            Some("a private-network address (list the exact host name to allow it)")
+        }
+        _ => None,
+    }
+}
+
+fn connect(host: &str, port: u16, reach: Reach) -> Result<TcpStream, String> {
     let addrs: Vec<SocketAddr> = (host, port)
         .to_socket_addrs()
         .map_err(|e| format!("cannot resolve: {e}"))?
         .collect();
+    let mut why = None;
     let usable: Vec<SocketAddr> = addrs
         .iter()
         .copied()
-        .filter(|a| allow_loopback || !refused_address(a.ip()))
+        .filter(|a| match refused(a.ip(), reach) {
+            Some(w) => {
+                why = Some(w);
+                false
+            }
+            None => true,
+        })
         .collect();
     if usable.is_empty() {
-        return Err(if addrs.is_empty() {
-            "no addresses".into()
-        } else {
-            "refused: resolves to a loopback or link-local address".into()
+        return Err(match why {
+            Some(w) => format!("refused: resolves to {w}"),
+            None => "no addresses".into(),
         });
     }
     let mut last = String::new();
@@ -395,6 +484,7 @@ fn respond(out: &mut UnixStream, code: u16, message: &str) -> std::io::Result<()
     let reason = match code {
         400 => "Bad Request",
         403 => "Forbidden",
+        503 => "Service Unavailable",
         _ => "Bad Gateway",
     };
     let body = format!("{message}\n");
@@ -545,17 +635,162 @@ mod tests {
     fn loopback_and_metadata_addresses_are_refused() {
         for ip in [
             "127.0.0.1",
+            "127.1.2.3",
             "0.0.0.0",
+            "0.1.2.3",
             "169.254.169.254",
+            "255.255.255.255",
+            "224.0.0.1",
             "::1",
+            "::",
             "fe80::1",
+            "ff02::1",
             "::ffff:127.0.0.1",
+            "::ffff:169.254.169.254",
+            "64:ff9b::7f00:1",
         ] {
-            assert!(refused_address(ip.parse().unwrap()), "{ip}");
+            let ip = ip.parse().unwrap();
+            assert!(refused(ip, Reach::NotLocal).is_some(), "{ip}");
+            assert!(refused(ip, Reach::PublicOnly).is_some(), "{ip}");
+            assert!(refused(ip, Reach::Any).is_none(), "{ip}");
         }
-        for ip in ["140.82.112.3", "10.1.2.3", "2606:4700::1111"] {
-            assert!(!refused_address(ip.parse().unwrap()), "{ip}");
+        for ip in [
+            "10.1.2.3",
+            "172.16.0.1",
+            "172.31.255.255",
+            "192.168.1.1",
+            "100.64.0.1",
+            "100.127.255.255",
+            "fd12::1",
+            "fc00::1",
+            "::ffff:192.168.1.1",
+        ] {
+            let ip = ip.parse().unwrap();
+            assert!(refused(ip, Reach::PublicOnly).is_some(), "{ip}");
+            assert!(refused(ip, Reach::NotLocal).is_none(), "{ip}");
         }
+        for ip in [
+            "140.82.112.3",
+            "172.32.0.1",
+            "100.128.0.1",
+            "2606:4700::1111",
+        ] {
+            let ip = ip.parse().unwrap();
+            assert!(refused(ip, Reach::PublicOnly).is_none(), "{ip}");
+        }
+    }
+
+    #[test]
+    fn hostile_request_heads_never_panic_or_misroute() {
+        // Each parses to exactly this host (the one checked is the one dialled)
+        // or is rejected.
+        let cases: &[(&str, Option<&str>)] = &[
+            (
+                "CONNECT github.com:443 HTTP/1.1\r\n\r\n",
+                Some("github.com"),
+            ),
+            (
+                "connect github.com:443 HTTP/1.1\r\n\r\n",
+                Some("github.com"),
+            ),
+            (
+                "GET http://github.com@127.0.0.1/ HTTP/1.1\r\n\r\n",
+                Some("127.0.0.1"),
+            ),
+            (
+                "GET http://127.0.0.1#@github.com/ HTTP/1.1\r\n\r\n",
+                Some("github.com"),
+            ),
+            (
+                "GET http://github.com:80@evil.example:80/ HTTP/1.1\r\n\r\n",
+                Some("evil.example"),
+            ),
+            ("GET http://[::1]:80/ HTTP/1.1\r\n\r\n", Some("::1")),
+            ("CONNECT [::1 HTTP/1.1\r\n\r\n", None),
+            ("CONNECT github.com HTTP/1.1\r\n\r\n", None),
+            ("CONNECT github.com:0 HTTP/1.1\r\n\r\n", None),
+            ("CONNECT github.com:99999 HTTP/1.1\r\n\r\n", None),
+            ("CONNECT :443 HTTP/1.1\r\n\r\n", None),
+            ("CONNECT a:b:443 HTTP/1.1\r\n\r\n", None),
+            ("GET https://github.com/ HTTP/1.1\r\n\r\n", None),
+            ("GET /relative HTTP/1.1\r\nHost: github.com\r\n\r\n", None),
+            ("GET http:///x HTTP/1.1\r\n\r\n", None),
+            ("\r\n\r\n", None),
+            ("CONNECT\r\n\r\n", None),
+        ];
+        for (head, want) in cases {
+            match (parse_request(head.as_bytes()), want) {
+                (Ok(r), Some(h)) => assert_eq!(r.host, *h, "{head:?}"),
+                (Err(_), None) => {}
+                (got, _) => panic!("{head:?}: {got:?}"),
+            }
+        }
+        // Random bytes, and random mutations of a valid head.
+        let mut x: u64 = 0x9e37_79b9_7f4a_7c15;
+        let mut next = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        let seed = b"GET http://a.example:80/p?q HTTP/1.1\r\nHost: a\r\n\r\n".to_vec();
+        for i in 0..50_000 {
+            let mut buf = if i % 2 == 0 {
+                (0..(next() % 96))
+                    .map(|_| next() as u8)
+                    .collect::<Vec<u8>>()
+            } else {
+                seed.clone()
+            };
+            for _ in 0..(next() % 6) {
+                if buf.is_empty() {
+                    break;
+                }
+                let at = (next() as usize) % buf.len();
+                buf[at] = b"[]:@#/?% \r\n\0.x9"[(next() as usize) % 15];
+            }
+            if let Ok(r) = parse_request(&buf) {
+                assert!(!r.host.is_empty() && r.port != 0);
+                assert!(
+                    !r.host.contains(['/', '@', ' ', '\r', '\n']),
+                    "{:?}",
+                    r.host
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wildcard_matches_only_reach_public_addresses() {
+        let r = ProxyRules::new(
+            vec![
+                "git.corp.example".into(),
+                "*.example.org".into(),
+                "10.0.0.5".into(),
+            ],
+            None,
+        );
+        assert_eq!(r.reach("git.corp.example"), Reach::NotLocal);
+        assert_eq!(r.reach("a.example.org"), Reach::PublicOnly);
+        assert_eq!(r.reach("10.0.0.5"), Reach::Any);
+        assert_eq!(r.reach("[::1]"), Reach::Any);
+    }
+
+    #[test]
+    fn connections_beyond_the_cap_are_refused() {
+        let dir = tempfile::TempDir::new().unwrap();
+        let proxy = NetProxy::start(rules(1), Some(dir.path())).unwrap();
+        // Idle connections that never send a request hold their slot.
+        let held: Vec<UnixStream> = (0..MAX_CONNECTIONS)
+            .map(|_| UnixStream::connect(proxy.socket_path()).unwrap())
+            .collect();
+        std::thread::sleep(Duration::from_millis(300));
+        let got = ask(&proxy, "CONNECT 127.0.0.1:1 HTTP/1.1\r\n\r\n");
+        assert!(got.starts_with("HTTP/1.1 503"), "{got}");
+        drop(held);
+        std::thread::sleep(Duration::from_millis(300));
+        let got = ask(&proxy, "CONNECT example.net:1 HTTP/1.1\r\n\r\n");
+        assert!(got.starts_with("HTTP/1.1 403"), "{got}");
     }
 
     /// An HTTP server that answers every request with what it received.
