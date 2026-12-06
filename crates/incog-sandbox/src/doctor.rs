@@ -261,7 +261,13 @@ fn check_unprivileged_userns() -> Check {
         };
     }
 
-    if unshare_probe(&["-Ur", "id"]) {
+    if bwrap_probe(&["--unshare-user"]) {
+        Check {
+            name: "user_namespaces",
+            status: CheckStatus::Ok,
+            detail: "user namespaces work (checked with bubblewrap)".into(),
+        }
+    } else if unshare_probe(&["-Ur", "id"]) {
         Check {
             name: "user_namespaces",
             status: CheckStatus::Ok,
@@ -277,7 +283,16 @@ fn check_unprivileged_userns() -> Check {
 }
 
 fn check_unshare_mount() -> Check {
-    if unshare_probe(&["-Ur", "-m", "true"]) {
+    // Bubblewrap always uses a mount namespace, and it is what sessions run
+    // under. Plain `unshare` is refused by AppArmor on Ubuntu 24.04+ even
+    // where bubblewrap is allowed, so it is only the fallback.
+    if bwrap_probe(&["--unshare-user-try"]) {
+        Check {
+            name: "mount_namespaces",
+            status: CheckStatus::Ok,
+            detail: "mount namespaces work (checked with bubblewrap)".into(),
+        }
+    } else if unshare_probe(&["-Ur", "-m", "true"]) {
         Check {
             name: "mount_namespaces",
             status: CheckStatus::Ok,
@@ -290,6 +305,27 @@ fn check_unshare_mount() -> Check {
             detail: "unshare mount probe inconclusive; bubblewrap may still work".into(),
         }
     }
+}
+
+/// Runs `true` under bubblewrap with `args` and a read-only root.
+fn bwrap_probe(args: &[&str]) -> bool {
+    let Some(bwrap) = bubblewrap_path() else {
+        return false;
+    };
+    let Some(truth) = ["/usr/bin/true", "/bin/true"]
+        .into_iter()
+        .find(|p| Path::new(p).exists())
+    else {
+        return false;
+    };
+    Command::new(bwrap)
+        .args(args)
+        .args(["--ro-bind", "/", "/", truth])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
 }
 
 fn unshare_probe(args: &[&str]) -> bool {
