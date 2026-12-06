@@ -126,3 +126,8 @@
   list?.addEventListener("click", e => { if (e.target.closest("a")) dialog.close(); });
   dialog?.addEventListener("click", e => { if (e.target === dialog) dialog.close(); });
 })();
+
+// Other open Incog tabs follow a theme change.
+addEventListener("storage", e => {
+  if (e.key === "incog-theme" && e.newValue) document.documentElement.dataset.theme = e.newValue;
+});

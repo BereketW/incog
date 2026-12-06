@@ -2,6 +2,11 @@
 (() => {
 const nav = document.getElementById("nav");
 if (!nav) return;
+nav.querySelector(".theme")?.addEventListener("click", () => {
+  const root = document.documentElement, next = root.dataset.theme === "dark" ? "light" : "dark";
+  root.dataset.theme = next;
+  localStorage.setItem("incog-theme", next);
+});
 const brand = nav.querySelector(".brand"), links = nav.querySelector(".links"), ind = nav.querySelector(".ind");
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -58,3 +63,8 @@ still(() => { onScroll(); measure(); });
 if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(() => still(measure));
 addEventListener("resize", measure);
 })();
+
+// Other open Incog tabs follow a theme change.
+addEventListener("storage", e => {
+  if (e.key === "incog-theme" && e.newValue) document.documentElement.dataset.theme = e.newValue;
+});

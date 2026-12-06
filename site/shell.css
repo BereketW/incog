@@ -6,7 +6,7 @@
 .nav{position:fixed;top:14px;left:var(--nav-x);z-index:50;transform:translateX(-50%);
   display:flex;align-items:center;
   width:var(--tabw,760px);height:var(--nav-h);padding:8px;
-  background:var(--ink);color:#fff;border-radius:28px;
+  background:var(--deep,#141416);color:#fff;border-radius:28px;
   box-shadow:0 0 0 1px rgba(255,255,255,.07); /* taste-skill-ignore: sticky bar; the ring keeps it apart from the dark close */
   font:500 15px/1 var(--sans);
   transition:top .55s var(--spring),border-radius .55s var(--spring)}
@@ -29,7 +29,7 @@
 .links .ind{position:absolute;left:0;top:0;z-index:0;height:40px;width:0;border-radius:20px;background:#2b2c31;opacity:0;pointer-events:none;
   transition:transform .5s var(--spring),width .5s var(--spring),opacity .25s}
 .ind.on{opacity:1}
-.links a.nav-cta{margin-left:6px;padding:0 18px;background:#fff;color:var(--ink)}
+.links a.nav-cta{margin-left:6px;padding:0 18px;background:#fff;color:#141416}
 .links a.nav-cta:hover{background:var(--hot);color:#1a1205}
 .nav .prog{position:absolute;left:28px;right:28px;bottom:0;height:2px;border-radius:2px;background:var(--hot);transform-origin:left;transform:scaleX(var(--p,0));opacity:0;transition:opacity .3s .3s}
 .nav[data-state=dock] .prog{opacity:1}
@@ -41,3 +41,9 @@
   .nav,.links .ind{transition:none}
   .nav .mark,.nav .mark path{animation:none!important}
 }
+
+/* light/dark switch, shared with the docs (localStorage incog-theme) */
+.links .theme{position:relative;z-index:1;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:20px;background:none;color:#a9acb3;cursor:pointer;transition:color .2s}
+.links .theme:hover{color:#fff}
+.links .theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[data-theme=dark] .links .theme .sun,[data-theme=light] .links .theme .moon{display:none}
