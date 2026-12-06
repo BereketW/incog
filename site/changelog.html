@@ -104,7 +104,7 @@ ul.items{list-style:none;margin:0;padding:0}
     <h1>Every change to Incog</h1>
     <p class="lede">Security fixes, bug fixes and new features in each release, straight from GitHub.</p>
     <dl class="facts">
-      <div><dt>Latest</dt><dd id="f-latest">v0.1.8</dd></div>
+      <div><dt>Latest</dt><dd id="f-latest">v0.1.9</dd></div>
       <div><dt>Released</dt><dd id="f-date">Dec 6, 2026</dd></div>
     </dl>
     <div class="side-links">
@@ -123,9 +123,31 @@ ul.items{list-style:none;margin:0;padding:0}
   </div>
 </main>
 
-<script type="text/plain" id="snapshot"># Changelog
+<script type="text/plain" id="snapshot">
+# Changelog
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## 0.1.9 — 2026-12-06
+
+### Added
+- `scripts/feature-test.sh`: end-to-end check of every feature through the real binary, in an isolated fixture (sessions, profiles, credentials, SSH agent and signing, shells, policies, limits, allow-lists, integrations, launcher). Exits 1 on any failure. 106 checks pass on the release machine, 109 in an Ubuntu 26.04 container.
+- Website: a security page (`security.html`) rendering the security model, with the per-policy table colour-coded.
+- The seven policy presets are built into the binary, so a lone `incog` (from `cargo install`, or copied without `share/`) works. Files on disk still take precedence.
+- `--shell` accepts a bare name (`--shell fish`), looked up on `PATH`.
+
+### Changed
+- `incog profile delete` asks before removing a profile's home (logins, history, files). Pass `--yes` in scripts; without a terminal it refuses rather than delete.
+- Session options (`--window`, `--profile`, `--policy`, `--max-age` and the rest) belong to bare `incog` and `incog run` (before or after `run`), not every subcommand, so `incog profile create --help` lists only its own options.
+- A command that cannot be started exits `127` (not found) or `126` (not executable or not allowed), as in a shell, with a plain `incog: cmd: command not found`.
+
+### Fixed
+- Starting Incog from your home directory (a fresh terminal) failed with "implicit mount exposes host identity data". The session now starts in its own home and says why the directory is not shared; any other directory is shared as before.
+- `incog doctor` warned "unshare mount probe inconclusive" on Ubuntu 24.04+, where AppArmor blocks plain `unshare` but bubblewrap works. It now checks with bubblewrap.
+- `--shell /bad/path` claimed no shell was installed; it now names the path.
+- `profile show` and `profile credential` for a missing profile give `E-PROFILE-NOT-FOUND` and exit 6, like `--profile`.
+- `incog profile show` shows the profile's git name and email.
+- Shell support checked interactively for ksh, mksh and dash (badge and history), alongside bash, zsh and fish.
 
 ## 0.1.8 — 2026-12-06
 
