@@ -1,0 +1,71 @@
+name: APT repository
+
+# Adds a release's .deb packages to the signed APT repository
+# (github.com/BereketW/incog-apt, served at https://incog-cli.vercel.app/apt).
+# Runs when a release is published; run it by hand to (re)add a tag.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to add, e.g. v0.1.10"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: apt-repository
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      APT_KEY_ID: 70CB7EAFD052028A
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils dpkg-dev
+
+      - name: Download the release's packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p 'incog_*.deb' -D debs
+          ls -l debs
+
+      - name: Import the signing key
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --import
+          gpg --list-secret-keys --keyid-format long "$APT_KEY_ID"
+
+      - uses: actions/checkout@v4
+        with:
+          repository: BereketW/incog-apt
+          ssh-key: ${{ secrets.APT_DEPLOY_KEY }}
+          path: apt-repo
+
+      - name: Add packages and sign
+        run: scripts/build-apt-repo.sh apt-repo debs/*.deb
+
+      - name: Check the signature
+        run: gpgv --keyring apt-repo/incog-archive-keyring.gpg apt-repo/dists/stable/InRelease
+
+      - name: Publish
+        working-directory: apt-repo
+        run: |
+          git config user.name "incog release"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "already in the repository: $TAG"
+            exit 0
+          fi
+          git commit -q -m "incog ${TAG#v}"
+          git push -q origin HEAD:main

@@ -33,11 +33,22 @@ What each policy enforces, what can still reach your host, what survives a sessi
 
 **Requirements:** Linux (x86_64 or aarch64, glibc 2.35+) and [Bubblewrap](https://github.com/containers/bubblewrap) (`sudo apt install bubblewrap`).
 
+Debian and Ubuntu, from the signed APT repository (`apt upgrade` keeps it current):
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+sudo apt update && sudo apt install incog
+```
+
+Arch: `yay -S incog-bin`. Any other distribution:
+
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh
 ```
 
-This installs `incog` and `incog-exec` to `~/.local/bin` after verifying the release checksum. It does not edit your shell rc. Optionally add the shell helpers (`incognito`, `incog-profile`):
+The script installs `incog` and `incog-exec` to `~/.local/bin` after verifying the release checksum. It does not edit your shell rc. Optionally add the shell helpers (`incognito`, `incog-profile`):
 
 ```bash
 source ~/.local/share/incog/integrations/zsh/incog.zsh   # or bash/incog.bash, fish/incog.fish

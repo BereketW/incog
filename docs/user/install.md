@@ -10,7 +10,24 @@
 
 Unprivileged user namespaces must be enabled (default on most desktop distros). Run `incog doctor` to verify.
 
-## Prebuilt release (recommended)
+## Debian and Ubuntu: APT repository (recommended)
+
+Signed packages for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. `apt upgrade` installs new releases.
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+sudo apt update && sudo apt install incog
+```
+
+This also installs Bubblewrap, shell completions and man pages. The signing key is `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`. To remove the repository: `sudo rm /etc/apt/sources.list.d/incog.list /etc/apt/keyrings/incog.gpg`.
+
+## Arch Linux
+
+`incog-bin` on the AUR, e.g. `yay -S incog-bin`.
+
+## Any distribution: prebuilt release
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh

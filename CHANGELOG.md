@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Added
+- **APT repository** for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at `https://incog-cli.vercel.app/apt`. `apt upgrade` keeps Incog current; setup is in the [install guide](docs/user/install.md). Each published release is added by a workflow (`.github/workflows/apt.yml`, `scripts/build-apt-repo.sh`).
+
 ## 0.1.10 — 2026-12-06
 
 ### Added
