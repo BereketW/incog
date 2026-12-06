@@ -6,7 +6,7 @@
 - **Profile** (`incog-profile NAME`) — persistent managed identity: separate home, git config, optional Claude/Codex trees, credentials.
 - **Policy** — filesystem and network rules (`private`, `restricted`, …). Default: `private`.
 
-Bare `incog` and unprofiled `incog run` use a temporary home by default. `incog --policy standard` explicitly uses your real home with write access. Private sessions refuse implicit mounts that expose host identity stores, including starting from your whole home directory; start inside a project instead.
+Bare `incog` and unprofiled `incog run` use a temporary home by default. `incog --policy standard` explicitly uses your real home with write access. The directory you start in is shared with the session, except your home itself, a directory above it, or one holding keys and logins (`~/.ssh`, `~/.config`, ...): from there the session starts in its own home and says so.
 
 The launch directory is writable unless an explicit policy mount already makes it read-only. Imported Claude workspace mounts are read-only; when the same directory is the launch directory, the launch-directory grant takes precedence and it is writable.
 

@@ -24,7 +24,8 @@ mod util;
 
 pub use bootstrap::IntegrationBootstrapOptions;
 pub use claude_import::{
-    host_claude_config_dir, import_claude_workspace, ClaudeImportOptions, ClaudeImportReport,
+    claude_project_dir_name, describe_import_item, host_claude_config_dir, import_claude_workspace,
+    ClaudeImportOptions, ClaudeImportReport, ImportItem,
 };
 pub use claude_workspaces::workspace_mounts_for_profile;
 pub use detection::{find_probe, probe_host_integrations};

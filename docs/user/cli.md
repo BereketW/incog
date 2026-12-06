@@ -1,6 +1,6 @@
 # CLI reference
 
-Generated from `incog --help` by `scripts/gen-cli-docs.sh`; do not edit by hand.
+Every Incog command and option, as printed by `incog COMMAND --help`. The same text is installed as man pages: `man incog`, `man incog-run`, `man incog-profile-create` and so on. For how the pieces fit together, read the [guide](guide.md).
 
 ## `incog`
 
@@ -40,6 +40,9 @@ Options:
       --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
   -h, --help                     Print help
   -V, --version                  Print version
+
+Full reference: `man incog`, `man incog-<command>`, or https://incog-cli.vercel.app/cli.html
+Guide: https://incog-cli.vercel.app/docs.html · Security model: https://incog-cli.vercel.app/security.html
 ```
 
 ## `incog run`
@@ -439,6 +442,54 @@ Options:
   -h, --help   Print help
 ```
 
+## `incog profile credential add`
+
+```text
+Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session's environment
+
+Usage: incog profile credential add [OPTIONS] <PROFILE> <NAME> [-- <COMMAND>...]
+
+Arguments:
+  <PROFILE>
+  <NAME>
+  [COMMAND]...  Secret manager command, after `--` (no shell)
+
+Options:
+      --file <FILE>
+      --target <TARGET>
+      --import
+      --env <ENV>        Session environment variable that receives the secret
+      --debug            Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help             Print help
+```
+
+## `incog profile credential remove`
+
+```text
+Usage: incog profile credential remove [OPTIONS] <PROFILE> <NAME>
+
+Arguments:
+  <PROFILE>
+  <NAME>
+
+Options:
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
+```
+
+## `incog profile credential list`
+
+```text
+Usage: incog profile credential list [OPTIONS] <PROFILE>
+
+Arguments:
+  <PROFILE>
+
+Options:
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
+```
+
 ## `incog policy list`
 
 ```text
@@ -503,10 +554,102 @@ Commands:
   list     Detect tools on the host (FR-091)
   profile  Show per-profile integration paths (FR-092)
   inspect  Resolved binary, mounts, and sandbox env for one tool
-  import   Copy Claude Code sessions/projects from host or another profile (merge; never automatic)
+  import   Copy Claude Code conversations into a profile, from the host or another profile
   help     Print this message or the help of the given subcommand(s)
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
   -h, --help   Print help
+```
+
+## `incog integrations list`
+
+```text
+Detect tools on the host (FR-091)
+
+Usage: incog integrations list [OPTIONS]
+
+Options:
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
+```
+
+## `incog integrations profile`
+
+```text
+Show per-profile integration paths (FR-092)
+
+Usage: incog integrations profile [OPTIONS] <NAME>
+
+Arguments:
+  <NAME>
+
+Options:
+      --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help   Print help
+```
+
+## `incog integrations inspect`
+
+```text
+Resolved binary, mounts, and sandbox env for one tool
+
+Usage: incog integrations inspect [OPTIONS] <TOOL>
+
+Arguments:
+  <TOOL>
+
+Options:
+      --profile <PROFILE>
+      --debug              Debug logging to stderr for this run (secrets redacted, nothing saved)
+  -h, --help               Print help
+```
+
+## `incog integrations import`
+
+```text
+Copy Claude Code conversations into a profile, from the host or another profile
+
+Merges: files already in the profile are kept, unchanged ones are skipped, nothing is deleted. Never runs on its own.
+
+Usage: incog integrations import [OPTIONS] --profile <PROFILE> <TOOL>
+
+Arguments:
+  <TOOL>
+          Tool to import (only `claude` for now)
+
+Options:
+      --profile <PROFILE>
+          Profile to copy into
+
+      --project <DIR>
+          Only this project's conversations and prompt history (repeatable)
+
+      --from <FROM>
+          `host` or another profile name
+
+          [default: host]
+
+      --with-auth
+          Also copy .credentials.json and .claude.json (OAuth / identity)
+
+      --settings
+          Merge settings.json from source
+
+      --full
+          Merge plugins, agents, themes (settings.json), IDE/session helpers, CLAUDE.md
+
+      --dry-run
+          Show what would be copied without copying
+
+      --debug
+          Debug logging to stderr for this run (secrets redacted, nothing saved)
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  incog integrations import claude --profile work --project . --dry-run
+  incog integrations import claude --profile work --full
+  incog integrations import claude --profile client --from work --project ~/src/app
 ```

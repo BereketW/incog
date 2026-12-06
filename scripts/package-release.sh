@@ -43,6 +43,9 @@ install -d "${pkg}/share/bash-completion/completions" "${pkg}/share/zsh/site-fun
 target/release/incog completion bash > "${pkg}/share/bash-completion/completions/incog"
 target/release/incog completion zsh > "${pkg}/share/zsh/site-functions/_incog"
 target/release/incog completion fish > "${pkg}/share/fish/vendor_completions.d/incog.fish"
+# Man pages: incog(1) and one per subcommand (incog-profile-create(1), ...).
+target/release/incog man "${pkg}/share/man/man1" >/dev/null
+gzip -9n "${pkg}/share/man/man1/"*.1
 
 # Fail the release if seccomp is still dynamically linked.
 if ldd "${pkg}/bin/incog-exec" | grep -q libseccomp; then

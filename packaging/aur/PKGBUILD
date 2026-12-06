@@ -26,4 +26,7 @@ package() {
     install -Dm644 share/zsh/site-functions/_incog -t "$pkgdir/usr/share/zsh/site-functions/"
     install -Dm644 share/fish/vendor_completions.d/incog.fish -t "$pkgdir/usr/share/fish/vendor_completions.d/"
   fi
+  if [ -d share/man/man1 ]; then
+    install -Dm644 share/man/man1/*.1.gz -t "$pkgdir/usr/share/man/man1/"
+  fi
 }

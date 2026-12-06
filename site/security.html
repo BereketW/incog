@@ -289,7 +289,11 @@ function href(u) {
   const [path, frag] = u.split("#");
   const parts = (DOC_DIR + path).split("/"), out = [];
   for (const p of parts) p === ".." ? out.pop() : p !== "." && p !== "" && out.push(p);
-  return `${REPO}/blob/main/${out.join("/")}${frag ? "#" + frag : ""}`;
+  const full = out.join("/");
+  // Docs that have a page on this site link there.
+  const local = { "docs/user/security-model.md": "security.html", "docs/user/cli.md": "cli.html", "docs/user/guide.md": "docs.html" }[full];
+  if (local) return local + (frag ? "#" + frag : "");
+  return `${REPO}/blob/main/${full}${frag ? "#" + frag : ""}`;
 }
 const inline = t => esc(t)
   .replace(/`([^`]+)`/g, "<code>$1</code>")
@@ -355,7 +359,7 @@ function render(md) {
   });
   if (!secs.length) return;
   document.getElementById("doc").innerHTML =
-    `<article class="sec-art" style="--n:0" aria-label="Summary"><div class="summary prose">${blocks(intro)}</div></article>` +
+    (intro.trim() ? `<article class="sec-art" style="--n:0" aria-label="Summary"><div class="summary prose">${blocks(intro)}</div></article>` : "") +
     secs.map((s, n) => {
       const m = s.title.match(/^(\d+)\.\s+(.*)$/);
       const label = m ? `<span class="num">${m[1]}</span>${inline(m[2])}` : inline(s.title);

@@ -102,6 +102,9 @@ sys.stdout.write(out.decode("utf8", "replace"))
 ' "$INCOG" policy list 2>&1)
 grep -q "╭" <<<"$tty_out" && grep -q "KERNEL GUARDS" <<<"$tty_out" && ok "listings draw a table on a terminal" || bad "listings draw a table on a terminal" "$tty_out"
 check "listings stay one line per item when piped" "^private$" -- policy list
+man_dir="$FX/man"; inc man "$man_dir" >/dev/null 2>&1
+[ -f "$man_dir/incog.1" ] && [ -f "$man_dir/incog-profile-create.1" ] && [ "$(ls "$man_dir" | wc -l)" -ge 30 ] \
+  && ok "man pages for every command" || bad "man pages for every command" "$(ls "$man_dir" 2>&1 | head -3)"
 [ "$(temp_homes)" = 0 ] && ok "home deleted on exit" || bad "home deleted on exit" "$(ls "$FX/tmp")"
 [ "$(rows "select count(*) from sessions where session_type='ephemeral'")" = 0 ] && ok "no session record left" || bad "no session record left"
 mkdir -p "$FX/other"

@@ -577,6 +577,101 @@ pub fn credentials(profile: &str, rows: &[incog_domain::credentials::CredentialR
     hint("commands run on the host at session start; their output never touches disk");
 }
 
+// ---------------------------------------------------------------- claude import
+
+/// `1069959560` → `1.0 GB`.
+pub fn size(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
+    let mut v = bytes as f64;
+    let mut unit = 0;
+    while v >= 1000.0 && unit < UNITS.len() - 1 {
+        v /= 1000.0;
+        unit += 1;
+    }
+    if unit == 0 {
+        format!("{bytes} B")
+    } else if v < 10.0 {
+        format!("{v:.1} {}", UNITS[unit])
+    } else {
+        format!("{v:.0} {}", UNITS[unit])
+    }
+}
+
+pub fn claude_import(
+    profile: &str,
+    from: &str,
+    r: &incog_core::tools::ClaudeImportReport,
+    dry_run: bool,
+    with_auth: bool,
+) {
+    let source = if from == "host" {
+        "your Claude Code".to_string()
+    } else {
+        format!("profile `{from}`")
+    };
+    let verb = if dry_run { "Would copy" } else { "Copied" };
+    let summary = if r.files_copied == 0 {
+        "nothing new to copy".to_string()
+    } else {
+        format!(
+            "{} file{} · {}",
+            r.files_copied,
+            if r.files_copied == 1 { "" } else { "s" },
+            size(r.bytes_copied)
+        )
+    };
+    title(
+        &format!("Claude import: {source} → profile `{profile}`"),
+        &format!("{}{}", if dry_run { "dry run · " } else { "" }, summary),
+    );
+    let mut t = table(&["WHAT", "CONTAINS", "FILES", "SIZE", "ALREADY THERE"]);
+    for item in &r.items {
+        let right = |c: Cell| c.set_alignment(CellAlignment::Right);
+        t.add_row(vec![
+            bold(&item.name),
+            dim(incog_core::tools::describe_import_item(&item.name)),
+            right(if item.files == 0 {
+                none()
+            } else {
+                Cell::new(item.files)
+            }),
+            right(if item.files == 0 {
+                none()
+            } else {
+                Cell::new(size(item.bytes))
+            }),
+            right(if item.unchanged == 0 {
+                none()
+            } else {
+                dim(item.unchanged.to_string())
+            }),
+        ]);
+    }
+    fit(&mut t, &[0, 2, 3, 4], &[1]);
+    println!("{t}");
+    for p in &r.projects_not_found {
+        hint(&format!(
+            "no Claude conversations for {} (Claude Code has not been used there)",
+            tilde(&p.display().to_string())
+        ));
+    }
+    let dest = tilde(&r.dest.display().to_string());
+    let mut notes = vec![if r.files_copied == 0 {
+        format!("the profile is up to date ({dest})")
+    } else {
+        format!("{verb} into {dest}")
+    }];
+    if !with_auth {
+        notes.push("sign-in not copied: run `claude` in the profile, or pass --with-auth".into());
+    }
+    if dry_run && r.files_copied > 0 {
+        notes.push("run again without --dry-run to copy".into());
+    }
+    for n in notes {
+        hint(&n);
+    }
+}
+
 // ---------------------------------------------------------------- integrations
 
 pub fn integrations(rows: &[incog_core::tools::IntegrationProbe]) {

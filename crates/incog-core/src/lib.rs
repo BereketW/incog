@@ -56,8 +56,8 @@ pub mod profile {
 /// Tool integration types, for the CLI.
 pub mod tools {
     pub use incog_adapters::{
-        adapter_spec, AdapterSpec, ClaudeImportOptions, IntegrationAvailability, IntegrationId,
-        IntegrationInspectReport, IntegrationProbe,
+        adapter_spec, describe_import_item, AdapterSpec, ClaudeImportOptions, ClaudeImportReport,
+        IntegrationAvailability, IntegrationId, IntegrationInspectReport, IntegrationProbe,
     };
     pub use incog_credentials::list_import_block_reason;
 }

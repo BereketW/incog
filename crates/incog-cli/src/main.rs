@@ -35,7 +35,12 @@ const EPHEMERAL_DISCLAIMER: &str =
 Terminal scrollback, swap, backups, and other host logs are outside Incog's control.";
 
 #[derive(Parser)]
-#[command(name = "incog", version = VERSION, about = "Terminal session isolation and privacy")]
+#[command(
+    name = "incog",
+    version = VERSION,
+    about = "Terminal session isolation and privacy",
+    after_help = "Full reference: `man incog`, `man incog-<command>`, or https://incog-cli.vercel.app/cli.html\nGuide: https://incog-cli.vercel.app/docs.html · Security model: https://incog-cli.vercel.app/security.html"
+)]
 struct Cli {
     /// Open in a new terminal window that shows the Incog icon in the dock
     #[arg(long)]
@@ -197,6 +202,12 @@ enum Commands {
     },
     /// Show version information
     Version,
+    /// Write man pages (incog.1, incog-profile.1, ...) into DIR
+    #[command(hide = true)]
+    Man {
+        #[arg(value_name = "DIR")]
+        dir: std::path::PathBuf,
+    },
     /// Run a command in an isolated session
     Run {
         #[command(flatten)]
@@ -243,12 +254,24 @@ enum IntegrationCommands {
         #[arg(long)]
         profile: Option<String>,
     },
-    /// Copy Claude Code sessions/projects from host or another profile (merge; never automatic)
+    /// Copy Claude Code conversations into a profile, from the host or another profile
+    ///
+    /// Merges: files already in the profile are kept, unchanged ones are
+    /// skipped, nothing is deleted. Never runs on its own.
+    #[command(after_help = "Examples:
+  incog integrations import claude --profile work --project . --dry-run
+  incog integrations import claude --profile work --full
+  incog integrations import claude --profile client --from work --project ~/src/app")]
     Import {
+        /// Tool to import (only `claude` for now)
         #[arg(value_name = "TOOL")]
         tool: String,
+        /// Profile to copy into
         #[arg(long)]
         profile: String,
+        /// Only this project's conversations and prompt history (repeatable)
+        #[arg(long = "project", value_name = "DIR")]
+        projects: Vec<std::path::PathBuf>,
         /// `host` or another profile name
         #[arg(long, default_value = "host")]
         from: String,
@@ -264,6 +287,7 @@ enum IntegrationCommands {
             help = "Merge plugins, agents, themes (settings.json), IDE/session helpers, CLAUDE.md"
         )]
         full: bool,
+        /// Show what would be copied without copying
         #[arg(long)]
         dry_run: bool,
     },
@@ -683,104 +707,116 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
             }
         }
-        Commands::Integrations { command } => {
-            match command {
-                IntegrationCommands::List if views::fancy() => {
-                    views::integrations(&list_host_integrations());
+        Commands::Integrations { command } => match command {
+            IntegrationCommands::List if views::fancy() => {
+                views::integrations(&list_host_integrations());
+            }
+            IntegrationCommands::List => {
+                for probe in list_host_integrations() {
+                    let state = match &probe.availability {
+                        IntegrationAvailability::Installed => "installed",
+                        IntegrationAvailability::NotFound => "missing",
+                        IntegrationAvailability::Optional { .. } => "optional",
+                    };
+                    let bin = probe
+                        .binary
+                        .as_ref()
+                        .map(|p| format!("  bin={}", p.display()))
+                        .unwrap_or_default();
+                    let note = match &probe.availability {
+                        IntegrationAvailability::Optional { note } => format!("  ({note})"),
+                        _ => String::new(),
+                    };
+                    println!("{:<14} {:<10}{}{}", probe.name, state, bin, note);
+                    println!("  {}", probe.isolation_summary);
                 }
-                IntegrationCommands::List => {
-                    for probe in list_host_integrations() {
-                        let state = match &probe.availability {
-                            IntegrationAvailability::Installed => "installed",
-                            IntegrationAvailability::NotFound => "missing",
-                            IntegrationAvailability::Optional { .. } => "optional",
-                        };
-                        let bin = probe
-                            .binary
-                            .as_ref()
-                            .map(|p| format!("  bin={}", p.display()))
-                            .unwrap_or_default();
-                        let note = match &probe.availability {
-                            IntegrationAvailability::Optional { note } => format!("  ({note})"),
-                            _ => String::new(),
-                        };
-                        println!("{:<14} {:<10}{}{}", probe.name, state, bin, note);
-                        println!("  {}", probe.isolation_summary);
+            }
+            IntegrationCommands::Profile { name } => match list_profile_integrations(name) {
+                Ok(rows) if views::fancy() => {
+                    let view: Vec<(&str, bool, String)> = rows
+                        .iter()
+                        .map(|r| (integration_id_label(r.id), r.configured, r.path.clone()))
+                        .collect();
+                    views::profile_integrations(name, &view);
+                }
+                Ok(rows) => {
+                    println!("profile `{name}` integration paths:");
+                    for row in rows {
+                        let mark = if row.configured { "ok" } else { "missing" };
+                        let label = integration_id_label(row.id);
+                        println!("  {label:<14} [{mark}] {}", row.path);
                     }
                 }
-                IntegrationCommands::Profile { name } => match list_profile_integrations(name) {
-                    Ok(rows) if views::fancy() => {
-                        let view: Vec<(&str, bool, String)> = rows
-                            .iter()
-                            .map(|r| (integration_id_label(r.id), r.configured, r.path.clone()))
-                            .collect();
-                        views::profile_integrations(name, &view);
+                Err(err) => die_core(err),
+            },
+            IntegrationCommands::Inspect { tool, profile } => {
+                match inspect_tool(tool, profile.as_deref()) {
+                    Ok(report) => print_integration_inspect(&report),
+                    Err(err) => die_core(err),
+                }
+            }
+            IntegrationCommands::Import {
+                tool,
+                profile,
+                projects,
+                from,
+                with_auth,
+                settings,
+                full,
+                dry_run,
+            } => {
+                if tool != "claude" {
+                    die_usage(
+                        "only `claude` is supported for integrations import (codex: coming soon)",
+                    );
+                }
+                use incog_core::tools::ClaudeImportOptions;
+                let projects: Vec<std::path::PathBuf> = projects
+                    .iter()
+                    .map(|p| {
+                        std::fs::canonicalize(p)
+                            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_default().join(p))
+                    })
+                    .collect();
+                let opts = ClaudeImportOptions {
+                    with_auth: *with_auth,
+                    with_settings: *settings || *full,
+                    full: *full,
+                    dry_run: *dry_run,
+                    projects,
+                };
+                match import_claude_workspace_to_profile(profile, from, opts) {
+                    Ok(report) if views::fancy() => {
+                        views::claude_import(profile, from, &report, *dry_run, *with_auth);
                     }
-                    Ok(rows) => {
-                        println!("profile `{name}` integration paths:");
-                        for row in rows {
-                            let mark = if row.configured { "ok" } else { "missing" };
-                            let label = integration_id_label(row.id);
-                            println!("  {label:<14} [{mark}] {}", row.path);
+                    Ok(report) => {
+                        println!(
+                            "claude import: {} → {}",
+                            report.source.display(),
+                            report.dest.display()
+                        );
+                        println!(
+                            "files={} bytes={}{}",
+                            report.files_copied,
+                            report.bytes_copied,
+                            if *dry_run { " (dry run)" } else { "" }
+                        );
+                        if !report.skipped.is_empty() {
+                            println!("skipped:");
+                            for line in &report.skipped {
+                                println!("  {line}");
+                            }
+                        }
+                        if !with_auth {
+                            eprintln!(
+                                "note: auth not copied; run claude in the profile to sign in, or pass --with-auth"
+                            );
                         }
                     }
                     Err(err) => die_core(err),
-                },
-                IntegrationCommands::Inspect { tool, profile } => {
-                    match inspect_tool(tool, profile.as_deref()) {
-                        Ok(report) => print_integration_inspect(&report),
-                        Err(err) => die_core(err),
-                    }
-                }
-                IntegrationCommands::Import {
-                    tool,
-                    profile,
-                    from,
-                    with_auth,
-                    settings,
-                    full,
-                    dry_run,
-                } => {
-                    if tool != "claude" {
-                        die_usage("only `claude` is supported for integrations import (codex: coming soon)");
-                    }
-                    use incog_core::tools::ClaudeImportOptions;
-                    let opts = ClaudeImportOptions {
-                        with_auth: *with_auth,
-                        with_settings: *settings || *full,
-                        full: *full,
-                        dry_run: *dry_run,
-                    };
-                    match import_claude_workspace_to_profile(profile, from, opts) {
-                        Ok(report) => {
-                            println!(
-                                "claude import: {} → {}",
-                                report.source.display(),
-                                report.dest.display()
-                            );
-                            println!(
-                                "files={} bytes={}{}",
-                                report.files_copied,
-                                report.bytes_copied,
-                                if *dry_run { " (dry run)" } else { "" }
-                            );
-                            if !report.skipped.is_empty() {
-                                println!("skipped:");
-                                for line in &report.skipped {
-                                    println!("  {line}");
-                                }
-                            }
-                            if !with_auth {
-                                eprintln!(
-                                "note: auth not copied; run claude in the profile to sign in, or pass --with-auth"
-                            );
-                            }
-                        }
-                        Err(err) => die_core(err),
-                    }
                 }
             }
-        }
+        },
         Commands::Recover => match recover_interrupted_sessions() {
             Ok(report) => {
                 println!(
@@ -843,6 +879,13 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 std::process::exit(ExitCode::Sandbox.as_i32());
             }
         }
+        Commands::Man { dir } => match write_man_pages(dir) {
+            Ok(n) => println!("wrote {n} man pages to {}", dir.display()),
+            Err(e) => {
+                eprintln!("error: {e}");
+                std::process::exit(1);
+            }
+        },
         Commands::Version => {
             println!("incog {}", VERSION);
             println!("sandbox backend: bubblewrap");
@@ -1312,6 +1355,40 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             }
         },
     }
+}
+
+/// One page per command and subcommand: `incog.1`, `incog-profile.1`,
+/// `incog-profile-create.1`, ...; hidden commands are left out.
+fn write_man_pages(dir: &std::path::Path) -> std::io::Result<usize> {
+    use clap::CommandFactory;
+    fn walk(
+        cmd: &clap::Command,
+        name: String,
+        dir: &std::path::Path,
+        n: &mut usize,
+    ) -> std::io::Result<()> {
+        // One-shot command: leaking the few page names is fine.
+        let page_name: &'static str = Box::leak(name.clone().into_boxed_str());
+        let bin_name: &'static str = Box::leak(name.replace('-', " ").into_boxed_str());
+        let cmd = cmd.clone().name(page_name).bin_name(bin_name);
+        let mut page = Vec::new();
+        clap_mangen::Man::new(cmd.clone()).render(&mut page)?;
+        std::fs::write(dir.join(format!("{name}.1")), page)?;
+        *n += 1;
+        for sub in cmd.get_subcommands() {
+            if sub.is_hide_set() || sub.get_name() == "help" {
+                continue;
+            }
+            walk(sub, format!("{name}-{}", sub.get_name()), dir, n)?;
+        }
+        Ok(())
+    }
+    std::fs::create_dir_all(dir)?;
+    let mut cmd = Cli::command();
+    cmd.build();
+    let mut n = 0;
+    walk(&cmd, "incog".into(), dir, &mut n)?;
+    Ok(n)
 }
 
 fn wire_incog_exec_env() {

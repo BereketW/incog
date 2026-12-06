@@ -39,6 +39,12 @@ if [ -d share/bash-completion ]; then
   printf '%s\n' %{_datadir}/bash-completion/completions/incog %{_datadir}/zsh/site-functions/_incog \
     %{_datadir}/fish/vendor_completions.d/incog.fish > completions.list
 fi
+# Man pages ship from 0.1.10 on.
+if [ -d share/man/man1 ]; then
+  install -dm755 %{buildroot}%{_mandir}/man1
+  install -m644 share/man/man1/*.1.gz %{buildroot}%{_mandir}/man1/
+  echo '%{_mandir}/man1/incog*' >> completions.list
+fi
 
 %files -f completions.list
 %license share/doc/incog/LICENSE-APACHE share/doc/incog/LICENSE-MIT

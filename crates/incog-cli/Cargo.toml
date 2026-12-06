@@ -16,6 +16,7 @@ libc = "0.2"
 clap.workspace = true
 clap_complete.workspace = true
 comfy-table = "7"
+clap_mangen = "0.2"
 serde_json.workspace = true
 incog-core.workspace = true
 incog-domain.workspace = true

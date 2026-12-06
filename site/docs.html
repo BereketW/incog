@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide · Incog</title>
+<meta name="description" content="What an Incog session can and cannot reach, per policy: files, keys, sockets, processes, kernel, network. What survives a session, what happens on a crash, and an audit you can run yourself.">
+<meta name="theme-color" content="#f4f4f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath%20d=%27M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.950,7.950,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z%27/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- taste-skill-ignore: JetBrains Mono is only for literal code; Schibsted Grotesk is the page face --><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f4f4f2; --surface:#eaeae7; --paper:#fff; --ink:#141416; --soft:#55585e; --blue:#2f7cf6; --hot:#ff8700;
+  --k-sec:#b3261e; --k-fix:#9a5b00; --k-add:#16763a; --k-chg:#1d5fc9;
+  --sans:"Schibsted Grotesk",system-ui,sans-serif;
+  --mono:"JetBrains Mono" /* taste-skill-ignore: code only */,ui-monospace,monospace;
+  --m:clamp(20px,3.2vw,48px); --ease:cubic-bezier(.2,.7,.1,1);
+  --side:clamp(320px,30vw,440px);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:24px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+svg{display:block}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
+::selection{background:var(--hot);color:#1a1205}
+code{font-family:var(--mono);font-size:.84em;background:var(--bg);padding:.08em .4em;border-radius:5px;overflow-wrap:anywhere}
+
+/* left: fixed panel */
+.side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--bg);padding:28px var(--m) 28px;display:flex;flex-direction:column}
+/* the logo, top left */
+.side-brand{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;height:40px;padding:0 12px 0 6px;margin-left:-6px;border-radius:12px;font-weight:600;font-size:16px;letter-spacing:-.01em;text-decoration:none;transition:background-color .2s}
+.side-brand:hover{background:var(--surface)}
+.side-brand .mark{width:28px;height:28px;border-radius:8px;background:var(--hot);display:grid;place-items:center}
+.side-brand .mark svg{width:19px;height:19px;fill:#1a1205}
+.side-main{margin-top:auto;margin-bottom:auto;padding-block:40px}
+h1{font-size:clamp(2.25rem,1.6rem + 1.6vw,3.25rem);line-height:1.02;letter-spacing:-.04em;font-weight:600;margin:0}
+.lede{margin:16px 0 0;color:var(--soft);max-width:32ch}
+.facts{margin:32px 0 0;display:grid;gap:2px}
+.facts div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;font-size:.9375rem}
+.facts dt{color:var(--soft)}
+.facts dd{margin:0;font-weight:500}
+.side-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
+.pill{display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:500;text-decoration:none;padding:.55em 1em;border-radius:999px;background:var(--paper);transition:background-color .2s,color .2s}
+.pill:hover{background:var(--ink);color:#fff}
+.pill svg{width:16px;height:16px;fill:currentColor}
+.toc{margin-top:28px;display:grid;gap:2px}
+.toc a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;font-size:.9375rem;padding:6px 10px;margin-inline:-10px;border-radius:8px;color:var(--soft);transition:background-color .15s,color .15s}
+.toc a:hover{background:var(--paper);color:var(--ink)}
+.toc a.on{color:var(--ink);font-weight:600;background:var(--paper)}
+.toc small{font-size:.8125rem}
+.side-foot{display:flex;justify-content:space-between;gap:12px;font-size:.875rem;color:var(--soft)}
+.side-foot a{color:var(--soft);text-decoration:none}
+.side-foot a:hover{color:var(--ink)}
+
+/* right: the releases */
+main{margin-left:var(--side);padding:28px var(--m) 120px;max-width:calc(var(--side) + 900px)}
+.rel{padding-block:56px 64px}
+.rel+.rel{border-top:10px solid var(--bg)}
+.rel-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:24px}
+.rel h2{margin:0;font-size:clamp(2rem,1.5rem + 1.4vw,2.75rem);font-weight:600;letter-spacing:-.04em;line-height:1}
+.rel h2 a{text-decoration:none}
+.rel h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.date{color:var(--soft);font-size:.9375rem}
+.tag{font-size:.8125rem;font-weight:600;padding:.2em .7em;border-radius:999px;background:var(--ink);color:#fff}
+.tag.next{background:var(--bg);color:var(--soft)}
+.note{margin:0 0 20px;color:var(--soft);max-width:68ch}
+.alert{background:#fbeceb;border-radius:14px;padding:18px 22px;margin:0 0 28px;max-width:76ch}
+.alert h3{margin:0 0 8px;font-size:1rem;color:var(--k-sec)}
+.body{position:relative;max-width:76ch}
+.body h3{display:flex;align-items:center;gap:10px;font-size:1.125rem;font-weight:600;margin:28px 0 8px;letter-spacing:-.01em}
+.body h3 i{width:9px;height:9px;border-radius:50%}
+ul.items{list-style:none;margin:0;padding:0}
+.items li{position:relative;padding:5px 0 5px 22px}
+.items li::before{content:"–";position:absolute;left:2px;color:var(--soft)}
+.clip{/* taste-skill-ignore: fade-out mask on a collapsed release, not a colour fill */max-height:520px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
+.more{display:inline-flex;align-items:center;gap:8px;margin-top:18px;border:0;background:var(--bg);border-radius:999px;padding:.6em 1.15em;font-size:.875rem;font-weight:500;transition:background-color .2s}
+.more:hover{background:var(--ink);color:#fff}
+.more svg{width:14px;height:14px;fill:currentColor;transition:transform .25s var(--ease)}
+.more[aria-expanded=true] svg{transform:rotate(180deg)}
+.foot-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.rel .pill{background:var(--bg)}
+.rel{animation:rise .6s var(--ease) both;animation-delay:calc(var(--n,0)*70ms)}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.rel{animation:none}}
+
+@media (max-width:900px){
+  main{padding-top:0}
+  .side{position:static;width:auto;padding-bottom:36px}
+  .side-main{padding-block:48px 0}
+  .toc,.side-foot{display:none}
+  main{margin-left:0}
+}
+
+/* security page: long-form sections */
+.sec-art{padding-block:56px 64px;animation:rise .6s var(--ease) both;animation-delay:calc(var(--n,0)*70ms)}
+.sec-art+.sec-art{border-top:10px solid var(--bg)}
+@media (prefers-reduced-motion:reduce){.sec-art{animation:none}}
+.sec-art h2{margin:0 0 20px;font-size:clamp(1.9rem,1.4rem + 1.3vw,2.6rem);font-weight:600;letter-spacing:-.04em;line-height:1.05}
+.sec-art h2 a{text-decoration:none}
+.sec-art h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
+.sec-art h2 .num{color:var(--soft);font-weight:500;margin-right:.35em}
+.prose>p,.prose>ul,.prose>ol,.prose>h3,.prose>pre,.prose>.legend,.prose>.tbl:not(.wide){max-width:76ch}
+.prose h3{font-size:1.125rem;font-weight:600;margin:32px 0 8px;letter-spacing:-.01em}
+.prose p{margin:0 0 14px}
+.prose ul,.prose ol{margin:0 0 16px;padding-left:1.4em}
+.prose li{padding:3px 0}
+.prose li::marker{color:var(--soft)}
+.prose ol>li::marker{font-weight:600;color:var(--ink)}
+.prose a{text-decoration-thickness:1px;text-underline-offset:3px}
+.prose pre{background:var(--ink);color:#ececea;border-radius:14px;padding:18px 20px;overflow-x:auto;margin:0 0 18px;position:relative}
+.prose pre code{background:none;padding:0;color:inherit;font-size:.86rem;line-height:1.7;overflow-wrap:normal}
+.copy{position:absolute;top:10px;right:10px;border:0;border-radius:999px;background:#2a2a2e;color:#ececea;font-size:.75rem;font-weight:500;padding:.4em .9em;transition:background-color .2s}
+.copy:hover{background:var(--hot);color:#1a1205}
+.summary{background:var(--bg);border-radius:14px;padding:20px 24px;margin:0 0 8px;max-width:76ch}
+.summary p{margin:0 0 10px}.summary p:last-child{margin:0}
+.tbl{overflow-x:auto;margin:8px 0 22px;border-radius:14px;background:var(--bg);padding:4px}
+.tbl table{border-collapse:separate;border-spacing:0;width:100%;font-size:.9375rem}
+.tbl th,.tbl td{text-align:left;vertical-align:top;padding:10px 14px}
+.tbl thead th{font-size:.8125rem;font-weight:600;color:var(--soft);white-space:nowrap}
+.tbl tbody tr{background:var(--paper)}
+.tbl tbody tr:first-child td:first-child{border-top-left-radius:10px}.tbl tbody tr:first-child td:last-child{border-top-right-radius:10px}
+.tbl tbody tr:last-child td:first-child{border-bottom-left-radius:10px}.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:10px}
+.tbl tbody tr+tr td{border-top:1px solid var(--bg)}
+.tbl.wide{max-width:980px}
+.tbl.wide table{min-width:760px}
+.tbl.wide td:first-child{min-width:220px}
+.tbl.wide td:not(:first-child),.tbl.wide th:not(:first-child){text-align:center}
+.st{display:inline-block;font-size:.8125rem;font-weight:600;padding:.15em .7em;border-radius:999px;white-space:nowrap}
+.st.ok{background:#e4f2e8;color:var(--k-add)}
+.st.open{background:#fdf0dc;color:var(--k-fix)}
+.st.open.hard{background:var(--hot);color:#1a1205}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.875rem;color:var(--soft);margin:0 0 6px}
+.legend span{display:inline-flex;align-items:center;gap:8px}
+.toc{max-height:44vh;overflow-y:auto;scrollbar-width:thin;padding-right:6px}
+.prose pre{white-space:pre;overflow-x:auto}
+</style>
+</head>
+<body>
+<aside class="side">
+  <a class="side-brand" href="./" aria-label="Incog home"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path class="hat" d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z"/><path class="specs" d="M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><span>Incog</span></a>
+  <div class="side-main">
+    <h1>Using Incog</h1>
+    <p class="lede">Sessions, profiles, policies, shells, secrets and integrations: how they work and the commands for each.</p>
+    <dl class="facts">
+      <div><dt>Sections</dt><dd>15</dd></div>
+      <div><dt>Commands</dt><dd>cli.html</dd></div>
+      <div><dt>Version</dt><dd>v0.1.9</dd></div>
+    </dl>
+    <div class="side-links">
+      <a class="pill" href="cli.html">Command reference</a>
+      <a class="pill" href="https://github.com/BereketW/incog/blob/main/docs/user/guide.md">guide.md</a>
+      <a class="pill" href="https://github.com/BereketW/incog/blob/main/docs/user/troubleshooting.md">Troubleshooting</a>
+    </div>
+    <nav class="toc" id="toc" aria-label="Sections"></nav>
+  </div>
+  <div class="side-foot"><span>Apache-2.0 or MIT</span><a href="./">← Back to Incog</a></div>
+</aside>
+
+<main>
+  <div id="doc">
+    <noscript><p class="note">Read the <a href="https://github.com/BereketW/incog/blob/main/docs/user/guide.md">guide on GitHub</a>.</p></noscript>
+  </div>
+</main>
+
+<script type="text/plain" id="snapshot"># Incog user guide
+
+## Concepts
+
+- **Incognito** (`incognito` / `incog --temporary`) — disposable home, no long-lived shell history in your real `~`. Starts in the **directory where you ran the command**.
+- **Profile** (`incog-profile NAME`) — persistent managed identity: separate home, git config, optional Claude/Codex trees, credentials.
+- **Policy** — filesystem and network rules (`private`, `restricted`, …). Default: `private`.
+
+Bare `incog` and unprofiled `incog run` use a temporary home by default. `incog --policy standard` explicitly uses your real home with write access. The directory you start in is shared with the session, except your home itself, a directory above it, or one holding keys and logins (`~/.ssh`, `~/.config`, ...): from there the session starts in its own home and says so.
+
+The launch directory is writable unless an explicit policy mount already makes it read-only. Imported Claude workspace mounts are read-only; when the same directory is the launch directory, the launch-directory grant takes precedence and it is writable.
+
+## Everyday commands
+
+```bash
+incog doctor
+incog sessions                 # running sessions; --all for history
+incog inspect build            # one session: id, id prefix or name
+incog close build
+incog close --all              # asks first; --yes to skip
+
+incognito
+incog --profile personal
+incog --profile work --name build --project ~/src/app   # named, starts in that project
+incog run --profile work -- npm test
+incog --max-age 2h --idle-timeout 20m   # any session: close after 2h, or 20 min idle
+
+incog profile list
+incog profile create work --description "Day job"
+incog profile edit work                   # $EDITOR, validated before it is saved
+incog profile import-shell-config work    # host zshrc + omz mounts
+incog integrations import claude --profile personal --from host --full
+```
+
+Incognito sessions are not kept in `incog sessions --all` once they end and their temporary home is removed. Profile sessions are.
+
+On a terminal, listings (`sessions`, `profile list`, `profile show`, `policy list`, `inspect`, `doctor`) are drawn as tables sized to the window; short IDs and names work wherever an ID is asked for. Piped into another program they print one line per item, a format scripts can rely on. `NO_COLOR=1` drops the colour; `INCOG_PLAIN=1` gives the one-line format on a terminal too.
+
+Shell completion is installed by the release tarball, `.deb` and AUR package. To set it up by hand: `incog completion zsh > ~/.local/share/zsh/site-functions/_incog` (that directory must be in `fpath`), `incog completion bash > ~/.local/share/bash-completion/completions/incog`, or `incog completion fish > ~/.config/fish/completions/incog.fish`.
+
+## Shell integration
+
+Host machine (once): see [integrations/shell/README.md](../../integrations/shell/README.md).
+
+**Your Oh My Zsh, theme and plugins**
+
+| Session | What you get |
+|---------|--------------|
+| Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
+| Other profiles | A minimal starter `.zshrc` you can edit inside the profile |
+| Incognito, with Oh My Zsh on the host | Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but **not** your `.zshrc` or `~/.oh-my-zsh/custom/*.zsh`: exports, aliases and tokens kept there stay out. History is not saved. |
+| Incognito, with `incognito_theme = false` | A clean zsh with only the Incog badge |
+
+For a plain prompt in incognito, in `~/.config/incog/config.toml`:
+
+```toml
+[shell]
+incognito_theme = false
+```
+
+Sessions can use the shared theme files but cannot change them on the host. To customise a profile's shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.
+
+Prompt badge: orange `incognito` or a blue profile name (a Powerlevel10k segment when p10k is loaded).
+
+## Claude / Codex in profiles
+
+- Config lives under the profile home (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`).
+- Import host sessions: `incog integrations import claude --profile NAME --from host --full`.
+- Host project paths listed in Claude `projects/` are **read-only** mounted at the same absolute path (not whole `$HOME`).
+- For an agent you let run commands on its own, use the `agent` policy: `incog --profile work --policy agent`. It can reach the internet over HTTPS and git over SSH, but not services on your machine (databases, dev servers, the Docker API). `agent-strict` goes further: only the hosts Claude Code, Codex, GitHub and the main package registries need. Copy `policies/agent-strict.toml` to `~/.config/incog/policies/` under a new name to change the list.
+
+## npm, pnpm and Docker in profiles
+
+Registry logins are per profile. Sessions point `npm_config_userconfig` at the profile's `~/.npmrc` (pnpm follows the profile's XDG dirs) and `DOCKER_CONFIG` at the profile's `~/.docker`. Your host `~/.npmrc` and `~/.docker/config.json` are not visible. The Docker daemon socket is never mounted by Incog.
+
+`incog integrations list` shows what is installed; `incog integrations inspect docker` lists what each adapter changes, where it keeps state and its limits.
+
+## Knowing where you are, and switching
+
+- **Inside a session** the prompt starts with a coloured badge (orange `incognito`, blue for a profile name), the terminal tab is titled `incog: NAME · ~/dir`, and a one-line banner with the Incog mark is shown at start. Terminals that draw images (kitty, WezTerm, Ghostty, iTerm2) show the mark as a picture. Set `INCOG_NO_INDICATOR=1` to turn the banner and title off.
+- **In kitty** (remote control on, the default `allow_remote_control socket-only` is enough) your own window changes while the session runs: the Incog logo appears in the top-right corner, the tab turns orange (incognito) or blue (profile), and the background takes a slight tint. All three go back when you exit. Only that window is touched.
+- **`--window`** opens the session in a new terminal window that the desktop shows with the **Incog icon** in the dock and Alt+Tab, grouped apart from your normal terminals: `incog --window --profile work`, `incognito --window`. On Wayland a window's icon is fixed when it opens, so this is the only way to get the real icon. Works with kitty, WezTerm, foot and Alacritty; GNOME Terminal, Ptyxis and Konsole open the window with their own icon.
+- **Ctrl+Alt+I** (with the shell helpers sourced) opens a menu: incognito, each profile, restricted, a new profile, doctor. The same menu is `incog pick`.
+- **Panel icon:** `incog tray` puts the Incog mark in your top bar. It turns orange while any session runs; its menu lists running sessions (with Close), opens new incognito, profile or restricted windows, and has a "Start at login" switch. Works on KDE and most desktops; on GNOME it needs the AppIndicator extension (enabled by default on Ubuntu).
+- **App launcher:** `incog desktop install` adds "Incog" with its icon to your desktop's app grid. Right-click it for one entry per profile; each opens a new Incog-icon window (`--window`) already in that session. On GNOME, new apps go to the last page of the grid: press Super and type `incog` to find it. Profiles you create or delete later are added or removed automatically. `incog desktop remove` takes it out again.
+
+Icons are from [Phosphor Icons](https://phosphoricons.com) (MIT).
+
+## Git signing and tool configs in profiles
+
+```bash
+# SSH commit signing through the forwarded agent (needs --ssh-agent):
+incog profile update work --ssh-agent --git-signing-format ssh \
+  --git-signing-key "key::$(cat ~/.ssh/id_ed25519.pub)" --sign-commits
+
+# OpenPGP commit signing through the forwarded gpg-agent:
+incog profile update work --gpg-agent --git-signing-key 0xYOURKEYID --sign-commits
+
+# Keep a tool's config in the profile home even if it ignores $HOME/XDG dirs:
+incog profile tool add work gh GH_CONFIG_DIR=.config/gh
+incog profile tool list work
+
+incog profile env work      # what a session gets; secret values shown as [REDACTED]
+```
+
+Profile environment names must be valid shell names, and Incog's own variables (`HOME`, `INCOG_*`, `SSH_AUTH_SOCK`, `GIT_CONFIG_GLOBAL`, `HISTFILE`) cannot be overridden.
+
+## SSH agent in profiles
+
+Off by default (AC-010). To use your host agent for `git push` / `ssh` in a profile:
+
+```bash
+incog profile create work --ssh-agent        # or, for an existing profile:
+incog profile update work --ssh-agent        # --no-ssh-agent to turn it off
+```
+
+The agent socket is mounted read-only at `/run/incog/ssh-auth.sock` and `SSH_AUTH_SOCK` points there. Your private keys stay in the host agent; code in the session can *use* them while the session runs but cannot read them. Under default-deny policies such as `restricted`, the profile switch is ignored with a warning; only `allow_ssh_agent = true` in the policy itself can enable it there.
+
+## gpg-agent in profiles
+
+Off by default. `--gpg-agent` (`--no-gpg-agent` to turn it off) forwards your host gpg-agent's *extra* socket, the restricted one GnuPG provides for remote use: the session can sign (and decrypt) with your host keys, with the passphrase asked by your host's pinentry, but cannot export, import or delete keys. When the profile has an OpenPGP `--git-signing-key`, its public key is copied into the profile's keyring at session start, so `git commit -S` works without importing anything. The same rules as the SSH agent apply: ignored under default-deny policies unless the policy sets `allow_gpg_agent = true`.
+
+## Policies
+
+```bash
+incog policy list
+incog policy show restricted
+incog policy validate                 # check every policy file
+incog policy inspect                  # the policy a bare `incog` would use
+incog policy inspect project          # effective permissions, in words
+incog --policy project --preview      # what this session would get; does not start it
+incog --policy restricted --temporary
+```
+
+| Preset | Home | Files | Network |
+|---|---|---|---|
+| `private` (default) | temporary | system read-only, working dir writable | host |
+| `ephemeral` | temporary | like `private` | host |
+| `project` | temporary | only system files read-only and the project writable; `~/.ssh`, `~/.gnupg`, `~/.aws` hidden | host |
+| `restricted` | temporary | like `project` | none |
+| `agent` | temporary | like `project` | outgoing TCP to 22, 80, 443 only, to any host (local services only on those ports); UDP and DNS unfiltered; Linux 6.7+ |
+| `agent-strict` | temporary | like `project` | only listed hosts (Claude Code, Codex, GitHub, npm, PyPI, crates.io) through Incog's proxy; no DNS or UDP; any kernel |
+| `standard` | your real home | everything | host |
+
+Restricted network (Linux 6.7+): outgoing TCP only to the listed ports, and no listening on TCP. UDP (so DNS) and unix sockets are not affected. If the kernel cannot enforce it, the session does not start.
+
+```toml
+[network]
+mode = "restricted"
+allow_tcp_ports = [443, 22]
+```
+
+Restricted to hosts: add `allow_domains` and the session can reach only those hosts. It gets its own network namespace with nothing but loopback, so there is no direct TCP, no UDP and no DNS. Its only way out is a proxy Incog runs outside the sandbox, which connects to the listed hosts on the listed ports (80 and 443 if `allow_tcp_ports` is empty). This works on any kernel; it doesn't need Landlock network rules.
+
+```toml
+[network]
+mode = "restricted"
+allow_domains = ["github.com", "*.github.com", "*.githubusercontent.com", "registry.npmjs.org", "api.anthropic.com"]
+allow_tcp_ports = [443, 22]
+```
+
+- `github.com` matches only that name; `*.github.com` matches every name below it but not `github.com` itself. An IP address (`10.0.0.5`) matches only that address.
+- Programs find the proxy through `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`, which curl, git, npm, pnpm, pip, cargo, Go, Claude Code and Codex all use; Node's own `fetch` gets it through `NODE_USE_ENV_PROXY=1`. A program that ignores these variables cannot connect at all.
+- With port 22 allowed, `ssh` and git over SSH go through the proxy as well (`GIT_SSH_COMMAND`, plus a `ProxyCommand` for plain `ssh` where `/etc/ssh` is visible).
+- A name that resolves to this machine or to a link-local address (such as cloud metadata at `169.254.169.254`) is refused, even when it is listed; list the IP itself if you mean it.
+- A name matched only by a wildcard must also resolve to a public address: anyone who controls a name under `*.example.com` could point it at your LAN. To reach an internal host (`10.x`, `192.168.x`, `100.64.x`, `fd00::/8`), list its exact name (`git.corp.example`) or its IP.
+- The proxy serves at most 256 connections at once per session.
+- An allow-list limits where traffic goes, not what it carries: a session can still upload to any listed host. See [security-model.md](./security-model.md#2-what-can-still-reach-the-host).
+- When the session ends, Incog lists the destinations it blocked, so you know what to add.
+
+Resource limits. `max_processes`, `max_memory_mb` and `max_cpu_percent` put the session in its own systemd user scope (cgroup), so they need a systemd user session; `max_open_files` works everywhere.
+
+```toml
+[limits]
+max_processes = 200
+max_memory_mb = 4096
+max_cpu_percent = 200   # two cores
+max_open_files = 4096
+```
+
+`restricted` disables network and requires Landlock and seccomp. If either cannot be applied, the session fails before the payload runs. Custom policies can use `landlock = "best_effort"` or `seccomp = "best_effort"` to allow a warning and reduced hardening, or `"off"` to disable it. Legacy `true` means `"required"`; `false` means `"off"`. Restricted system configuration mounts are limited to account, loader, timezone, and certificate files.
+
+To hide something even from an allow-by-default policy, add a `deny` rule. Denied directories appear empty and unreadable inside the session, and denied files read as empty; neither can be written. A deny rule wins over the system directories, your home and the working directory. An *allow* rule for a path inside a denied one is rejected as ambiguous.
+
+```toml
+# ~/.config/incog/policies/work.toml
+name = "work"
+[filesystem]
+default = "allow"
+[[filesystem.rules]]
+path = "~/.aws"
+access = "deny"
+```
+
+## Configuration
+
+`~/.config/incog/config.toml` (all keys optional):
+
+```toml
+version = 1                      # file format; newer files are refused, not half-read
+
+[general]
+default_policy = "private"
+default_shell = "zsh"
+cleanup_on_exit = true           # false: keep an incognito home after exit (path is printed)
+max_session_age = "8h"           # incognito sessions close after this long
+idle_timeout = "30m"             # ... or after this long without keyboard input (at least 1m)
+
+[privacy]
+show_ephemeral_disclaimer = true
+persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
+
+[shell]
+incognito_theme = true           # your Oh My Zsh theme/plugins in incognito (not .zshrc)
+
+[defaults]
+network = "host"                 # "disabled": no network in any session
+history = "isolated"             # the only supported value
+environment = "allowlist"        # the only supported value
+```
+
+Profile files (`~/.config/incog/profiles/*.toml`) and policy files carry the same `version` key. Files without it are version 1.
+
+## Secrets from a password manager
+
+Instead of storing a token in a profile, reference the command that prints it. Incog runs it on the host when a profile session starts and puts the output into one environment variable of that session; the secret is never written to disk, the profile file or the session database, and is gone when the session ends.
+
+```bash
+incog profile credential add work github --env GH_TOKEN -- pass show work/github
+incog profile credential add work npm --env NPM_TOKEN -- secret-tool lookup service npm
+incog profile credential list work
+```
+
+The command runs without a shell and can prompt in your terminal (for example for a GPG passphrase). If it fails or prints nothing, the session does not start. Processes of your own user on the host can read a running session's environment, as with any environment variable.
+
+## Diagnostics
+
+Errors name a diagnostic id, the operation that failed and a safe next step:
+
+```
+error[E-PROFILE-NOT-FOUND]: profile not found: wrok
+  operation: start session
+  try: list profiles with `incog profile list`
+```
+
+`incog --debug ...` logs debug detail to stderr for that run (secret-looking values redacted, nothing written to disk). `INCOG_LOG_FORMAT=json` prints structured events (`session.start`, `session.end`) as JSON lines; `RUST_LOG` sets the level. `incog doctor` also lists installed shells and whether restricted networks and resource limits are available.
+
+## Recovery
+
+After a crash or killed sandbox:
+
+```bash
+incog recover
+```
+
+Clears stale session rows and ephemeral temp dirs where safe.
+
+## Limitations (see also [security-model.md](./security-model.md) and [threat-model.md](./threat-model.md))
+
+- Not a VM; host kernel bugs and misconfiguration can break isolation.
+- The project directory is writable, and anything a session writes there (git hooks, `.git/config`, build scripts, `.envrc`) runs with your full privileges if you later use it outside Incog. Review changes, including in `.git/`, after an untrusted session.
+- `private` and `project` share your network, so sessions can reach services listening on your localhost. Use `restricted` or `agent-strict` to cut that off.
+- Terminal emulators may keep scrollback outside Incog’s control.
+- Profile sessions with host workspace mounts can **read** host project trees you imported into Claude metadata.
+- `sudo incog` is unsupported — use your normal user shell with `incog` on `PATH`.</script>
+<script>
+{
+const REPO = "https://github.com/BereketW/incog";
+const DOC_DIR = "docs/user/";
+const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const slugify = t => t.toLowerCase().replace(/[`*]/g, "").replace(/[^\w\s-]/g, "").trim().replace(/\s/g, "-");
+// Links in the markdown are relative to docs/user/ on GitHub.
+function href(u) {
+  if (/^(https?:|mailto:)/.test(u) || u.startsWith("#")) return u;
+  const [path, frag] = u.split("#");
+  const parts = (DOC_DIR + path).split("/"), out = [];
+  for (const p of parts) p === ".." ? out.pop() : p !== "." && p !== "" && out.push(p);
+  const full = out.join("/");
+  // Docs that have a page on this site link there.
+  const local = { "docs/user/security-model.md": "security.html", "docs/user/cli.md": "cli.html", "docs/user/guide.md": "docs.html" }[full];
+  if (local) return local + (frag ? "#" + frag : "");
+  return `${REPO}/blob/main/${full}${frag ? "#" + frag : ""}`;
+}
+const inline = t => esc(t)
+  .replace(/`([^`]+)`/g, "<code>$1</code>")
+  .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+  .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s.,;:)]|$)/g, "$1<em>$2</em>")
+  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, txt, u) => `<a href="${href(u.replace(/&amp;/g, "&"))}">${txt}</a>`);
+function cell(raw) {
+  const t = raw.trim(), bare = t.replace(/\*\*/g, "");
+  if (bare === "blocked") return '<span class="st ok">blocked</span>';
+  if (bare === "open") return `<span class="st open${t !== bare ? " hard" : ""}">open</span>`;
+  return inline(t);
+}
+function table(rows) {
+  const split = r => r.trim().replace(/^\||\|$/g, "").split("|");
+  const [h, , ...b] = rows, head = split(h);
+  const wide = head.length >= 5;
+  const status = b.some(r => /\|\s*(\*\*)?(blocked|open)(\*\*)?\s*(?=\|)/.test(r));
+  return `${status ? '<p class="legend"><span><span class="st ok">blocked</span>the session tried and failed</span><span><span class="st open">open</span>allowed by this policy</span><span><span class="st open hard">open</span>open, and worth knowing</span></p>' : ""}
+    <div class="tbl${wide ? " wide" : ""}"><table><thead><tr>${head.map(c => `<th scope="col">${inline(c.trim())}</th>`).join("")}</tr></thead>
+    <tbody>${b.map(r => `<tr>${split(r).map(cell).map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+// Block-level markdown: paragraphs, ### headings, lists, tables, code fences.
+function blocks(md) {
+  const lines = md.split("\n"), out = [];
+  for (let i = 0; i < lines.length;) {
+    const l = lines[i];
+    if (!l.trim()) { i++; continue; }
+    if (l.startsWith("```")) {
+      const code = []; i++;
+      while (i < lines.length && !lines[i].startsWith("```")) code.push(lines[i++]);
+      i++;
+      out.push(`<pre><button class="copy" type="button">Copy</button><code>${esc(code.join("\n"))}</code></pre>`);
+    } else if (/^### /.test(l)) {
+      const t = l.slice(4).trim();
+      out.push(`<h3 id="${slugify(t)}">${inline(t)}</h3>`); i++;
+    } else if (/^\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
+      out.push(table(rows));
+    } else if (/^(\d+\.|[-*]) /.test(l)) {
+      const ordered = /^\d+\./.test(l), items = [];
+      while (i < lines.length && (/^(\d+\.|[-*]) /.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
+        if (/^\s{2,}\S/.test(lines[i])) items[items.length - 1] += " " + lines[i].trim();
+        else items.push(lines[i].replace(/^(\d+\.|[-*]) /, ""));
+        i++;
+      }
+      const tag = ordered ? "ol" : "ul";
+      out.push(`<${tag}>${items.map(x => `<li>${inline(x)}</li>`).join("")}</${tag}>`);
+    } else {
+      const para = [];
+      while (i < lines.length && lines[i].trim() && !/^(#|\||```|(\d+\.|[-*]) )/.test(lines[i])) para.push(lines[i++].trim());
+      out.push(`<p>${inline(para.join(" "))}</p>`);
+    }
+  }
+  return out.join("\n");
+}
+function render(md) {
+  const body = md.replace(/^# .*\n/, "");
+  const [intro, ...rest] = body.split(/^## /m);
+  const secs = rest.map(chunk => {
+    const nl = chunk.indexOf("\n"), title = chunk.slice(0, nl).trim();
+    return { title, id: slugify(title), md: chunk.slice(nl + 1) };
+  });
+  if (!secs.length) return;
+  document.getElementById("doc").innerHTML =
+    (intro.trim() ? `<article class="sec-art" style="--n:0" aria-label="Summary"><div class="summary prose">${blocks(intro)}</div></article>` : "") +
+    secs.map((s, n) => {
+      const m = s.title.match(/^(\d+)\.\s+(.*)$/);
+      const label = m ? `<span class="num">${m[1]}</span>${inline(m[2])}` : inline(s.title);
+      return `<article class="sec-art" id="${s.id}" style="--n:${Math.min(n + 1, 4)}" aria-labelledby="${s.id}-h">
+        <h2 id="${s.id}-h"><a href="#${s.id}">${label}</a></h2><div class="prose">${blocks(s.md)}</div></article>`;
+    }).join("");
+  document.getElementById("toc").innerHTML = secs.map(s => {
+    const m = s.title.match(/^(\d+)\.\s+(.*)$/);
+    return `<a href="#${s.id}" data-id="${s.id}"><span>${inline(m ? m[2] : s.title)}</span><small>${m ? m[1] : ""}</small></a>`;
+  }).join("");
+  watch();
+}
+document.getElementById("doc").addEventListener("click", e => {
+  const b = e.target.closest(".copy"); if (!b) return;
+  navigator.clipboard?.writeText(b.nextElementSibling.textContent).then(() => {
+    b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400);
+  });
+});
+let io;
+function watch() {
+  io && io.disconnect();
+  const links = [...document.querySelectorAll("#toc a")];
+  io = new IntersectionObserver(es => {
+    for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.dataset.id === e.target.id));
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  document.querySelectorAll(".sec-art[id]").forEach(el => io.observe(el));
+}
+render(document.getElementById("snapshot").textContent);
+const hash = location.hash;
+if (hash) document.querySelector(hash)?.scrollIntoView();
+fetch("https://raw.githubusercontent.com/BereketW/incog/main/docs/user/guide.md", { cache: "no-cache" })
+  .then(r => r.ok ? r.text() : Promise.reject(r.status))
+  .then(md => { render(md); if (hash) document.querySelector(hash)?.scrollIntoView(); })
+  .catch(() => {});
+}
+</script>
+</body>
+</html>
