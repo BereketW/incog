@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Compatibility · Incog docs</title>
+<meta name="description" content="Shells, terminals, distributions and programs that build their own sandbox.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath d='M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z'/%3E%3Cpath d='M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.dataset.theme=localStorage.getItem("incog-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z"/><path d="M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><span>INCOG.</span></a>
+  <nav class="tabs" aria-label="Sections"><a href="docs.html" class="on">Docs</a><a href="cli.html">Commands</a><a href="security.html">Security</a><a href="changelog.html">Changelog</a></nav>
+  <a class="gh" href="https://github.com/BereketW/incog" aria-label="Incog on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <a class="cta" href="./#start">INSTALL <span aria-hidden="true">↗</span></a>
+  <button class="menu" type="button" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div class="frame">
+<aside class="side" aria-label="Documentation">
+  <div class="ver"><span>Latest version</span><b>v0.1.10</b></div>
+  <button class="search" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>⌘K</kbd></button>
+  <nav class="nav"><details class="group" open><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Get started</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="install.html">Install</a><a href="docs.html">Guide</a></div></details><details class="group" open><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Reference</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="cli.html">Commands</a><a href="compatibility.html" aria-current="page">Compatibility</a><a href="troubleshooting.html">Troubleshooting</a></div></details><details class="group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></svg><span>Security</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="security.html">Security model</a><a href="threat-model.html">Threat model</a></div></details><details class="group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Project</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="changelog.html">Changelog</a></div></details></nav>
+  <div class="side-foot"><a href="https://github.com/BereketW/incog">GitHub</a><button class="theme" type="button" aria-label="Switch light or dark theme"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div>
+</aside>
+<main id="content">
+  <article class="doc">
+    <div class="head">
+      <div><h1>Compatibility</h1><p class="desc">Shells, terminals, distributions and programs that build their own sandbox.</p></div>
+      <div class="actions">
+        <button class="copy-md" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>COPY MD</span></button>
+        <a href="https://github.com/BereketW/incog/blob/main/docs/user/compatibility.md"><span>GITHUB</span><span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div class="prose">
+<p>What Incog does for each shell and where that has been checked. "Checked" means a session was started in a pseudo-terminal and the behaviour below observed; "expected" means the code path exists but has not been run on that combination.</p>
+<h2 id="shells"><a class="anchor" href="#shells" aria-hidden="true">#</a>Shells</h2>
+<div class="table"><table><thead><tr><th></th><th>bash</th><th>zsh</th><th>fish</th><th>dash, ksh, mksh</th><th>Nushell</th><th>other</th></tr></thead><tbody><tr><td>Incognito: no history written</td><td>checked (<code>HISTFILE=/dev/null</code>, <code>HISTSIZE=0</code>)</td><td>checked (<code>SAVEHIST=0</code>)</td><td>checked (<code>fish_history=&quot;&quot;</code>)</td><td>checked: dash keeps none; ksh, mksh: <code>HISTFILE=/dev/null</code></td><td>history stays in the temporary home, deleted with it (expected)</td><td>depends on the shell</td></tr><tr><td>Profile: history kept in the profile home</td><td>checked (<code>.bash_history</code>)</td><td>checked (<code>.zsh_history</code>)</td><td>checked (<code>~/.local/share/fish/fish_history</code>)</td><td>checked: ksh, mksh <code>.ksh_history</code>; dash keeps none</td><td><code>~/.config/nushell</code> (expected)</td><td>n/a</td></tr><tr><td>Profile rc template</td><td><code>.bashrc</code></td><td><code>.zshrc</code></td><td><code>config.fish</code></td><td>none (<code>$ENV</code> file below)</td><td><code>config.nu</code>, <code>env.nu</code></td><td>none; runs as given</td></tr><tr><td><code>import-shell-config</code> (copy host rc)</td><td>yes</td><td>yes, incl. Oh My Zsh / Powerlevel10k</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr><tr><td>Session indicator in the prompt</td><td>yes</td><td>yes</td><td>yes</td><td>checked on dash, ksh, mksh (<code>$ENV</code> → <code>~/.incog/prompt.sh</code>)</td><td>expected (<code>~/.incog/prompt.nu</code>)</td><td><code>INCOG_*</code> variables only</td></tr><tr><td><code>Ctrl+Alt+I</code> picker helper</td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>no</td><td>no</td></tr></tbody></table></div>
+<p><code>incog doctor</code> lists which of these shells are installed. Any other executable works with <code>--shell</code> or <code>incog run</code>; it gets the <code>INCOG_*</code> variables but no prompt badge. Nushell support has not been run yet: it was written against Nushell's documented config and prompt hooks.</p>
+<h2 id="distributions"><a class="anchor" href="#distributions" aria-hidden="true">#</a>Distributions</h2>
+<p>"Checked": sessions start under <code>private</code>, <code>standard</code>, <code>project</code> and <code>restricted</code>, and <code>incog doctor</code> reports no failures (containers have no systemd user session, so <code>[limits]</code> was not checked there).</p>
+<p>Release binaries are built on Ubuntu 22.04 (glibc 2.35, libseccomp linked statically) and need <code>bubblewrap</code> and unprivileged user namespaces.</p>
+<div class="table"><table><thead><tr><th></th><th>Package</th><th>Checked</th><th>Notes</th></tr></thead><tbody><tr><td>Ubuntu 22.04+, Debian 12+</td><td><code>.deb</code>, <code>install.sh</code></td><td>Ubuntu (host), Debian 12 (container)</td><td>Ubuntu 24.04+: use the distro <code>bubblewrap</code> (AppArmor allows it)</td></tr><tr><td>Fedora, RHEL 9 clones</td><td>RPM (<code>scripts/build-rpm.sh</code>), <code>install.sh</code></td><td>Fedora 41 (container)</td><td></td></tr><tr><td>Arch Linux</td><td>AUR <code>incog-bin</code>, <code>install.sh</code></td><td>Arch (container)</td><td></td></tr></tbody></table></div>
+<p>Landlock needs Linux 5.13+ (6.7+ for restricted network). <code>incog doctor</code> reports what the running kernel supports.</p>
+<h2 id="terminals"><a class="anchor" href="#terminals" aria-hidden="true">#</a>Terminals</h2>
+<p>Sessions run in any terminal. <code>--window</code> opens a new window with the Incog icon in kitty, WezTerm, foot and Alacritty, and falls back to GNOME Terminal, Konsole or <code>x-terminal-emulator</code> with the terminal's own icon.</p>
+<p>While an interactive session runs, its terminal shows it:</p>
+<div class="table"><table><thead><tr><th></th><th>Tab title</th><th>Prompt badge</th><th>Window styling</th></tr></thead><tbody><tr><td>kitty (remote control on)</td><td>yes</td><td>yes</td><td>logo watermark, coloured tab, tinted background</td></tr><tr><td>WezTerm, Ghostty, GNOME Terminal and other VTE terminals, Konsole, foot, Alacritty, xterm</td><td>yes</td><td>yes</td><td>tinted background (orange incognito, blue profile), put back when the session ends</td></tr><tr><td>Inside tmux or screen, Linux console</td><td>yes</td><td>yes</td><td>none</td></tr></tbody></table></div>
+<p>The tint asks the terminal for its background first (OSC 11), followed by a request every terminal answers, so terminals that do not report their background are left unchanged and no reply reaches the shell. Checked against a simulated terminal; expected in the terminals listed, which all document OSC 11 and OSC 111. <code>INCOG_NO_INDICATOR=1</code> turns all of it off.</p>
+<h2 id="runtime-requirements"><a class="anchor" href="#runtime-requirements" aria-hidden="true">#</a>Runtime requirements</h2>
+<div class="table"><table><thead><tr><th>Requirement</th><th>Notes</th></tr></thead><tbody><tr><td>OS</td><td>Linux (glibc); x86_64 and aarch64 release builds</td></tr><tr><td>Bubblewrap</td><td>Required, <code>bwrap</code> on <code>PATH</code></td></tr><tr><td>User namespaces</td><td>Required for unprivileged <code>bwrap</code>; check <code>incog doctor</code></td></tr><tr><td><code>incog-exec</code></td><td>Next to <code>incog</code> on <code>PATH</code>, or set <code>INCOG_EXEC</code></td></tr></tbody></table></div>
+<h2 id="optional-kernel-features"><a class="anchor" href="#optional-kernel-features" aria-hidden="true">#</a>Optional kernel features</h2>
+<div class="table"><table><thead><tr><th>Feature</th><th>Used when</th><th>If missing</th></tr></thead><tbody><tr><td>Landlock</td><td><code>restricted</code> policy (<code>landlock = &quot;required&quot;</code>)</td><td>Session rejected; best-effort custom policies warn</td></tr><tr><td>Landlock network (ABI 4, Linux 6.7+)</td><td><code>[network] mode = &quot;restricted&quot;</code> with <code>allow_tcp_ports</code> only</td><td>Session rejected (<code>allow_domains</code> does not need it)</td></tr><tr><td>seccomp</td><td><code>restricted</code> (<code>seccomp = &quot;required&quot;</code>)</td><td>Session rejected; best-effort custom policies warn</td></tr><tr><td>systemd user session</td><td><code>[limits]</code> processes, memory, CPU</td><td>Session rejected (<code>max_open_files</code> works without it)</td></tr></tbody></table></div>
+<h2 id="programs-that-build-their-own-sandbox"><a class="anchor" href="#programs-that-build-their-own-sandbox" aria-hidden="true">#</a>Programs that build their own sandbox</h2>
+<p>The hardened policies (<code>project</code>, <code>restricted</code>, <code>agent</code>, <code>agent-strict</code>) block new namespaces, so programs that create their own sandbox with user namespaces must run without it, as they must inside Docker. Incog's sandbox is in place around them.</p>
+<div class="table"><table><thead><tr><th>Program</th><th>Inside a hardened policy</th></tr></thead><tbody><tr><td>Chrome, Chromium, Electron apps</td><td>Start with <code>--no-sandbox</code> (checked: Chrome aborts without it, renders with it)</td></tr><tr><td>Playwright</td><td>Works as is: it launches Chromium without its sandbox by default</td></tr><tr><td>Puppeteer</td><td><code>puppeteer.launch({ args: [&#x27;--no-sandbox&#x27;] })</code></td></tr><tr><td><code>bwrap</code>, Flatpak, <code>podman</code>/rootless containers, <code>unshare</code></td><td>Not available; run them outside the session</td></tr><tr><td>Node (libuv) and other programs that try <code>io_uring</code> first</td><td>Work: libuv falls back to its thread pool when <code>io_uring</code> is refused (checked: npm install under <code>agent-strict</code>)</td></tr></tbody></table></div>
+<h2 id="not-supported"><a class="anchor" href="#not-supported" aria-hidden="true">#</a>Not supported</h2>
+<ul><li>macOS and Windows (no Bubblewrap).</li><li>Running <code>incog-exec</code> by hand for daily use.</li><li><code>sudo incog</code> (breaks <code>PATH</code> and helpers).</li></ul>
+<h2 id="performance"><a class="anchor" href="#performance" aria-hidden="true">#</a>Performance</h2>
+<p>Measured with <code>scripts/bench.sh</code> (release build, 13th Gen Intel(R) Core(TM) i7-13700H, 20 threads, Linux 7.0.0-43-generic, 2026-12-02). NFR-001 asks for a basic session to start within 500 ms.</p>
+<div class="table"><table><thead><tr><th>Measurement</th><th>Result</th></tr></thead><tbody><tr><td><code>incog run -- true</code>, start to exit incl. cleanup: <code>private</code></td><td>median 73 ms, p90 86 ms</td></tr><tr><td>same, <code>project</code></td><td>median 84 ms, p90 100 ms</td></tr><tr><td>same, <code>restricted</code> (Landlock + seccomp)</td><td>median 89 ms, p90 105 ms</td></tr><tr><td>bare <code>bwrap … true</code> for comparison</td><td>median 45 ms</td></tr><tr><td>removing a temporary home with 2000 files</td><td>median 65 ms</td></tr><tr><td>memory of one session's <code>incog</code> supervisor</td><td>about 8.5 MB RSS</td></tr><tr><td>12 concurrent sessions</td><td>all start; each supervisor about 8.5 MB</td></tr></tbody></table></div>
+<p>Shell start-up (<code>.zshrc</code>, Oh My Zsh) comes on top and is not Incog's.</p>
+    </div>
+    <nav class="pager" aria-label="Pages"><a class="prev" href="cli.html"><small>Previous</small><span>Commands</span></a><a class="next" href="troubleshooting.html"><small>Next</small><span>Troubleshooting</span></a></nav>
+    <p class="edit"><a href="https://github.com/BereketW/incog/edit/main/docs/user/compatibility.md">Edit this page on GitHub</a></p>
+  </article>
+  <aside class="outline" aria-label="On this page">
+    <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>On this page</p>
+    <nav><a href="#shells" data-id="shells" class="l2">Shells</a><a href="#distributions" data-id="distributions" class="l2">Distributions</a><a href="#terminals" data-id="terminals" class="l2">Terminals</a><a href="#runtime-requirements" data-id="runtime-requirements" class="l2">Runtime requirements</a><a href="#optional-kernel-features" data-id="optional-kernel-features" class="l2">Optional kernel features</a><a href="#programs-that-build-their-own-sandbox" data-id="programs-that-build-their-own-sandbox" class="l2">Programs that build their own sandbox</a><a href="#not-supported" data-id="not-supported" class="l2">Not supported</a><a href="#performance" data-id="performance" class="l2">Performance</a></nav>
+  </aside>
+</main>
+</div>
+<dialog class="finder" aria-label="Search the docs"><form method="dialog"><div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search commands, options and topics" autocomplete="off" spellcheck="false"><kbd>ESC</kbd></div><ul class="results" role="listbox"></ul></form></dialog>
+<script type="text/plain" id="md"># Compatibility
+
+What Incog does for each shell and where that has been checked. &quot;Checked&quot; means a session was started in a pseudo-terminal and the behaviour below observed; &quot;expected&quot; means the code path exists but has not been run on that combination.
+
+## Shells
+
+| | bash | zsh | fish | dash, ksh, mksh | Nushell | other |
+|---|---|---|---|---|---|---|
+| Incognito: no history written | checked (`HISTFILE=/dev/null`, `HISTSIZE=0`) | checked (`SAVEHIST=0`) | checked (`fish_history=&quot;&quot;`) | checked: dash keeps none; ksh, mksh: `HISTFILE=/dev/null` | history stays in the temporary home, deleted with it (expected) | depends on the shell |
+| Profile: history kept in the profile home | checked (`.bash_history`) | checked (`.zsh_history`) | checked (`~/.local/share/fish/fish_history`) | checked: ksh, mksh `.ksh_history`; dash keeps none | `~/.config/nushell` (expected) | n/a |
+| Profile rc template | `.bashrc` | `.zshrc` | `config.fish` | none (`$ENV` file below) | `config.nu`, `env.nu` | none; runs as given |
+| `import-shell-config` (copy host rc) | yes | yes, incl. Oh My Zsh / Powerlevel10k | yes | no | no | no |
+| Session indicator in the prompt | yes | yes | yes | checked on dash, ksh, mksh (`$ENV` → `~/.incog/prompt.sh`) | expected (`~/.incog/prompt.nu`) | `INCOG_*` variables only |
+| `Ctrl+Alt+I` picker helper | yes | yes | yes | no | no | no |
+
+`incog doctor` lists which of these shells are installed. Any other executable works with `--shell` or `incog run`; it gets the `INCOG_*` variables but no prompt badge. Nushell support has not been run yet: it was written against Nushell&#x27;s documented config and prompt hooks.
+
+## Distributions
+
+&quot;Checked&quot;: sessions start under `private`, `standard`, `project` and `restricted`, and `incog doctor` reports no failures (containers have no systemd user session, so `[limits]` was not checked there).
+
+Release binaries are built on Ubuntu 22.04 (glibc 2.35, libseccomp linked statically) and need `bubblewrap` and unprivileged user namespaces.
+
+| | Package | Checked | Notes |
+|---|---|---|---|
+| Ubuntu 22.04+, Debian 12+ | `.deb`, `install.sh` | Ubuntu (host), Debian 12 (container) | Ubuntu 24.04+: use the distro `bubblewrap` (AppArmor allows it) |
+| Fedora, RHEL 9 clones | RPM (`scripts/build-rpm.sh`), `install.sh` | Fedora 41 (container) | |
+| Arch Linux | AUR `incog-bin`, `install.sh` | Arch (container) | |
+
+Landlock needs Linux 5.13+ (6.7+ for restricted network). `incog doctor` reports what the running kernel supports.
+
+## Terminals
+
+Sessions run in any terminal. `--window` opens a new window with the Incog icon in kitty, WezTerm, foot and Alacritty, and falls back to GNOME Terminal, Konsole or `x-terminal-emulator` with the terminal&#x27;s own icon.
+
+While an interactive session runs, its terminal shows it:
+
+| | Tab title | Prompt badge | Window styling |
+|---|---|---|---|
+| kitty (remote control on) | yes | yes | logo watermark, coloured tab, tinted background |
+| WezTerm, Ghostty, GNOME Terminal and other VTE terminals, Konsole, foot, Alacritty, xterm | yes | yes | tinted background (orange incognito, blue profile), put back when the session ends |
+| Inside tmux or screen, Linux console | yes | yes | none |
+
+The tint asks the terminal for its background first (OSC 11), followed by a request every terminal answers, so terminals that do not report their background are left unchanged and no reply reaches the shell. Checked against a simulated terminal; expected in the terminals listed, which all document OSC 11 and OSC 111. `INCOG_NO_INDICATOR=1` turns all of it off.
+
+## Runtime requirements
+
+| Requirement | Notes |
+|---|---|
+| OS | Linux (glibc); x86_64 and aarch64 release builds |
+| Bubblewrap | Required, `bwrap` on `PATH` |
+| User namespaces | Required for unprivileged `bwrap`; check `incog doctor` |
+| `incog-exec` | Next to `incog` on `PATH`, or set `INCOG_EXEC` |
+
+## Optional kernel features
+
+| Feature | Used when | If missing |
+|---|---|---|
+| Landlock | `restricted` policy (`landlock = &quot;required&quot;`) | Session rejected; best-effort custom policies warn |
+| Landlock network (ABI 4, Linux 6.7+) | `[network] mode = &quot;restricted&quot;` with `allow_tcp_ports` only | Session rejected (`allow_domains` does not need it) |
+| seccomp | `restricted` (`seccomp = &quot;required&quot;`) | Session rejected; best-effort custom policies warn |
+| systemd user session | `[limits]` processes, memory, CPU | Session rejected (`max_open_files` works without it) |
+
+## Programs that build their own sandbox
+
+The hardened policies (`project`, `restricted`, `agent`, `agent-strict`) block new namespaces, so programs that create their own sandbox with user namespaces must run without it, as they must inside Docker. Incog&#x27;s sandbox is in place around them.
+
+| Program | Inside a hardened policy |
+|---|---|
+| Chrome, Chromium, Electron apps | Start with `--no-sandbox` (checked: Chrome aborts without it, renders with it) |
+| Playwright | Works as is: it launches Chromium without its sandbox by default |
+| Puppeteer | `puppeteer.launch({ args: [&#x27;--no-sandbox&#x27;] })` |
+| `bwrap`, Flatpak, `podman`/rootless containers, `unshare` | Not available; run them outside the session |
+| Node (libuv) and other programs that try `io_uring` first | Work: libuv falls back to its thread pool when `io_uring` is refused (checked: npm install under `agent-strict`) |
+
+## Not supported
+
+- macOS and Windows (no Bubblewrap).
+- Running `incog-exec` by hand for daily use.
+- `sudo incog` (breaks `PATH` and helpers).
+
+## Performance
+
+Measured with `scripts/bench.sh` (release build, 13th Gen Intel(R) Core(TM) i7-13700H, 20 threads, Linux 7.0.0-43-generic, 2026-12-02). NFR-001 asks for a basic session to start within 500 ms.
+
+| Measurement | Result |
+|---|---|
+| `incog run -- true`, start to exit incl. cleanup: `private` | median 73 ms, p90 86 ms |
+| same, `project` | median 84 ms, p90 100 ms |
+| same, `restricted` (Landlock + seccomp) | median 89 ms, p90 105 ms |
+| bare `bwrap … true` for comparison | median 45 ms |
+| removing a temporary home with 2000 files | median 65 ms |
+| memory of one session&#x27;s `incog` supervisor | about 8.5 MB RSS |
+| 12 concurrent sessions | all start; each supervisor about 8.5 MB |
+
+Shell start-up (`.zshrc`, Oh My Zsh) comes on top and is not Incog&#x27;s.
+</script>
+<script>window.INCOG_INDEX=[{"t":"Install","u":"install.html","s":"Packages, the install script, and building from source.","g":"Page"},{"t":"System packages","u":"install.html#system-packages","s":"Install","g":"Install"},{"t":"Prebuilt release (recommended)","u":"install.html#prebuilt-release-recommended","s":"Install","g":"Install"},{"t":"Build from source","u":"install.html#build-from-source","s":"Install","g":"Install"},{"t":"cargo install","u":"install.html#cargo-install","s":"Install","g":"Install"},{"t":"Configuration layout","u":"install.html#configuration-layout","s":"Install","g":"Install"},{"t":"Debian package (from source tree)","u":"install.html#debian-package-from-source-tree","s":"Install","g":"Install"},{"t":"Verify","u":"install.html#verify","s":"Install","g":"Install"},{"t":"Guide","u":"docs.html","s":"Sessions, profiles, policies, shells, secrets and integrations: how they work and the comm","g":"Page"},{"t":"Concepts","u":"docs.html#concepts","s":"Guide","g":"Guide"},{"t":"Everyday commands","u":"docs.html#everyday-commands","s":"Guide","g":"Guide"},{"t":"Shell integration","u":"docs.html#shell-integration","s":"Guide","g":"Guide"},{"t":"Claude / Codex in profiles","u":"docs.html#claude--codex-in-profiles","s":"Guide","g":"Guide"},{"t":"npm, pnpm and Docker in profiles","u":"docs.html#npm-pnpm-and-docker-in-profiles","s":"Guide","g":"Guide"},{"t":"Knowing where you are, and switching","u":"docs.html#knowing-where-you-are-and-switching","s":"Guide","g":"Guide"},{"t":"Git signing and tool configs in profiles","u":"docs.html#git-signing-and-tool-configs-in-profiles","s":"Guide","g":"Guide"},{"t":"SSH agent in profiles","u":"docs.html#ssh-agent-in-profiles","s":"Guide","g":"Guide"},{"t":"gpg-agent in profiles","u":"docs.html#gpg-agent-in-profiles","s":"Guide","g":"Guide"},{"t":"Policies","u":"docs.html#policies","s":"Guide","g":"Guide"},{"t":"Configuration","u":"docs.html#configuration","s":"Guide","g":"Guide"},{"t":"Secrets from a password manager","u":"docs.html#secrets-from-a-password-manager","s":"Guide","g":"Guide"},{"t":"Diagnostics","u":"docs.html#diagnostics","s":"Guide","g":"Guide"},{"t":"Recovery","u":"docs.html#recovery","s":"Guide","g":"Guide"},{"t":"Limitations (see also security-model.md and threat-model.md)","u":"docs.html#limitations-see-also-security-modelmd-and-threat-modelmd","s":"Guide","g":"Guide"},{"t":"Commands","u":"cli.html","s":"Every command and option, as printed by `--help`. Also installed as man pages: `man incog`","g":"Page"},{"t":"incog","u":"cli.html#incog","s":"Commands","g":"Commands"},{"t":"run","u":"cli.html#incog-run","s":"Commands","g":"Commands"},{"t":"sessions","u":"cli.html#incog-sessions","s":"Commands","g":"Commands"},{"t":"inspect","u":"cli.html#incog-inspect","s":"Commands","g":"Commands"},{"t":"close","u":"cli.html#incog-close","s":"Commands","g":"Commands"},{"t":"recover","u":"cli.html#incog-recover","s":"Commands","g":"Commands"},{"t":"doctor","u":"cli.html#incog-doctor","s":"Commands","g":"Commands"},{"t":"pick","u":"cli.html#incog-pick","s":"Commands","g":"Commands"},{"t":"tray","u":"cli.html#incog-tray","s":"Commands","g":"Commands"},{"t":"desktop","u":"cli.html#incog-desktop","s":"Commands","g":"Commands"},{"t":"completion","u":"cli.html#incog-completion","s":"Commands","g":"Commands"},{"t":"version","u":"cli.html#incog-version","s":"Commands","g":"Commands"},{"t":"profile create","u":"cli.html#incog-profile-create","s":"Commands","g":"Commands"},{"t":"profile list","u":"cli.html#incog-profile-list","s":"Commands","g":"Commands"},{"t":"profile show","u":"cli.html#incog-profile-show","s":"Commands","g":"Commands"},{"t":"profile edit","u":"cli.html#incog-profile-edit","s":"Commands","g":"Commands"},{"t":"profile env","u":"cli.html#incog-profile-env","s":"Commands","g":"Commands"},{"t":"profile update","u":"cli.html#incog-profile-update","s":"Commands","g":"Commands"},{"t":"profile delete","u":"cli.html#incog-profile-delete","s":"Commands","g":"Commands"},{"t":"profile import-shell-config","u":"cli.html#incog-profile-import-shell-config","s":"Commands","g":"Commands"},{"t":"profile credential","u":"cli.html#incog-profile-credential","s":"Commands","g":"Commands"},{"t":"profile tool","u":"cli.html#incog-profile-tool","s":"Commands","g":"Commands"},{"t":"profile tool add","u":"cli.html#incog-profile-tool-add","s":"Commands","g":"Commands"},{"t":"profile tool remove","u":"cli.html#incog-profile-tool-remove","s":"Commands","g":"Commands"},{"t":"profile tool list","u":"cli.html#incog-profile-tool-list","s":"Commands","g":"Commands"},{"t":"profile credential add","u":"cli.html#incog-profile-credential-add","s":"Commands","g":"Commands"},{"t":"profile credential remove","u":"cli.html#incog-profile-credential-remove","s":"Commands","g":"Commands"},{"t":"profile credential list","u":"cli.html#incog-profile-credential-list","s":"Commands","g":"Commands"},{"t":"policy list","u":"cli.html#incog-policy-list","s":"Commands","g":"Commands"},{"t":"policy show","u":"cli.html#incog-policy-show","s":"Commands","g":"Commands"},{"t":"policy validate","u":"cli.html#incog-policy-validate","s":"Commands","g":"Commands"},{"t":"policy inspect","u":"cli.html#incog-policy-inspect","s":"Commands","g":"Commands"},{"t":"integrations","u":"cli.html#incog-integrations","s":"Commands","g":"Commands"},{"t":"integrations list","u":"cli.html#incog-integrations-list","s":"Commands","g":"Commands"},{"t":"integrations profile","u":"cli.html#incog-integrations-profile","s":"Commands","g":"Commands"},{"t":"integrations inspect","u":"cli.html#incog-integrations-inspect","s":"Commands","g":"Commands"},{"t":"integrations import","u":"cli.html#incog-integrations-import","s":"Commands","g":"Commands"},{"t":"Compatibility","u":"compatibility.html","s":"Shells, terminals, distributions and programs that build their own sandbox.","g":"Page"},{"t":"Shells","u":"compatibility.html#shells","s":"Compatibility","g":"Compatibility"},{"t":"Distributions","u":"compatibility.html#distributions","s":"Compatibility","g":"Compatibility"},{"t":"Terminals","u":"compatibility.html#terminals","s":"Compatibility","g":"Compatibility"},{"t":"Runtime requirements","u":"compatibility.html#runtime-requirements","s":"Compatibility","g":"Compatibility"},{"t":"Optional kernel features","u":"compatibility.html#optional-kernel-features","s":"Compatibility","g":"Compatibility"},{"t":"Programs that build their own sandbox","u":"compatibility.html#programs-that-build-their-own-sandbox","s":"Compatibility","g":"Compatibility"},{"t":"Not supported","u":"compatibility.html#not-supported","s":"Compatibility","g":"Compatibility"},{"t":"Performance","u":"compatibility.html#performance","s":"Compatibility","g":"Compatibility"},{"t":"Troubleshooting","u":"troubleshooting.html","s":"Common errors and what to do about them.","g":"Page"},{"t":"A session will not start","u":"troubleshooting.html#a-session-will-not-start","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Inside a session","u":"troubleshooting.html#inside-a-session","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Leftovers and cleanup","u":"troubleshooting.html#leftovers-and-cleanup","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Desktop","u":"troubleshooting.html#desktop","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Reporting a problem","u":"troubleshooting.html#reporting-a-problem","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Security model","u":"security.html","s":"What a session can and cannot reach, per policy, what survives it, and what happens on a c","g":"Page"},{"t":"1. What is isolated","u":"security.html#1-what-is-isolated","s":"Security model","g":"Security model"},{"t":"What each policy enforces","u":"security.html#what-each-policy-enforces","s":"Security model","g":"Security model"},{"t":"2. What can still reach the host","u":"security.html#2-what-can-still-reach-the-host","s":"Security model","g":"Security model"},{"t":"3. What survives after exit","u":"security.html#3-what-survives-after-exit","s":"Security model","g":"Security model"},{"t":"4. What happens when a session crashes","u":"security.html#4-what-happens-when-a-session-crashes","s":"Security model","g":"Security model"},{"t":"5. Choosing a policy for untrusted code","u":"security.html#5-choosing-a-policy-for-untrusted-code","s":"Security model","g":"Security model"},{"t":"Check it yourself","u":"security.html#check-it-yourself","s":"Security model","g":"Security model"},{"t":"Threat model","u":"threat-model.html","s":"What Incog defends against, and what it does not.","g":"Page"},{"t":"What Incog defends against","u":"threat-model.html#what-incog-defends-against","s":"Threat model","g":"Threat model"},{"t":"What it does not defend against","u":"threat-model.html#what-it-does-not-defend-against","s":"Threat model","g":"Threat model"},{"t":"Trust boundaries","u":"threat-model.html#trust-boundaries","s":"Threat model","g":"Threat model"},{"t":"Assumptions","u":"threat-model.html#assumptions","s":"Threat model","g":"Threat model"},{"t":"Changelog","u":"changelog.html","s":"Every release, newest first.","g":"Page"},{"t":"v0.1.10","u":"changelog.html#v0.1.10","s":"Changelog","g":"Changelog"},{"t":"v0.1.9","u":"changelog.html#v0.1.9","s":"Changelog","g":"Changelog"},{"t":"v0.1.8","u":"changelog.html#v0.1.8","s":"Changelog","g":"Changelog"},{"t":"v0.1.7","u":"changelog.html#v0.1.7","s":"Changelog","g":"Changelog"},{"t":"v0.1.6","u":"changelog.html#v0.1.6","s":"Changelog","g":"Changelog"},{"t":"v0.1.5","u":"changelog.html#v0.1.5","s":"Changelog","g":"Changelog"},{"t":"v0.1.4","u":"changelog.html#v0.1.4","s":"Changelog","g":"Changelog"},{"t":"v0.1.3","u":"changelog.html#v0.1.3","s":"Changelog","g":"Changelog"},{"t":"v0.1.0","u":"changelog.html#v0.1.0","s":"Changelog","g":"Changelog"}]</script>
+<script src="docs.js" defer></script>
+</body>
+</html>

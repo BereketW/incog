@@ -3,171 +3,252 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Command reference · Incog</title>
-<meta name="description" content="What an Incog session can and cannot reach, per policy: files, keys, sockets, processes, kernel, network. What survives a session, what happens on a crash, and an audit you can run yourself.">
-<meta name="theme-color" content="#f4f4f2">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath%20d=%27M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.950,7.950,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Zm-76,24a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z%27/%3E%3C/g%3E%3C/svg%3E">
+<title>Commands · Incog docs</title>
+<meta name="description" content="Every command and option, as printed by `--help`. Also installed as man pages: `man incog`, `man incog-run`, `man incog-profile-create` and so on.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath d='M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z'/%3E%3Cpath d='M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- taste-skill-ignore: JetBrains Mono is only for literal code; Schibsted Grotesk is the page face --><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-:root{
-  --bg:#f4f4f2; --surface:#eaeae7; --paper:#fff; --ink:#141416; --soft:#55585e; --blue:#2f7cf6; --hot:#ff8700;
-  --k-sec:#b3261e; --k-fix:#9a5b00; --k-add:#16763a; --k-chg:#1d5fc9;
-  --sans:"Schibsted Grotesk",system-ui,sans-serif;
-  --mono:"JetBrains Mono" /* taste-skill-ignore: code only */,ui-monospace,monospace;
-  --m:clamp(20px,3.2vw,48px); --ease:cubic-bezier(.2,.7,.1,1);
-  --side:clamp(320px,30vw,440px);
-}
-*,*::before,*::after{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:24px}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-body{margin:0;background:var(--paper);color:var(--ink);font:400 1.0625rem/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-a{color:inherit}
-svg{display:block}
-button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:4px}
-::selection{background:var(--hot);color:#1a1205}
-code{font-family:var(--mono);font-size:.84em;background:var(--bg);padding:.08em .4em;border-radius:5px;overflow-wrap:anywhere}
-
-/* left: fixed panel */
-.side{position:fixed;inset:0 auto 0 0;width:var(--side);background:var(--bg);padding:28px var(--m) 28px;display:flex;flex-direction:column}
-/* the logo, top left */
-.side-brand{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;height:40px;padding:0 12px 0 6px;margin-left:-6px;border-radius:12px;font-weight:600;font-size:16px;letter-spacing:-.01em;text-decoration:none;transition:background-color .2s}
-.side-brand:hover{background:var(--surface)}
-.side-brand .mark{width:28px;height:28px;border-radius:8px;background:var(--hot);display:grid;place-items:center}
-.side-brand .mark svg{width:19px;height:19px;fill:#1a1205}
-.side-main{margin-top:auto;margin-bottom:auto;padding-block:40px}
-h1{font-size:clamp(2.25rem,1.6rem + 1.6vw,3.25rem);line-height:1.02;letter-spacing:-.04em;font-weight:600;margin:0}
-.lede{margin:16px 0 0;color:var(--soft);max-width:32ch}
-.facts{margin:32px 0 0;display:grid;gap:2px}
-.facts div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;font-size:.9375rem}
-.facts dt{color:var(--soft)}
-.facts dd{margin:0;font-weight:500}
-.side-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.pill{display:inline-flex;align-items:center;gap:8px;font-size:.875rem;font-weight:500;text-decoration:none;padding:.55em 1em;border-radius:999px;background:var(--paper);transition:background-color .2s,color .2s}
-.pill:hover{background:var(--ink);color:#fff}
-.pill svg{width:16px;height:16px;fill:currentColor}
-.toc{margin-top:28px;display:grid;gap:2px}
-.toc a{display:flex;justify-content:space-between;gap:12px;text-decoration:none;font-size:.9375rem;padding:6px 10px;margin-inline:-10px;border-radius:8px;color:var(--soft);transition:background-color .15s,color .15s}
-.toc a:hover{background:var(--paper);color:var(--ink)}
-.toc a.on{color:var(--ink);font-weight:600;background:var(--paper)}
-.toc small{font-size:.8125rem}
-.side-foot{display:flex;justify-content:space-between;gap:12px;font-size:.875rem;color:var(--soft)}
-.side-foot a{color:var(--soft);text-decoration:none}
-.side-foot a:hover{color:var(--ink)}
-
-/* right: the releases */
-main{margin-left:var(--side);padding:28px var(--m) 120px;max-width:calc(var(--side) + 900px)}
-.rel{padding-block:56px 64px}
-.rel+.rel{border-top:10px solid var(--bg)}
-.rel-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 16px;margin-bottom:24px}
-.rel h2{margin:0;font-size:clamp(2rem,1.5rem + 1.4vw,2.75rem);font-weight:600;letter-spacing:-.04em;line-height:1}
-.rel h2 a{text-decoration:none}
-.rel h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.date{color:var(--soft);font-size:.9375rem}
-.tag{font-size:.8125rem;font-weight:600;padding:.2em .7em;border-radius:999px;background:var(--ink);color:#fff}
-.tag.next{background:var(--bg);color:var(--soft)}
-.note{margin:0 0 20px;color:var(--soft);max-width:68ch}
-.alert{background:#fbeceb;border-radius:14px;padding:18px 22px;margin:0 0 28px;max-width:76ch}
-.alert h3{margin:0 0 8px;font-size:1rem;color:var(--k-sec)}
-.body{position:relative;max-width:76ch}
-.body h3{display:flex;align-items:center;gap:10px;font-size:1.125rem;font-weight:600;margin:28px 0 8px;letter-spacing:-.01em}
-.body h3 i{width:9px;height:9px;border-radius:50%}
-ul.items{list-style:none;margin:0;padding:0}
-.items li{position:relative;padding:5px 0 5px 22px}
-.items li::before{content:"–";position:absolute;left:2px;color:var(--soft)}
-.clip{/* taste-skill-ignore: fade-out mask on a collapsed release, not a colour fill */max-height:520px;overflow:hidden;-webkit-mask-image:linear-gradient(#000 70%,transparent);mask-image:linear-gradient(#000 70%,transparent)}
-.more{display:inline-flex;align-items:center;gap:8px;margin-top:18px;border:0;background:var(--bg);border-radius:999px;padding:.6em 1.15em;font-size:.875rem;font-weight:500;transition:background-color .2s}
-.more:hover{background:var(--ink);color:#fff}
-.more svg{width:14px;height:14px;fill:currentColor;transition:transform .25s var(--ease)}
-.more[aria-expanded=true] svg{transform:rotate(180deg)}
-.foot-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
-.rel .pill{background:var(--bg)}
-.rel{animation:rise .6s var(--ease) both;animation-delay:calc(var(--n,0)*70ms)}
-@keyframes rise{from{opacity:0;transform:translateY(14px)}}
-@media (prefers-reduced-motion:reduce){.rel{animation:none}}
-
-@media (max-width:900px){
-  main{padding-top:0}
-  .side{position:static;width:auto;padding-bottom:36px}
-  .side-main{padding-block:48px 0}
-  .toc,.side-foot{display:none}
-  main{margin-left:0}
-}
-
-/* security page: long-form sections */
-.sec-art{padding-block:56px 64px;animation:rise .6s var(--ease) both;animation-delay:calc(var(--n,0)*70ms)}
-.sec-art+.sec-art{border-top:10px solid var(--bg)}
-@media (prefers-reduced-motion:reduce){.sec-art{animation:none}}
-.sec-art h2{margin:0 0 20px;font-size:clamp(1.9rem,1.4rem + 1.3vw,2.6rem);font-weight:600;letter-spacing:-.04em;line-height:1.05}
-.sec-art h2 a{text-decoration:none}
-.sec-art h2 a:hover{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:6px}
-.sec-art h2 .num{color:var(--soft);font-weight:500;margin-right:.35em}
-.prose>p,.prose>ul,.prose>ol,.prose>h3,.prose>pre,.prose>.legend,.prose>.tbl:not(.wide){max-width:76ch}
-.prose h3{font-size:1.125rem;font-weight:600;margin:32px 0 8px;letter-spacing:-.01em}
-.prose p{margin:0 0 14px}
-.prose ul,.prose ol{margin:0 0 16px;padding-left:1.4em}
-.prose li{padding:3px 0}
-.prose li::marker{color:var(--soft)}
-.prose ol>li::marker{font-weight:600;color:var(--ink)}
-.prose a{text-decoration-thickness:1px;text-underline-offset:3px}
-.prose pre{background:var(--ink);color:#ececea;border-radius:14px;padding:18px 20px;overflow-x:auto;margin:0 0 18px;position:relative}
-.prose pre code{background:none;padding:0;color:inherit;font-size:.86rem;line-height:1.7;overflow-wrap:normal}
-.copy{position:absolute;top:10px;right:10px;border:0;border-radius:999px;background:#2a2a2e;color:#ececea;font-size:.75rem;font-weight:500;padding:.4em .9em;transition:background-color .2s}
-.copy:hover{background:var(--hot);color:#1a1205}
-.summary{background:var(--bg);border-radius:14px;padding:20px 24px;margin:0 0 8px;max-width:76ch}
-.summary p{margin:0 0 10px}.summary p:last-child{margin:0}
-.tbl{overflow-x:auto;margin:8px 0 22px;border-radius:14px;background:var(--bg);padding:4px}
-.tbl table{border-collapse:separate;border-spacing:0;width:100%;font-size:.9375rem}
-.tbl th,.tbl td{text-align:left;vertical-align:top;padding:10px 14px}
-.tbl thead th{font-size:.8125rem;font-weight:600;color:var(--soft);white-space:nowrap}
-.tbl tbody tr{background:var(--paper)}
-.tbl tbody tr:first-child td:first-child{border-top-left-radius:10px}.tbl tbody tr:first-child td:last-child{border-top-right-radius:10px}
-.tbl tbody tr:last-child td:first-child{border-bottom-left-radius:10px}.tbl tbody tr:last-child td:last-child{border-bottom-right-radius:10px}
-.tbl tbody tr+tr td{border-top:1px solid var(--bg)}
-.tbl.wide{max-width:980px}
-.tbl.wide table{min-width:760px}
-.tbl.wide td:first-child{min-width:220px}
-.tbl.wide td:not(:first-child),.tbl.wide th:not(:first-child){text-align:center}
-.st{display:inline-block;font-size:.8125rem;font-weight:600;padding:.15em .7em;border-radius:999px;white-space:nowrap}
-.st.ok{background:#e4f2e8;color:var(--k-add)}
-.st.open{background:#fdf0dc;color:var(--k-fix)}
-.st.open.hard{background:var(--hot);color:#1a1205}
-.legend{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:.875rem;color:var(--soft);margin:0 0 6px}
-.legend span{display:inline-flex;align-items:center;gap:8px}
-.toc{max-height:44vh;overflow-y:auto;scrollbar-width:thin;padding-right:6px}
-.prose pre{white-space:pre;overflow-x:auto}
-</style>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="docs.css">
+<script>document.documentElement.dataset.theme=localStorage.getItem("incog-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 </head>
 <body>
-<aside class="side">
-  <a class="side-brand" href="./" aria-label="Incog home"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path class="hat" d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z"/><path class="specs" d="M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><span>Incog</span></a>
-  <div class="side-main">
-    <h1>Every command, every option</h1>
-    <p class="lede">The full <code>--help</code> of each Incog command, generated from the binary. The same pages are installed as <code>man incog</code> and <code>man incog-&lt;command&gt;</code>.</p>
-    <dl class="facts">
-      <div><dt>Commands</dt><dd>37</dd></div>
-      <div><dt>Man pages</dt><dd>man incog</dd></div>
-      <div><dt>Version</dt><dd>v0.1.10</dd></div>
-    </dl>
-    <div class="side-links">
-      <a class="pill" href="docs.html">Guide</a>
-      <a class="pill" href="https://github.com/BereketW/incog/blob/main/docs/user/cli.md">cli.md</a>
-      <a class="pill" href="security.html">Security model</a>
-    </div>
-    <nav class="toc" id="toc" aria-label="Sections"></nav>
-  </div>
-  <div class="side-foot"><span>Apache-2.0 or MIT</span><a href="./">← Back to Incog</a></div>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><span class="mark"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z"/><path d="M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z"/></svg></span><span>INCOG.</span></a>
+  <nav class="tabs" aria-label="Sections"><a href="docs.html">Docs</a><a href="cli.html" class="on">Commands</a><a href="security.html">Security</a><a href="changelog.html">Changelog</a></nav>
+  <a class="gh" href="https://github.com/BereketW/incog" aria-label="Incog on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
+  <a class="cta" href="./#start">INSTALL <span aria-hidden="true">↗</span></a>
+  <button class="menu" type="button" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+<div class="frame">
+<aside class="side" aria-label="Documentation">
+  <div class="ver"><span>Latest version</span><b>v0.1.10</b></div>
+  <button class="search" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Search</span><kbd>⌘K</kbd></button>
+  <nav class="nav"><details class="group" open><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg><span>Get started</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="install.html">Install</a><a href="docs.html">Guide</a></div></details><details class="group" open><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Reference</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="cli.html" aria-current="page">Commands</a><a href="compatibility.html">Compatibility</a><a href="troubleshooting.html">Troubleshooting</a></div></details><details class="group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v6c0 4.5 3 7.5 7 9 4-1.5 7-4.5 7-9V6z"/></svg><span>Security</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="security.html">Security model</a><a href="threat-model.html">Threat model</a></div></details><details class="group"><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8v4l3 2"/><circle cx="12" cy="12" r="9"/></svg><span>Project</span><svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary><div class="links"><a href="changelog.html">Changelog</a></div></details></nav>
+  <div class="side-foot"><a href="https://github.com/BereketW/incog">GitHub</a><button class="theme" type="button" aria-label="Switch light or dark theme"><svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg></button></div>
 </aside>
-
-<main>
-  <div id="doc">
-    <noscript><p class="note">Read the <a href="https://github.com/BereketW/incog/blob/main/docs/user/cli.md">command reference on GitHub</a>.</p></noscript>
-  </div>
+<main id="content">
+  <article class="doc">
+    <div class="head">
+      <div><h1>Commands</h1><p class="desc">Every command and option, as printed by <code>--help</code>. Also installed as man pages: <code>man incog</code>, <code>man incog-run</code>, <code>man incog-profile-create</code> and so on.</p></div>
+      <div class="actions">
+        <button class="copy-md" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>COPY MD</span></button>
+        <a href="https://github.com/BereketW/incog/blob/main/docs/user/cli.md"><span>GITHUB</span><span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+    <div class="prose">
+<section class="command"><h2 id="incog"><a class="anchor" href="#incog" aria-hidden="true">#</a><code>incog</code></h2><p class="about">Terminal session isolation and privacy</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog [OPTIONS] [COMMAND]</code></pre></figure>
+<h3 class="sub">Commands</h3>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-sessions">sessions</a></code></td><td>List sessions (default: active only)</td></tr><tr><td><code><a href="#incog-close">close</a></code></td><td>Close a session by id, id prefix or name (or all running sessions with <code>--all</code>)</td></tr><tr><td><code><a href="#incog-inspect">inspect</a></code></td><td>Show details of one session (id, id prefix or name)</td></tr><tr><td><code><a href="#incog-completion">completion</a></code></td><td>Print a shell completion script (bash, zsh, fish, elvish, powershell)</td></tr><tr><td><code><a href="#incog-doctor">doctor</a></code></td><td>Diagnostics for kernel and sandbox dependencies</td></tr><tr><td><code><a href="#incog-desktop">desktop</a></code></td><td>App launcher entry with the Incog icon and one action per profile</td></tr><tr><td><code><a href="#incog-tray">tray</a></code></td><td>Panel icon: running sessions, new Incog windows, start at login</td></tr><tr><td><code><a href="#incog-pick">pick</a></code></td><td>Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)</td></tr><tr><td><code><a href="#incog-version">version</a></code></td><td>Show version information</td></tr><tr><td><code><a href="#incog-run">run</a></code></td><td>Run a command in an isolated session</td></tr><tr><td><code>profile</code></td><td>Profile management</td></tr><tr><td><code>policy</code></td><td>Policy inspection</td></tr><tr><td><code><a href="#incog-recover">recover</a></code></td><td>Recover stale session metadata and temporary directories</td></tr><tr><td><code><a href="#incog-integrations">integrations</a></code></td><td>Developer tool integrations (Git, SSH, Claude Code, Codex)</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--window</code></td><td>Open in a new terminal window that shows the Incog icon in the dock</td></tr><tr><td><code>--temporary</code></td><td>Ephemeral / incognito session</td></tr><tr><td><code>--profile &lt;PROFILE&gt;</code></td><td>Identity profile name</td></tr><tr><td><code>--shell &lt;SHELL&gt;</code></td><td>Shell executable</td></tr><tr><td><code>--policy &lt;POLICY&gt;</code></td><td>Security policy preset name<span class="default">default: <code>private</code></span></td></tr><tr><td><code>--project &lt;DIR&gt;</code></td><td>Start the session in this project directory (it is the writable working directory)</td></tr><tr><td><code>--name &lt;NAME&gt;</code></td><td>Descriptive session name, shown by <code>incog sessions</code> and usable with <code>close</code>/<code>inspect</code></td></tr><tr><td><code>--preview</code></td><td>Show what the session would be allowed to do, then exit without starting it</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>--max-age &lt;DURATION&gt;</code></td><td>Close the session after this long (90s, 30m, 2h, 1d)</td></tr><tr><td><code>--idle-timeout &lt;DURATION&gt;</code></td><td>Close the session after this long without keyboard input (30m, 2h)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr><tr><td><code>-V, --version</code></td><td>Print version</td></tr></tbody></table></div>
+<p>Full reference: <code>man incog</code>, <code>man incog-&lt;command&gt;</code>, or <a href="https://incog-cli.vercel.app/cli.html">https://incog-cli.vercel.app/cli.html</a> Guide: <a href="https://incog-cli.vercel.app/docs.html">https://incog-cli.vercel.app/docs.html</a> · Security model: <a href="https://incog-cli.vercel.app/security.html">https://incog-cli.vercel.app/security.html</a></p></section>
+<section class="command"><h2 id="incog-run"><a class="anchor" href="#incog-run" aria-hidden="true">#</a><code>incog run</code></h2><p class="about">Run a command in an isolated session</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog run [OPTIONS] &lt;COMMAND&gt;...</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;COMMAND&gt;...</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--window</code></td><td>Open in a new terminal window that shows the Incog icon in the dock</td></tr><tr><td><code>--temporary</code></td><td>Ephemeral / incognito session</td></tr><tr><td><code>--profile &lt;run_profile&gt;</code></td><td>Identity profile name</td></tr><tr><td><code>--shell &lt;run_shell&gt;</code></td><td>Shell executable</td></tr><tr><td><code>--policy &lt;run_policy&gt;</code></td><td>Security policy preset name<span class="default">default: <code>private</code></span></td></tr><tr><td><code>--project &lt;DIR&gt;</code></td><td>Start the session in this project directory (it is the writable working directory)</td></tr><tr><td><code>--name &lt;run_name&gt;</code></td><td>Descriptive session name, shown by <code>incog sessions</code> and usable with <code>close</code>/<code>inspect</code></td></tr><tr><td><code>--preview</code></td><td>Show what the session would be allowed to do, then exit without starting it</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>--max-age &lt;DURATION&gt;</code></td><td>Close the session after this long (90s, 30m, 2h, 1d)</td></tr><tr><td><code>--idle-timeout &lt;DURATION&gt;</code></td><td>Close the session after this long without keyboard input (30m, 2h)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-sessions"><a class="anchor" href="#incog-sessions" aria-hidden="true">#</a><code>incog sessions</code></h2><p class="about">List sessions (default: active only)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog sessions [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--all</code></td><td>Include ended sessions (incognito sessions leave no record)</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-inspect"><a class="anchor" href="#incog-inspect" aria-hidden="true">#</a><code>incog inspect</code></h2><p class="about">Show details of one session (id, id prefix or name)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog inspect [OPTIONS] &lt;SESSION&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;SESSION&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-close"><a class="anchor" href="#incog-close" aria-hidden="true">#</a><code>incog close</code></h2><p class="about">Close a session by id, id prefix or name (or all running sessions with <code>--all</code>)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog close [OPTIONS] [SESSION_ID]</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>[SESSION_ID]</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--all</code></td><td>Close every running session</td></tr><tr><td><code>-y, --yes</code></td><td>Do not ask for confirmation with <code>--all</code></td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-recover"><a class="anchor" href="#incog-recover" aria-hidden="true">#</a><code>incog recover</code></h2><p class="about">Recover stale session metadata and temporary directories</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog recover [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-doctor"><a class="anchor" href="#incog-doctor" aria-hidden="true">#</a><code>incog doctor</code></h2><p class="about">Diagnostics for kernel and sandbox dependencies</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog doctor [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-pick"><a class="anchor" href="#incog-pick" aria-hidden="true">#</a><code>incog pick</code></h2><p class="about">Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog pick [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--print</code></td><td>Print the chosen command line instead of running it (for shell widgets)</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-tray"><a class="anchor" href="#incog-tray" aria-hidden="true">#</a><code>incog tray</code></h2><p class="about">Panel icon: running sessions, new Incog windows, start at login</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog tray [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-desktop"><a class="anchor" href="#incog-desktop" aria-hidden="true">#</a><code>incog desktop</code></h2><p class="about">App launcher entry with the Incog icon and one action per profile</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog desktop [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
+<h3 class="sub">Commands</h3>
+<div class="table opts"><table><tbody><tr><td><code>install</code></td><td>Add "Incog" to the desktop app launcher (kept in sync with your profiles)</td></tr><tr><td><code>remove</code></td><td>Remove the launcher entry and icons</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-completion"><a class="anchor" href="#incog-completion" aria-hidden="true">#</a><code>incog completion</code></h2><p class="about">Print a shell completion script (bash, zsh, fish, elvish, powershell)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog completion [OPTIONS] &lt;SHELL&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;SHELL&gt;</code></td><td><span class="default">possible values: <code>bash, elvish, fish, powershell, zsh</code></span></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-version"><a class="anchor" href="#incog-version" aria-hidden="true">#</a><code>incog version</code></h2><p class="about">Show version information</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog version [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-create"><a class="anchor" href="#incog-profile-create" aria-hidden="true">#</a><code>incog profile create</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile create [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--description &lt;DESCRIPTION&gt;</code></td><td></td></tr><tr><td><code>--copy-shell-config</code></td><td>Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md</td></tr><tr><td><code>--ssh-agent</code></td><td>Forward the host SSH agent into this profile's sessions (not under restricted policies)</td></tr><tr><td><code>--gpg-agent</code></td><td>Forward the host gpg-agent (signing only) into this profile's sessions</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-list"><a class="anchor" href="#incog-profile-list" aria-hidden="true">#</a><code>incog profile list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile list [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-show"><a class="anchor" href="#incog-profile-show" aria-hidden="true">#</a><code>incog profile show</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-edit"><a class="anchor" href="#incog-profile-edit" aria-hidden="true">#</a><code>incog profile edit</code></h2><p class="about">Open the profile file in $VISUAL/$EDITOR and validate it on save</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile edit [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-env"><a class="anchor" href="#incog-profile-env" aria-hidden="true">#</a><code>incog profile env</code></h2><p class="about">Environment a session of this profile gets (secret values hidden)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile env [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-update"><a class="anchor" href="#incog-profile-update" aria-hidden="true">#</a><code>incog profile update</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile update [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--description &lt;DESCRIPTION&gt;</code></td><td></td></tr><tr><td><code>--policy &lt;POLICY&gt;</code></td><td></td></tr><tr><td><code>--shell &lt;SHELL&gt;</code></td><td></td></tr><tr><td><code>--git-name &lt;GIT_NAME&gt;</code></td><td></td></tr><tr><td><code>--git-email &lt;GIT_EMAIL&gt;</code></td><td></td></tr><tr><td><code>--git-signing-key &lt;GIT_SIGNING_KEY&gt;</code></td><td>Git signing key: a GPG key id, or <code>key::ssh-ed25519 AAAA...</code> (works with the forwarded agent)</td></tr><tr><td><code>--git-signing-format &lt;GIT_SIGNING_FORMAT&gt;</code></td><td>Git signing format: openpgp, ssh or x509<span class="default">possible values: <code>openpgp, ssh, x509</code></span></td></tr><tr><td><code>--sign-commits</code></td><td>Sign commits and tags</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>--no-sign-commits</code></td><td></td></tr><tr><td><code>--set-env &lt;SET_ENV&gt;</code></td><td></td></tr><tr><td><code>--unset-env &lt;UNSET_ENV&gt;</code></td><td></td></tr><tr><td><code>--claude</code></td><td></td></tr><tr><td><code>--no-claude</code></td><td></td></tr><tr><td><code>--codex</code></td><td></td></tr><tr><td><code>--no-codex</code></td><td></td></tr><tr><td><code>--ssh-agent</code></td><td>Forward the host SSH agent into this profile's sessions</td></tr><tr><td><code>--no-ssh-agent</code></td><td></td></tr><tr><td><code>--gpg-agent</code></td><td>Forward the host gpg-agent (signing only) into this profile's sessions</td></tr><tr><td><code>--no-gpg-agent</code></td><td></td></tr><tr><td><code>--copy-shell-config</code></td><td>Re-copy host shell rc into the profile home</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-delete"><a class="anchor" href="#incog-profile-delete" aria-hidden="true">#</a><code>incog profile delete</code></h2><p class="about">Delete a profile and its home (logins, history, files). Asks first</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile delete [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>-y, --yes</code></td><td>Do not ask for confirmation</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-import-shell-config"><a class="anchor" href="#incog-profile-import-shell-config" aria-hidden="true">#</a><code>incog profile import-shell-config</code></h2><p class="about">Import or refresh shell startup from the host into a profile home</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile import-shell-config [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-credential"><a class="anchor" href="#incog-profile-credential" aria-hidden="true">#</a><code>incog profile credential</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
+<h3 class="sub">Commands</h3>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-credential-list">list</a></code></td><td></td></tr><tr><td><code><a href="#incog-profile-credential-add">add</a></code></td><td>Reference a secret: a host file (<code>--file</code>, mounted read-only) or a secret manager command (<code>--env VAR -- pass show work/token</code>), run on the host at session start; the secret only lives in that session's environment</td></tr><tr><td><code><a href="#incog-profile-credential-remove">remove</a></code></td><td></td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-tool"><a class="anchor" href="#incog-profile-tool" aria-hidden="true">#</a><code>incog profile tool</code></h2><p class="about">Keep a CLI tool's config inside the profile: VAR=path-in-profile-home</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
+<h3 class="sub">Commands</h3>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-tool-add">add</a></code></td><td>e.g. <code>incog profile tool add work gh GH_CONFIG_DIR=.config/gh</code></td></tr><tr><td><code><a href="#incog-profile-tool-remove">remove</a></code></td><td></td></tr><tr><td><code><a href="#incog-profile-tool-list">list</a></code></td><td></td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-tool-add"><a class="anchor" href="#incog-profile-tool-add" aria-hidden="true">#</a><code>incog profile tool add</code></h2><p class="about">e.g. <code>incog profile tool add work gh GH_CONFIG_DIR=.config/gh</code></p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool add [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt; &lt;ENV&gt;...</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;TOOL&gt;</code></td><td></td></tr><tr><td><code>&lt;ENV&gt;...</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-tool-remove"><a class="anchor" href="#incog-profile-tool-remove" aria-hidden="true">#</a><code>incog profile tool remove</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool remove [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;TOOL&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-tool-list"><a class="anchor" href="#incog-profile-tool-list" aria-hidden="true">#</a><code>incog profile tool list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-credential-add"><a class="anchor" href="#incog-profile-credential-add" aria-hidden="true">#</a><code>incog profile credential add</code></h2><p class="about">Reference a secret: a host file (<code>--file</code>, mounted read-only) or a secret manager command (<code>--env VAR -- pass show work/token</code>), run on the host at session start; the secret only lives in that session's environment</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential add [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt; [-- &lt;COMMAND&gt;...]</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr><tr><td><code>[COMMAND]...</code></td><td>Secret manager command, after <code>--</code> (no shell)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--file &lt;FILE&gt;</code></td><td></td></tr><tr><td><code>--target &lt;TARGET&gt;</code></td><td></td></tr><tr><td><code>--import</code></td><td></td></tr><tr><td><code>--env &lt;ENV&gt;</code></td><td>Session environment variable that receives the secret</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-credential-remove"><a class="anchor" href="#incog-profile-credential-remove" aria-hidden="true">#</a><code>incog profile credential remove</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential remove [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-profile-credential-list"><a class="anchor" href="#incog-profile-credential-list" aria-hidden="true">#</a><code>incog profile credential list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-policy-list"><a class="anchor" href="#incog-policy-list" aria-hidden="true">#</a><code>incog policy list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy list [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-policy-show"><a class="anchor" href="#incog-policy-show" aria-hidden="true">#</a><code>incog policy show</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-policy-validate"><a class="anchor" href="#incog-policy-validate" aria-hidden="true">#</a><code>incog policy validate</code></h2><p class="about">Check a policy (all policies when no name is given)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy validate [OPTIONS] [NAME]</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>[NAME]</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-policy-inspect"><a class="anchor" href="#incog-policy-inspect" aria-hidden="true">#</a><code>incog policy inspect</code></h2><p class="about">Effective permissions of a policy (the one a bare <code>incog</code> would use when no name is given)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy inspect [OPTIONS] [NAME]</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>[NAME]</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-integrations"><a class="anchor" href="#incog-integrations" aria-hidden="true">#</a><code>incog integrations</code></h2><p class="about">Developer tool integrations (Git, SSH, Claude Code, Codex)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
+<h3 class="sub">Commands</h3>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-integrations-list">list</a></code></td><td>Detect tools on the host (FR-091)</td></tr><tr><td><code><a href="#incog-integrations-profile">profile</a></code></td><td>Show per-profile integration paths (FR-092)</td></tr><tr><td><code><a href="#incog-integrations-inspect">inspect</a></code></td><td>Resolved binary, mounts, and sandbox env for one tool</td></tr><tr><td><code><a href="#incog-integrations-import">import</a></code></td><td>Copy Claude Code conversations into a profile, from the host or another profile</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-integrations-list"><a class="anchor" href="#incog-integrations-list" aria-hidden="true">#</a><code>incog integrations list</code></h2><p class="about">Detect tools on the host (FR-091)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations list [OPTIONS]</code></pre></figure>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-integrations-profile"><a class="anchor" href="#incog-integrations-profile" aria-hidden="true">#</a><code>incog integrations profile</code></h2><p class="about">Show per-profile integration paths (FR-092)</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations profile [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-integrations-inspect"><a class="anchor" href="#incog-integrations-inspect" aria-hidden="true">#</a><code>incog integrations inspect</code></h2><p class="about">Resolved binary, mounts, and sandbox env for one tool</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations inspect [OPTIONS] &lt;TOOL&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;TOOL&gt;</code></td><td></td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--profile &lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
+<section class="command"><h2 id="incog-integrations-import"><a class="anchor" href="#incog-integrations-import" aria-hidden="true">#</a><code>incog integrations import</code></h2><p class="about">Copy Claude Code conversations into a profile, from the host or another profile</p>
+<p class="">Merges: files already in the profile are kept, unchanged ones are skipped, nothing is deleted. Never runs on its own.</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations import [OPTIONS] --profile &lt;PROFILE&gt; &lt;TOOL&gt;</code></pre></figure>
+<h3 class="sub">Arguments</h3>
+<div class="table opts"><table><tbody><tr><td><code>&lt;TOOL&gt;</code></td><td>Tool to import (only <code>claude</code> for now)</td></tr></tbody></table></div>
+<h3 class="sub">Options</h3>
+<div class="table opts"><table><tbody><tr><td><code>--profile &lt;PROFILE&gt;</code></td><td>Profile to copy into</td></tr><tr><td><code>--project &lt;DIR&gt;</code></td><td>Only this project's conversations and prompt history (repeatable)</td></tr><tr><td><code>--from &lt;FROM&gt;</code></td><td><code>host</code> or another profile name<span class="default">default: <code>host</code></span></td></tr><tr><td><code>--with-auth</code></td><td>Also copy .credentials.json and .claude.json (OAuth / identity)</td></tr><tr><td><code>--settings</code></td><td>Merge settings.json from source</td></tr><tr><td><code>--full</code></td><td>Merge plugins, agents, themes (settings.json), IDE/session helpers, CLAUDE.md</td></tr><tr><td><code>--dry-run</code></td><td>Show what would be copied without copying</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help (see a summary with '-h')</td></tr></tbody></table></div>
+<h3 class="sub">Examples</h3>
+<figure class="code"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg><span>Terminal</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations import claude --profile work --project . --dry-run
+incog integrations import claude --profile work --full
+incog integrations import claude --profile client --from work --project ~/src/app</code></pre></figure></section>
+    </div>
+    <nav class="pager" aria-label="Pages"><a class="prev" href="docs.html"><small>Previous</small><span>Guide</span></a><a class="next" href="compatibility.html"><small>Next</small><span>Compatibility</span></a></nav>
+    <p class="edit"><a href="https://github.com/BereketW/incog/edit/main/docs/user/cli.md">Edit this page on GitHub</a></p>
+  </article>
+  <aside class="outline" aria-label="On this page">
+    <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>On this page</p>
+    <nav><a href="#incog" data-id="incog" class="l2"><code>incog</code></a><a href="#incog-run" data-id="incog-run" class="l2"><code>run</code></a><a href="#incog-sessions" data-id="incog-sessions" class="l2"><code>sessions</code></a><a href="#incog-inspect" data-id="incog-inspect" class="l2"><code>inspect</code></a><a href="#incog-close" data-id="incog-close" class="l2"><code>close</code></a><a href="#incog-recover" data-id="incog-recover" class="l2"><code>recover</code></a><a href="#incog-doctor" data-id="incog-doctor" class="l2"><code>doctor</code></a><a href="#incog-pick" data-id="incog-pick" class="l2"><code>pick</code></a><a href="#incog-tray" data-id="incog-tray" class="l2"><code>tray</code></a><a href="#incog-desktop" data-id="incog-desktop" class="l2"><code>desktop</code></a><a href="#incog-completion" data-id="incog-completion" class="l2"><code>completion</code></a><a href="#incog-version" data-id="incog-version" class="l2"><code>version</code></a><a href="#incog-profile-create" data-id="incog-profile-create" class="l3"><code>profile create</code></a><a href="#incog-profile-list" data-id="incog-profile-list" class="l3"><code>profile list</code></a><a href="#incog-profile-show" data-id="incog-profile-show" class="l3"><code>profile show</code></a><a href="#incog-profile-edit" data-id="incog-profile-edit" class="l3"><code>profile edit</code></a><a href="#incog-profile-env" data-id="incog-profile-env" class="l3"><code>profile env</code></a><a href="#incog-profile-update" data-id="incog-profile-update" class="l3"><code>profile update</code></a><a href="#incog-profile-delete" data-id="incog-profile-delete" class="l3"><code>profile delete</code></a><a href="#incog-profile-import-shell-config" data-id="incog-profile-import-shell-config" class="l3"><code>profile import-shell-config</code></a><a href="#incog-profile-credential" data-id="incog-profile-credential" class="l3"><code>profile credential</code></a><a href="#incog-profile-tool" data-id="incog-profile-tool" class="l3"><code>profile tool</code></a><a href="#incog-profile-tool-add" data-id="incog-profile-tool-add" class="l3"><code>profile tool add</code></a><a href="#incog-profile-tool-remove" data-id="incog-profile-tool-remove" class="l3"><code>profile tool remove</code></a><a href="#incog-profile-tool-list" data-id="incog-profile-tool-list" class="l3"><code>profile tool list</code></a><a href="#incog-profile-credential-add" data-id="incog-profile-credential-add" class="l3"><code>profile credential add</code></a><a href="#incog-profile-credential-remove" data-id="incog-profile-credential-remove" class="l3"><code>profile credential remove</code></a><a href="#incog-profile-credential-list" data-id="incog-profile-credential-list" class="l3"><code>profile credential list</code></a><a href="#incog-policy-list" data-id="incog-policy-list" class="l3"><code>policy list</code></a><a href="#incog-policy-show" data-id="incog-policy-show" class="l3"><code>policy show</code></a><a href="#incog-policy-validate" data-id="incog-policy-validate" class="l3"><code>policy validate</code></a><a href="#incog-policy-inspect" data-id="incog-policy-inspect" class="l3"><code>policy inspect</code></a><a href="#incog-integrations" data-id="incog-integrations" class="l2"><code>integrations</code></a><a href="#incog-integrations-list" data-id="incog-integrations-list" class="l3"><code>integrations list</code></a><a href="#incog-integrations-profile" data-id="incog-integrations-profile" class="l3"><code>integrations profile</code></a><a href="#incog-integrations-inspect" data-id="incog-integrations-inspect" class="l3"><code>integrations inspect</code></a><a href="#incog-integrations-import" data-id="incog-integrations-import" class="l3"><code>integrations import</code></a></nav>
+  </aside>
 </main>
-
-<script type="text/plain" id="snapshot"># CLI reference
+</div>
+<dialog class="finder" aria-label="Search the docs"><form method="dialog"><div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search commands, options and topics" autocomplete="off" spellcheck="false"><kbd>ESC</kbd></div><ul class="results" role="listbox"></ul></form></dialog>
+<script type="text/plain" id="md"># CLI reference
 
 Every Incog command and option, as printed by `incog COMMAND --help`. The same text is installed as man pages: `man incog`, `man incog-run`, `man incog-profile-create` and so on. For how the pieces fit together, read the [guide](guide.md).
 
@@ -198,19 +279,19 @@ Commands:
 Options:
       --window                   Open in a new terminal window that shows the Incog icon in the dock
       --temporary                Ephemeral / incognito session
-      --profile <PROFILE>        Identity profile name
-      --shell <SHELL>            Shell executable
-      --policy <POLICY>          Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <NAME>              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
+      --profile &lt;PROFILE&gt;        Identity profile name
+      --shell &lt;SHELL&gt;            Shell executable
+      --policy &lt;POLICY&gt;          Security policy preset name [default: private]
+      --project &lt;DIR&gt;            Start the session in this project directory (it is the writable working directory)
+      --name &lt;NAME&gt;              Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
       --preview                  Show what the session would be allowed to do, then exit without starting it
       --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
+      --max-age &lt;DURATION&gt;       Close the session after this long (90s, 30m, 2h, 1d)
+      --idle-timeout &lt;DURATION&gt;  Close the session after this long without keyboard input (30m, 2h)
   -h, --help                     Print help
   -V, --version                  Print version
 
-Full reference: `man incog`, `man incog-<command>`, or https://incog-cli.vercel.app/cli.html
+Full reference: `man incog`, `man incog-&lt;command&gt;`, or https://incog-cli.vercel.app/cli.html
 Guide: https://incog-cli.vercel.app/docs.html · Security model: https://incog-cli.vercel.app/security.html
 ```
 
@@ -219,23 +300,23 @@ Guide: https://incog-cli.vercel.app/docs.html · Security model: https://incog-c
 ```text
 Run a command in an isolated session
 
-Usage: incog run [OPTIONS] <COMMAND>...
+Usage: incog run [OPTIONS] &lt;COMMAND&gt;...
 
 Arguments:
-  <COMMAND>...
+  &lt;COMMAND&gt;...
 
 Options:
       --window                   Open in a new terminal window that shows the Incog icon in the dock
       --temporary                Ephemeral / incognito session
-      --profile <run_profile>    Identity profile name
-      --shell <run_shell>        Shell executable
-      --policy <run_policy>      Security policy preset name [default: private]
-      --project <DIR>            Start the session in this project directory (it is the writable working directory)
-      --name <run_name>          Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
+      --profile &lt;run_profile&gt;    Identity profile name
+      --shell &lt;run_shell&gt;        Shell executable
+      --policy &lt;run_policy&gt;      Security policy preset name [default: private]
+      --project &lt;DIR&gt;            Start the session in this project directory (it is the writable working directory)
+      --name &lt;run_name&gt;          Descriptive session name, shown by `incog sessions` and usable with `close`/`inspect`
       --preview                  Show what the session would be allowed to do, then exit without starting it
       --debug                    Debug logging to stderr for this run (secrets redacted, nothing saved)
-      --max-age <DURATION>       Close the session after this long (90s, 30m, 2h, 1d)
-      --idle-timeout <DURATION>  Close the session after this long without keyboard input (30m, 2h)
+      --max-age &lt;DURATION&gt;       Close the session after this long (90s, 30m, 2h, 1d)
+      --idle-timeout &lt;DURATION&gt;  Close the session after this long without keyboard input (30m, 2h)
   -h, --help                     Print help
 ```
 
@@ -257,10 +338,10 @@ Options:
 ```text
 Show details of one session (id, id prefix or name)
 
-Usage: incog inspect [OPTIONS] <SESSION>
+Usage: incog inspect [OPTIONS] &lt;SESSION&gt;
 
 Arguments:
-  <SESSION>
+  &lt;SESSION&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -338,10 +419,10 @@ Options:
 ```text
 App launcher entry with the Incog icon and one action per profile
 
-Usage: incog desktop [OPTIONS] <COMMAND>
+Usage: incog desktop [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
-  install  Add "Incog" to the desktop app launcher (kept in sync with your profiles)
+  install  Add &quot;Incog&quot; to the desktop app launcher (kept in sync with your profiles)
   remove   Remove the launcher entry and icons
   help     Print this message or the help of the given subcommand(s)
 
@@ -355,10 +436,10 @@ Options:
 ```text
 Print a shell completion script (bash, zsh, fish, elvish, powershell)
 
-Usage: incog completion [OPTIONS] <SHELL>
+Usage: incog completion [OPTIONS] &lt;SHELL&gt;
 
 Arguments:
-  <SHELL>  [possible values: bash, elvish, fish, powershell, zsh]
+  &lt;SHELL&gt;  [possible values: bash, elvish, fish, powershell, zsh]
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -380,16 +461,16 @@ Options:
 ## `incog profile create`
 
 ```text
-Usage: incog profile create [OPTIONS] <NAME>
+Usage: incog profile create [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
-      --description <DESCRIPTION>
+      --description &lt;DESCRIPTION&gt;
       --copy-shell-config          Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md
-      --ssh-agent                  Forward the host SSH agent into this profile's sessions (not under restricted policies)
-      --gpg-agent                  Forward the host gpg-agent (signing only) into this profile's sessions
+      --ssh-agent                  Forward the host SSH agent into this profile&#x27;s sessions (not under restricted policies)
+      --gpg-agent                  Forward the host gpg-agent (signing only) into this profile&#x27;s sessions
       --debug                      Debug logging to stderr for this run (secrets redacted, nothing saved)
   -h, --help                       Print help
 ```
@@ -407,10 +488,10 @@ Options:
 ## `incog profile show`
 
 ```text
-Usage: incog profile show [OPTIONS] <NAME>
+Usage: incog profile show [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -422,10 +503,10 @@ Options:
 ```text
 Open the profile file in $VISUAL/$EDITOR and validate it on save
 
-Usage: incog profile edit [OPTIONS] <NAME>
+Usage: incog profile edit [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -437,10 +518,10 @@ Options:
 ```text
 Environment a session of this profile gets (secret values hidden)
 
-Usage: incog profile env [OPTIONS] <NAME>
+Usage: incog profile env [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -450,25 +531,25 @@ Options:
 ## `incog profile update`
 
 ```text
-Usage: incog profile update [OPTIONS] <NAME>
+Usage: incog profile update [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
-      --description <DESCRIPTION>
+      --description &lt;DESCRIPTION&gt;
 
-      --policy <POLICY>
+      --policy &lt;POLICY&gt;
 
-      --shell <SHELL>
+      --shell &lt;SHELL&gt;
 
-      --git-name <GIT_NAME>
+      --git-name &lt;GIT_NAME&gt;
 
-      --git-email <GIT_EMAIL>
+      --git-email &lt;GIT_EMAIL&gt;
 
-      --git-signing-key <GIT_SIGNING_KEY>
+      --git-signing-key &lt;GIT_SIGNING_KEY&gt;
           Git signing key: a GPG key id, or `key::ssh-ed25519 AAAA...` (works with the forwarded agent)
-      --git-signing-format <GIT_SIGNING_FORMAT>
+      --git-signing-format &lt;GIT_SIGNING_FORMAT&gt;
           Git signing format: openpgp, ssh or x509 [possible values: openpgp, ssh, x509]
       --sign-commits
           Sign commits and tags
@@ -476,9 +557,9 @@ Options:
           Debug logging to stderr for this run (secrets redacted, nothing saved)
       --no-sign-commits
 
-      --set-env <SET_ENV>
+      --set-env &lt;SET_ENV&gt;
 
-      --unset-env <UNSET_ENV>
+      --unset-env &lt;UNSET_ENV&gt;
 
       --claude
 
@@ -489,11 +570,11 @@ Options:
       --no-codex
 
       --ssh-agent
-          Forward the host SSH agent into this profile's sessions
+          Forward the host SSH agent into this profile&#x27;s sessions
       --no-ssh-agent
 
       --gpg-agent
-          Forward the host gpg-agent (signing only) into this profile's sessions
+          Forward the host gpg-agent (signing only) into this profile&#x27;s sessions
       --no-gpg-agent
 
       --copy-shell-config
@@ -507,10 +588,10 @@ Options:
 ```text
 Delete a profile and its home (logins, history, files). Asks first
 
-Usage: incog profile delete [OPTIONS] <NAME>
+Usage: incog profile delete [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
   -y, --yes    Do not ask for confirmation
@@ -523,10 +604,10 @@ Options:
 ```text
 Import or refresh shell startup from the host into a profile home
 
-Usage: incog profile import-shell-config [OPTIONS] <NAME>
+Usage: incog profile import-shell-config [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -536,11 +617,11 @@ Options:
 ## `incog profile credential`
 
 ```text
-Usage: incog profile credential [OPTIONS] <COMMAND>
+Usage: incog profile credential [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
   list
-  add     Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session's environment
+  add     Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session&#x27;s environment
   remove
   help    Print this message or the help of the given subcommand(s)
 
@@ -552,9 +633,9 @@ Options:
 ## `incog profile tool`
 
 ```text
-Keep a CLI tool's config inside the profile: VAR=path-in-profile-home
+Keep a CLI tool&#x27;s config inside the profile: VAR=path-in-profile-home
 
-Usage: incog profile tool [OPTIONS] <COMMAND>
+Usage: incog profile tool [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
   add     e.g. `incog profile tool add work gh GH_CONFIG_DIR=.config/gh`
@@ -572,12 +653,12 @@ Options:
 ```text
 e.g. `incog profile tool add work gh GH_CONFIG_DIR=.config/gh`
 
-Usage: incog profile tool add [OPTIONS] <PROFILE> <TOOL> <ENV>...
+Usage: incog profile tool add [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt; &lt;ENV&gt;...
 
 Arguments:
-  <PROFILE>
-  <TOOL>
-  <ENV>...
+  &lt;PROFILE&gt;
+  &lt;TOOL&gt;
+  &lt;ENV&gt;...
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -587,11 +668,11 @@ Options:
 ## `incog profile tool remove`
 
 ```text
-Usage: incog profile tool remove [OPTIONS] <PROFILE> <TOOL>
+Usage: incog profile tool remove [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt;
 
 Arguments:
-  <PROFILE>
-  <TOOL>
+  &lt;PROFILE&gt;
+  &lt;TOOL&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -601,10 +682,10 @@ Options:
 ## `incog profile tool list`
 
 ```text
-Usage: incog profile tool list [OPTIONS] <PROFILE>
+Usage: incog profile tool list [OPTIONS] &lt;PROFILE&gt;
 
 Arguments:
-  <PROFILE>
+  &lt;PROFILE&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -614,20 +695,20 @@ Options:
 ## `incog profile credential add`
 
 ```text
-Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session's environment
+Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session&#x27;s environment
 
-Usage: incog profile credential add [OPTIONS] <PROFILE> <NAME> [-- <COMMAND>...]
+Usage: incog profile credential add [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt; [-- &lt;COMMAND&gt;...]
 
 Arguments:
-  <PROFILE>
-  <NAME>
+  &lt;PROFILE&gt;
+  &lt;NAME&gt;
   [COMMAND]...  Secret manager command, after `--` (no shell)
 
 Options:
-      --file <FILE>
-      --target <TARGET>
+      --file &lt;FILE&gt;
+      --target &lt;TARGET&gt;
       --import
-      --env <ENV>        Session environment variable that receives the secret
+      --env &lt;ENV&gt;        Session environment variable that receives the secret
       --debug            Debug logging to stderr for this run (secrets redacted, nothing saved)
   -h, --help             Print help
 ```
@@ -635,11 +716,11 @@ Options:
 ## `incog profile credential remove`
 
 ```text
-Usage: incog profile credential remove [OPTIONS] <PROFILE> <NAME>
+Usage: incog profile credential remove [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt;
 
 Arguments:
-  <PROFILE>
-  <NAME>
+  &lt;PROFILE&gt;
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -649,10 +730,10 @@ Options:
 ## `incog profile credential list`
 
 ```text
-Usage: incog profile credential list [OPTIONS] <PROFILE>
+Usage: incog profile credential list [OPTIONS] &lt;PROFILE&gt;
 
 Arguments:
-  <PROFILE>
+  &lt;PROFILE&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -672,10 +753,10 @@ Options:
 ## `incog policy show`
 
 ```text
-Usage: incog policy show [OPTIONS] <NAME>
+Usage: incog policy show [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -717,7 +798,7 @@ Options:
 ```text
 Developer tool integrations (Git, SSH, Claude Code, Codex)
 
-Usage: incog integrations [OPTIONS] <COMMAND>
+Usage: incog integrations [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
   list     Detect tools on the host (FR-091)
@@ -748,10 +829,10 @@ Options:
 ```text
 Show per-profile integration paths (FR-092)
 
-Usage: incog integrations profile [OPTIONS] <NAME>
+Usage: incog integrations profile [OPTIONS] &lt;NAME&gt;
 
 Arguments:
-  <NAME>
+  &lt;NAME&gt;
 
 Options:
       --debug  Debug logging to stderr for this run (secrets redacted, nothing saved)
@@ -763,13 +844,13 @@ Options:
 ```text
 Resolved binary, mounts, and sandbox env for one tool
 
-Usage: incog integrations inspect [OPTIONS] <TOOL>
+Usage: incog integrations inspect [OPTIONS] &lt;TOOL&gt;
 
 Arguments:
-  <TOOL>
+  &lt;TOOL&gt;
 
 Options:
-      --profile <PROFILE>
+      --profile &lt;PROFILE&gt;
       --debug              Debug logging to stderr for this run (secrets redacted, nothing saved)
   -h, --help               Print help
 ```
@@ -781,20 +862,20 @@ Copy Claude Code conversations into a profile, from the host or another profile
 
 Merges: files already in the profile are kept, unchanged ones are skipped, nothing is deleted. Never runs on its own.
 
-Usage: incog integrations import [OPTIONS] --profile <PROFILE> <TOOL>
+Usage: incog integrations import [OPTIONS] --profile &lt;PROFILE&gt; &lt;TOOL&gt;
 
 Arguments:
-  <TOOL>
+  &lt;TOOL&gt;
           Tool to import (only `claude` for now)
 
 Options:
-      --profile <PROFILE>
+      --profile &lt;PROFILE&gt;
           Profile to copy into
 
-      --project <DIR>
-          Only this project's conversations and prompt history (repeatable)
+      --project &lt;DIR&gt;
+          Only this project&#x27;s conversations and prompt history (repeatable)
 
-      --from <FROM>
+      --from &lt;FROM&gt;
           `host` or another profile name
 
           [default: host]
@@ -815,7 +896,7 @@ Options:
           Debug logging to stderr for this run (secrets redacted, nothing saved)
 
   -h, --help
-          Print help (see a summary with '-h')
+          Print help (see a summary with &#x27;-h&#x27;)
 
 Examples:
   incog integrations import claude --profile work --project . --dry-run
@@ -823,125 +904,7 @@ Examples:
   incog integrations import claude --profile client --from work --project ~/src/app
 ```
 </script>
-<script>
-{
-const REPO = "https://github.com/BereketW/incog";
-const DOC_DIR = "docs/user/";
-const esc = t => t.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const slugify = t => t.toLowerCase().replace(/[`*]/g, "").replace(/[^\w\s-]/g, "").trim().replace(/\s/g, "-");
-// Links in the markdown are relative to docs/user/ on GitHub.
-function href(u) {
-  if (/^(https?:|mailto:)/.test(u) || u.startsWith("#")) return u;
-  const [path, frag] = u.split("#");
-  const parts = (DOC_DIR + path).split("/"), out = [];
-  for (const p of parts) p === ".." ? out.pop() : p !== "." && p !== "" && out.push(p);
-  const full = out.join("/");
-  // Docs that have a page on this site link there.
-  const local = { "docs/user/security-model.md": "security.html", "docs/user/cli.md": "cli.html", "docs/user/guide.md": "docs.html" }[full];
-  if (local) return local + (frag ? "#" + frag : "");
-  return `${REPO}/blob/main/${full}${frag ? "#" + frag : ""}`;
-}
-const inline = t => esc(t)
-  .replace(/`([^`]+)`/g, "<code>$1</code>")
-  .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-  .replace(/(^|[\s(])\*([^*\s][^*]*)\*(?=[\s.,;:)]|$)/g, "$1<em>$2</em>")
-  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, txt, u) => `<a href="${href(u.replace(/&amp;/g, "&"))}">${txt}</a>`);
-function cell(raw) {
-  const t = raw.trim(), bare = t.replace(/\*\*/g, "");
-  if (bare === "blocked") return '<span class="st ok">blocked</span>';
-  if (bare === "open") return `<span class="st open${t !== bare ? " hard" : ""}">open</span>`;
-  return inline(t);
-}
-function table(rows) {
-  const split = r => r.trim().replace(/^\||\|$/g, "").split("|");
-  const [h, , ...b] = rows, head = split(h);
-  const wide = head.length >= 5;
-  const status = b.some(r => /\|\s*(\*\*)?(blocked|open)(\*\*)?\s*(?=\|)/.test(r));
-  return `${status ? '<p class="legend"><span><span class="st ok">blocked</span>the session tried and failed</span><span><span class="st open">open</span>allowed by this policy</span><span><span class="st open hard">open</span>open, and worth knowing</span></p>' : ""}
-    <div class="tbl${wide ? " wide" : ""}"><table><thead><tr>${head.map(c => `<th scope="col">${inline(c.trim())}</th>`).join("")}</tr></thead>
-    <tbody>${b.map(r => `<tr>${split(r).map(cell).map(c => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-}
-// Block-level markdown: paragraphs, ### headings, lists, tables, code fences.
-function blocks(md) {
-  const lines = md.split("\n"), out = [];
-  for (let i = 0; i < lines.length;) {
-    const l = lines[i];
-    if (!l.trim()) { i++; continue; }
-    if (l.startsWith("```")) {
-      const code = []; i++;
-      while (i < lines.length && !lines[i].startsWith("```")) code.push(lines[i++]);
-      i++;
-      out.push(`<pre><button class="copy" type="button">Copy</button><code>${esc(code.join("\n"))}</code></pre>`);
-    } else if (/^### /.test(l)) {
-      const t = l.slice(4).trim();
-      out.push(`<h3 id="${slugify(t)}">${inline(t)}</h3>`); i++;
-    } else if (/^\|/.test(l)) {
-      const rows = [];
-      while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
-      out.push(table(rows));
-    } else if (/^(\d+\.|[-*]) /.test(l)) {
-      const ordered = /^\d+\./.test(l), items = [];
-      while (i < lines.length && (/^(\d+\.|[-*]) /.test(lines[i]) || /^\s{2,}\S/.test(lines[i]))) {
-        if (/^\s{2,}\S/.test(lines[i])) items[items.length - 1] += " " + lines[i].trim();
-        else items.push(lines[i].replace(/^(\d+\.|[-*]) /, ""));
-        i++;
-      }
-      const tag = ordered ? "ol" : "ul";
-      out.push(`<${tag}>${items.map(x => `<li>${inline(x)}</li>`).join("")}</${tag}>`);
-    } else {
-      const para = [];
-      while (i < lines.length && lines[i].trim() && !/^(#|\||```|(\d+\.|[-*]) )/.test(lines[i])) para.push(lines[i++].trim());
-      out.push(`<p>${inline(para.join(" "))}</p>`);
-    }
-  }
-  return out.join("\n");
-}
-function render(md) {
-  const body = md.replace(/^# .*\n/, "");
-  const [intro, ...rest] = body.split(/^## /m);
-  const secs = rest.map(chunk => {
-    const nl = chunk.indexOf("\n"), title = chunk.slice(0, nl).trim();
-    return { title, id: slugify(title), md: chunk.slice(nl + 1) };
-  });
-  if (!secs.length) return;
-  document.getElementById("doc").innerHTML =
-    (intro.trim() ? `<article class="sec-art" style="--n:0" aria-label="Summary"><div class="summary prose">${blocks(intro)}</div></article>` : "") +
-    secs.map((s, n) => {
-      const m = s.title.match(/^(\d+)\.\s+(.*)$/);
-      const label = m ? `<span class="num">${m[1]}</span>${inline(m[2])}` : inline(s.title);
-      return `<article class="sec-art" id="${s.id}" style="--n:${Math.min(n + 1, 4)}" aria-labelledby="${s.id}-h">
-        <h2 id="${s.id}-h"><a href="#${s.id}">${label}</a></h2><div class="prose">${blocks(s.md)}</div></article>`;
-    }).join("");
-  document.getElementById("toc").innerHTML = secs.map(s => {
-    const m = s.title.match(/^(\d+)\.\s+(.*)$/);
-    const label = (m ? m[2] : s.title).replace(/^`incog /, "`");
-    return `<a href="#${s.id}" data-id="${s.id}"><span>${inline(label)}</span><small>${m ? m[1] : ""}</small></a>`;
-  }).join("");
-  watch();
-}
-document.getElementById("doc").addEventListener("click", e => {
-  const b = e.target.closest(".copy"); if (!b) return;
-  navigator.clipboard?.writeText(b.nextElementSibling.textContent).then(() => {
-    b.textContent = "Copied"; setTimeout(() => (b.textContent = "Copy"), 1400);
-  });
-});
-let io;
-function watch() {
-  io && io.disconnect();
-  const links = [...document.querySelectorAll("#toc a")];
-  io = new IntersectionObserver(es => {
-    for (const e of es) if (e.isIntersecting) links.forEach(a => a.classList.toggle("on", a.dataset.id === e.target.id));
-  }, { rootMargin: "-20% 0px -70% 0px" });
-  document.querySelectorAll(".sec-art[id]").forEach(el => io.observe(el));
-}
-render(document.getElementById("snapshot").textContent);
-const hash = location.hash;
-if (hash) document.querySelector(hash)?.scrollIntoView();
-fetch("https://raw.githubusercontent.com/BereketW/incog/main/docs/user/cli.md", { cache: "no-cache" })
-  .then(r => r.ok ? r.text() : Promise.reject(r.status))
-  .then(md => { render(md); if (hash) document.querySelector(hash)?.scrollIntoView(); })
-  .catch(() => {});
-}
-</script>
+<script>window.INCOG_INDEX=[{"t":"Install","u":"install.html","s":"Packages, the install script, and building from source.","g":"Page"},{"t":"System packages","u":"install.html#system-packages","s":"Install","g":"Install"},{"t":"Prebuilt release (recommended)","u":"install.html#prebuilt-release-recommended","s":"Install","g":"Install"},{"t":"Build from source","u":"install.html#build-from-source","s":"Install","g":"Install"},{"t":"cargo install","u":"install.html#cargo-install","s":"Install","g":"Install"},{"t":"Configuration layout","u":"install.html#configuration-layout","s":"Install","g":"Install"},{"t":"Debian package (from source tree)","u":"install.html#debian-package-from-source-tree","s":"Install","g":"Install"},{"t":"Verify","u":"install.html#verify","s":"Install","g":"Install"},{"t":"Guide","u":"docs.html","s":"Sessions, profiles, policies, shells, secrets and integrations: how they work and the comm","g":"Page"},{"t":"Concepts","u":"docs.html#concepts","s":"Guide","g":"Guide"},{"t":"Everyday commands","u":"docs.html#everyday-commands","s":"Guide","g":"Guide"},{"t":"Shell integration","u":"docs.html#shell-integration","s":"Guide","g":"Guide"},{"t":"Claude / Codex in profiles","u":"docs.html#claude--codex-in-profiles","s":"Guide","g":"Guide"},{"t":"npm, pnpm and Docker in profiles","u":"docs.html#npm-pnpm-and-docker-in-profiles","s":"Guide","g":"Guide"},{"t":"Knowing where you are, and switching","u":"docs.html#knowing-where-you-are-and-switching","s":"Guide","g":"Guide"},{"t":"Git signing and tool configs in profiles","u":"docs.html#git-signing-and-tool-configs-in-profiles","s":"Guide","g":"Guide"},{"t":"SSH agent in profiles","u":"docs.html#ssh-agent-in-profiles","s":"Guide","g":"Guide"},{"t":"gpg-agent in profiles","u":"docs.html#gpg-agent-in-profiles","s":"Guide","g":"Guide"},{"t":"Policies","u":"docs.html#policies","s":"Guide","g":"Guide"},{"t":"Configuration","u":"docs.html#configuration","s":"Guide","g":"Guide"},{"t":"Secrets from a password manager","u":"docs.html#secrets-from-a-password-manager","s":"Guide","g":"Guide"},{"t":"Diagnostics","u":"docs.html#diagnostics","s":"Guide","g":"Guide"},{"t":"Recovery","u":"docs.html#recovery","s":"Guide","g":"Guide"},{"t":"Limitations (see also security-model.md and threat-model.md)","u":"docs.html#limitations-see-also-security-modelmd-and-threat-modelmd","s":"Guide","g":"Guide"},{"t":"Commands","u":"cli.html","s":"Every command and option, as printed by `--help`. Also installed as man pages: `man incog`","g":"Page"},{"t":"incog","u":"cli.html#incog","s":"Commands","g":"Commands"},{"t":"run","u":"cli.html#incog-run","s":"Commands","g":"Commands"},{"t":"sessions","u":"cli.html#incog-sessions","s":"Commands","g":"Commands"},{"t":"inspect","u":"cli.html#incog-inspect","s":"Commands","g":"Commands"},{"t":"close","u":"cli.html#incog-close","s":"Commands","g":"Commands"},{"t":"recover","u":"cli.html#incog-recover","s":"Commands","g":"Commands"},{"t":"doctor","u":"cli.html#incog-doctor","s":"Commands","g":"Commands"},{"t":"pick","u":"cli.html#incog-pick","s":"Commands","g":"Commands"},{"t":"tray","u":"cli.html#incog-tray","s":"Commands","g":"Commands"},{"t":"desktop","u":"cli.html#incog-desktop","s":"Commands","g":"Commands"},{"t":"completion","u":"cli.html#incog-completion","s":"Commands","g":"Commands"},{"t":"version","u":"cli.html#incog-version","s":"Commands","g":"Commands"},{"t":"profile create","u":"cli.html#incog-profile-create","s":"Commands","g":"Commands"},{"t":"profile list","u":"cli.html#incog-profile-list","s":"Commands","g":"Commands"},{"t":"profile show","u":"cli.html#incog-profile-show","s":"Commands","g":"Commands"},{"t":"profile edit","u":"cli.html#incog-profile-edit","s":"Commands","g":"Commands"},{"t":"profile env","u":"cli.html#incog-profile-env","s":"Commands","g":"Commands"},{"t":"profile update","u":"cli.html#incog-profile-update","s":"Commands","g":"Commands"},{"t":"profile delete","u":"cli.html#incog-profile-delete","s":"Commands","g":"Commands"},{"t":"profile import-shell-config","u":"cli.html#incog-profile-import-shell-config","s":"Commands","g":"Commands"},{"t":"profile credential","u":"cli.html#incog-profile-credential","s":"Commands","g":"Commands"},{"t":"profile tool","u":"cli.html#incog-profile-tool","s":"Commands","g":"Commands"},{"t":"profile tool add","u":"cli.html#incog-profile-tool-add","s":"Commands","g":"Commands"},{"t":"profile tool remove","u":"cli.html#incog-profile-tool-remove","s":"Commands","g":"Commands"},{"t":"profile tool list","u":"cli.html#incog-profile-tool-list","s":"Commands","g":"Commands"},{"t":"profile credential add","u":"cli.html#incog-profile-credential-add","s":"Commands","g":"Commands"},{"t":"profile credential remove","u":"cli.html#incog-profile-credential-remove","s":"Commands","g":"Commands"},{"t":"profile credential list","u":"cli.html#incog-profile-credential-list","s":"Commands","g":"Commands"},{"t":"policy list","u":"cli.html#incog-policy-list","s":"Commands","g":"Commands"},{"t":"policy show","u":"cli.html#incog-policy-show","s":"Commands","g":"Commands"},{"t":"policy validate","u":"cli.html#incog-policy-validate","s":"Commands","g":"Commands"},{"t":"policy inspect","u":"cli.html#incog-policy-inspect","s":"Commands","g":"Commands"},{"t":"integrations","u":"cli.html#incog-integrations","s":"Commands","g":"Commands"},{"t":"integrations list","u":"cli.html#incog-integrations-list","s":"Commands","g":"Commands"},{"t":"integrations profile","u":"cli.html#incog-integrations-profile","s":"Commands","g":"Commands"},{"t":"integrations inspect","u":"cli.html#incog-integrations-inspect","s":"Commands","g":"Commands"},{"t":"integrations import","u":"cli.html#incog-integrations-import","s":"Commands","g":"Commands"},{"t":"Compatibility","u":"compatibility.html","s":"Shells, terminals, distributions and programs that build their own sandbox.","g":"Page"},{"t":"Shells","u":"compatibility.html#shells","s":"Compatibility","g":"Compatibility"},{"t":"Distributions","u":"compatibility.html#distributions","s":"Compatibility","g":"Compatibility"},{"t":"Terminals","u":"compatibility.html#terminals","s":"Compatibility","g":"Compatibility"},{"t":"Runtime requirements","u":"compatibility.html#runtime-requirements","s":"Compatibility","g":"Compatibility"},{"t":"Optional kernel features","u":"compatibility.html#optional-kernel-features","s":"Compatibility","g":"Compatibility"},{"t":"Programs that build their own sandbox","u":"compatibility.html#programs-that-build-their-own-sandbox","s":"Compatibility","g":"Compatibility"},{"t":"Not supported","u":"compatibility.html#not-supported","s":"Compatibility","g":"Compatibility"},{"t":"Performance","u":"compatibility.html#performance","s":"Compatibility","g":"Compatibility"},{"t":"Troubleshooting","u":"troubleshooting.html","s":"Common errors and what to do about them.","g":"Page"},{"t":"A session will not start","u":"troubleshooting.html#a-session-will-not-start","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Inside a session","u":"troubleshooting.html#inside-a-session","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Leftovers and cleanup","u":"troubleshooting.html#leftovers-and-cleanup","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Desktop","u":"troubleshooting.html#desktop","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Reporting a problem","u":"troubleshooting.html#reporting-a-problem","s":"Troubleshooting","g":"Troubleshooting"},{"t":"Security model","u":"security.html","s":"What a session can and cannot reach, per policy, what survives it, and what happens on a c","g":"Page"},{"t":"1. What is isolated","u":"security.html#1-what-is-isolated","s":"Security model","g":"Security model"},{"t":"What each policy enforces","u":"security.html#what-each-policy-enforces","s":"Security model","g":"Security model"},{"t":"2. What can still reach the host","u":"security.html#2-what-can-still-reach-the-host","s":"Security model","g":"Security model"},{"t":"3. What survives after exit","u":"security.html#3-what-survives-after-exit","s":"Security model","g":"Security model"},{"t":"4. What happens when a session crashes","u":"security.html#4-what-happens-when-a-session-crashes","s":"Security model","g":"Security model"},{"t":"5. Choosing a policy for untrusted code","u":"security.html#5-choosing-a-policy-for-untrusted-code","s":"Security model","g":"Security model"},{"t":"Check it yourself","u":"security.html#check-it-yourself","s":"Security model","g":"Security model"},{"t":"Threat model","u":"threat-model.html","s":"What Incog defends against, and what it does not.","g":"Page"},{"t":"What Incog defends against","u":"threat-model.html#what-incog-defends-against","s":"Threat model","g":"Threat model"},{"t":"What it does not defend against","u":"threat-model.html#what-it-does-not-defend-against","s":"Threat model","g":"Threat model"},{"t":"Trust boundaries","u":"threat-model.html#trust-boundaries","s":"Threat model","g":"Threat model"},{"t":"Assumptions","u":"threat-model.html#assumptions","s":"Threat model","g":"Threat model"},{"t":"Changelog","u":"changelog.html","s":"Every release, newest first.","g":"Page"},{"t":"v0.1.10","u":"changelog.html#v0.1.10","s":"Changelog","g":"Changelog"},{"t":"v0.1.9","u":"changelog.html#v0.1.9","s":"Changelog","g":"Changelog"},{"t":"v0.1.8","u":"changelog.html#v0.1.8","s":"Changelog","g":"Changelog"},{"t":"v0.1.7","u":"changelog.html#v0.1.7","s":"Changelog","g":"Changelog"},{"t":"v0.1.6","u":"changelog.html#v0.1.6","s":"Changelog","g":"Changelog"},{"t":"v0.1.5","u":"changelog.html#v0.1.5","s":"Changelog","g":"Changelog"},{"t":"v0.1.4","u":"changelog.html#v0.1.4","s":"Changelog","g":"Changelog"},{"t":"v0.1.3","u":"changelog.html#v0.1.3","s":"Changelog","g":"Changelog"},{"t":"v0.1.0","u":"changelog.html#v0.1.0","s":"Changelog","g":"Changelog"}]</script>
+<script src="docs.js" defer></script>
 </body>
 </html>
