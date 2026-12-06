@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Fixed
+- Building from source failed with `unable to find library -lseccomp` when only the libseccomp runtime library was installed, not `libseccomp-dev`. The build now links against the runtime library directly.
+- A session was refused ("implicit mount exposes host identity data") when `HOME` contained `..`. `HOME` is now resolved, through `..` and symlinks, before it is compared with mount paths.
+
 ## 0.1.9 — 2026-12-06
 
 ### Added

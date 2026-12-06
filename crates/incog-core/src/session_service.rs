@@ -542,6 +542,8 @@ fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result
     let Some(home) = std::env::var_os("HOME").map(PathBuf::from) else {
         return Ok(());
     };
+    // Mount paths are canonical; HOME may hold `..` or a symlink.
+    let home = std::fs::canonicalize(&home).unwrap_or(home);
     let profile = plan
         .profile_name
         .as_ref()
@@ -586,15 +588,7 @@ fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result
         {
             continue;
         }
-        for rel in [
-            ".ssh",
-            ".gnupg",
-            ".aws",
-            ".config",
-            ".local/share",
-            ".codex",
-            ".claude",
-        ] {
+        for rel in incog_domain::sandbox::IDENTITY_DIRS {
             let denied = home.join(rel);
             if path.starts_with(&denied) || denied.starts_with(&path) {
                 return Err(CoreError::InvalidRequest(format!(
