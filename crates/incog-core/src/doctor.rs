@@ -1,4 +1,4 @@
-use incog_sandbox::doctor::{CheckStatus, DoctorReport};
+pub use incog_sandbox::doctor::{Check, CheckStatus, DoctorReport};
 
 pub fn run_doctor() -> DoctorReport {
     DoctorReport::run()

@@ -4,6 +4,10 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ## Unreleased
 
+### Added
+- **Tables for every listing on a terminal:** `incog sessions`, `profile list`, `profile show`, `policy list`, `inspect`, `doctor`, `profile credential list` and `integrations list`/`profile` draw aligned tables with colour (orange for incognito, blue for profiles, as in the session badge). They fit the terminal width: short columns never wrap, and less important ones (directory, shell, home) are hidden on narrow terminals. Sessions show short IDs and dates such as `today 11:56`. `policy list` says what each policy is for and summarises its files, network and kernel guards. `inspect` describes the session's policy in words instead of printing JSON.
+- When the output is piped, the listings keep the one-line-per-item format, so scripts are unaffected. `NO_COLOR` turns colour off; `INCOG_PLAIN=1` forces the plain format.
+
 ### Changed
 - Incognito zsh sessions load your Oh My Zsh theme and plugins by default (autosuggestions, syntax highlighting, Powerlevel10k), read-only. Your `.zshrc` still stays out, and now so do `~/.oh-my-zsh/custom/*.zsh` files, where exports and tokens often live: the session sees only `custom/plugins` and `custom/themes`. `[shell] incognito_theme = false` gives the plain prompt.
 

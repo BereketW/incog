@@ -5,6 +5,7 @@ mod osc_tint;
 mod picker;
 mod term_ui;
 mod tray;
+mod views;
 mod window;
 
 use std::ffi::OsString;
@@ -611,7 +612,24 @@ fn main() {
 fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
     match cmd {
         Commands::Sessions { all } => match SessionService::new().list(*all) {
+            Ok(rows) if rows.is_empty() && views::fancy() => views::no_sessions(*all),
             Ok(rows) if rows.is_empty() => println!("no sessions recorded yet"),
+            Ok(rows) if views::fancy() => {
+                let view: Vec<views::SessionView> = rows
+                    .iter()
+                    .map(|r| views::SessionView {
+                        id: &r.id,
+                        name: r.name.as_deref(),
+                        profile: r.profile_name.as_deref(),
+                        policy: &r.policy_name,
+                        shell: &r.shell,
+                        state: &r.lifecycle_state,
+                        created_at: &r.created_at,
+                        cwd: r.working_dir.as_deref(),
+                    })
+                    .collect();
+                views::sessions(&view, *all);
+            }
             Ok(rows) => {
                 for row in rows {
                     let opt = |key: &str, v: &Option<String>| {
@@ -667,6 +685,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
         }
         Commands::Integrations { command } => {
             match command {
+                IntegrationCommands::List if views::fancy() => {
+                    views::integrations(&list_host_integrations());
+                }
                 IntegrationCommands::List => {
                     for probe in list_host_integrations() {
                         let state = match &probe.availability {
@@ -688,6 +709,13 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     }
                 }
                 IntegrationCommands::Profile { name } => match list_profile_integrations(name) {
+                    Ok(rows) if views::fancy() => {
+                        let view: Vec<(&str, bool, String)> = rows
+                            .iter()
+                            .map(|r| (integration_id_label(r.id), r.configured, r.path.clone()))
+                            .collect();
+                        views::profile_integrations(name, &view);
+                    }
                     Ok(rows) => {
                         println!("profile `{name}` integration paths:");
                         for row in rows {
@@ -798,7 +826,11 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
         },
         Commands::Doctor => {
             let report = run_doctor();
-            print_doctor(&report);
+            if views::fancy() {
+                views::doctor(&report);
+            } else {
+                print_doctor(&report);
+            }
             if let Ok(recovery) = recover_interrupted_sessions() {
                 if recovery.stale_marked > 0 || recovery.orphan_tmp_removed > 0 {
                     println!(
@@ -880,7 +912,35 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 }
             }
             ProfileCommands::List => match list_profiles() {
+                Ok(rows) if rows.is_empty() && views::fancy() => views::no_profiles(),
                 Ok(rows) if rows.is_empty() => println!("no profiles yet"),
+                Ok(rows) if views::fancy() => {
+                    let view: Vec<views::ProfileView> = rows
+                        .into_iter()
+                        .map(|row| {
+                            let doc = show_profile(&row.name).ok();
+                            let git = doc.as_ref().and_then(|d| {
+                                match (&d.git.user_name, &d.git.user_email) {
+                                    (Some(n), Some(e)) => Some(format!("{n} <{e}>")),
+                                    (Some(n), None) => Some(n.clone()),
+                                    (None, Some(e)) => Some(format!("<{e}>")),
+                                    (None, None) => None,
+                                }
+                            });
+                            views::ProfileView {
+                                ssh: doc.as_ref().is_some_and(|d| d.integrations.ssh_agent),
+                                gpg: doc.as_ref().is_some_and(|d| d.integrations.gpg_agent),
+                                credentials: doc.as_ref().map_or(0, |d| d.credentials.len()),
+                                git,
+                                name: row.name,
+                                policy: row.default_policy,
+                                description: row.description.filter(|d| !d.is_empty()),
+                                home: row.home.display().to_string(),
+                            }
+                        })
+                        .collect();
+                    views::profiles(&view);
+                }
                 Ok(rows) => {
                     for row in rows {
                         let desc = row.description.unwrap_or_default();
@@ -943,6 +1003,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 },
             },
             ProfileCommands::Show { name } => match show_profile(name) {
+                Ok(doc) if views::fancy() => show_profile_card(&doc),
                 Ok(doc) => {
                     let home = incog_core::profile::home_path(&doc.name);
                     println!("name: {}", doc.name);
@@ -1109,6 +1170,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                             println!("no credential references on `{profile}`");
                             eprintln!("note: {}", list_import_block_reason());
                         }
+                        Ok(rows) if views::fancy() => views::credentials(profile, &rows),
                         Ok(rows) => {
                             for cred in rows {
                                 let mode = if cred.imported {
@@ -1178,6 +1240,32 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             },
         },
         Commands::Policy { command } => match command {
+            PolicyCommands::List if views::fancy() => {
+                let default = load_config().unwrap_or_default().general.default_policy;
+                let builtin: Vec<&str> = incog_core::policy::BUILTIN_POLICIES
+                    .iter()
+                    .map(|(n, _)| *n)
+                    .collect();
+                let view: Vec<views::PolicyView> = list_policy_names()
+                    .into_iter()
+                    .map(|name| {
+                        let text = policy_text(&name);
+                        let is_builtin = builtin.contains(&name.as_str())
+                            && text.as_deref()
+                                == incog_core::policy::BUILTIN_POLICIES
+                                    .iter()
+                                    .find(|(n, _)| *n == name)
+                                    .map(|(_, t)| *t);
+                        views::PolicyView {
+                            policy: load_policy_by_name(&name),
+                            builtin: is_builtin,
+                            default: name == default,
+                            name,
+                        }
+                    })
+                    .collect();
+                views::policies(&view);
+            }
             PolicyCommands::List => {
                 for name in list_policy_names() {
                     println!("{name}");
@@ -1534,6 +1622,202 @@ fn format_time(stored: &str) -> String {
     )
 }
 
+/// `incog profile show` on a terminal.
+fn show_profile_card(doc: &incog_core::profile::ProfileDocument) {
+    use views::{value, value_dim, value_flag, value_none, value_when};
+    let home = incog_core::profile::home_path(&doc.name)
+        .display()
+        .to_string();
+    let mut rows = vec![("policy", value(&doc.default_policy))];
+    if let Some(d) = doc.description.as_deref().filter(|d| !d.is_empty()) {
+        rows.push(("description", value(d)));
+    }
+    rows.push(("home", value(views::tilde(&home))));
+    rows.push((
+        "shell",
+        doc.shell
+            .as_deref()
+            .map(value)
+            .unwrap_or_else(|| value_dim("your login shell")),
+    ));
+    rows.push((
+        "shell config",
+        value(match doc.shell_bootstrap.mode {
+            incog_core::profile::ShellBootstrapMode::CopyHost => "copied from the host",
+            _ => "minimal starter (edit it in the profile)",
+        }),
+    ));
+    let git = match (&doc.git.user_name, &doc.git.user_email) {
+        (None, None) => value_none(),
+        (n, e) => value(format!(
+            "{} <{}>",
+            n.as_deref().unwrap_or("-"),
+            e.as_deref().unwrap_or("-")
+        )),
+    };
+    rows.push(("git identity", git));
+    if doc.git.signing_key.is_some() || doc.git.sign_commits {
+        rows.push((
+            "git signing",
+            value(format!(
+                "{} key {}{}",
+                doc.git.signing_format.as_deref().unwrap_or("openpgp"),
+                doc.git.signing_key.as_deref().unwrap_or("-"),
+                if doc.git.sign_commits {
+                    ", every commit"
+                } else {
+                    ""
+                }
+            )),
+        ));
+    }
+    rows.push((
+        "ssh agent",
+        value_flag(doc.integrations.ssh_agent, "forwarded", "not forwarded"),
+    ));
+    rows.push((
+        "gpg agent",
+        value_flag(
+            doc.integrations.gpg_agent,
+            "forwarded (signing only)",
+            "not forwarded",
+        ),
+    ));
+    rows.push((
+        "claude code",
+        value_flag(
+            doc.integrations.claude_code,
+            "own login in the profile",
+            "off",
+        ),
+    ));
+    rows.push((
+        "codex",
+        value_flag(doc.integrations.codex, "own login in the profile", "off"),
+    ));
+    if !doc.environment.is_empty() {
+        let vars: Vec<String> = doc
+            .environment
+            .iter()
+            .map(|(k, v)| {
+                if is_sensitive_env_key(k) {
+                    format!("{k}=[REDACTED]")
+                } else {
+                    format!("{k}={v}")
+                }
+            })
+            .collect();
+        rows.push(("environment", value(vars.join("\n"))));
+    }
+    if !doc.credentials.is_empty() {
+        let creds: Vec<String> = doc
+            .credentials
+            .iter()
+            .map(|c| match c.provider.as_str() {
+                "command" => format!("{} → ${}", c.name, c.env.as_deref().unwrap_or("?")),
+                _ => format!("{} → ~/{}", c.name, c.target.trim_start_matches('/')),
+            })
+            .collect();
+        rows.push(("secrets", value(creds.join("\n"))));
+    }
+    if !doc.tools.is_empty() {
+        let tools: Vec<String> = doc.tools.iter().map(|t| t.name.clone()).collect();
+        rows.push(("tools", value(tools.join(", "))));
+    }
+    if let Some(t) = &doc.created_at {
+        rows.push(("created", value_when(t)));
+    }
+    if let Some(t) = &doc.updated_at {
+        rows.push(("updated", value_when(t)));
+    }
+    rows.push(("id", value_dim(&doc.id)));
+    views::card(&format!("Profile {}", doc.name), "", &rows);
+    views::print_hint(&format!(
+        "incog --profile {0} · incog profile update {0} --help · incog profile credential list {0}",
+        doc.name
+    ));
+}
+
+/// `incog inspect` on a terminal.
+fn inspect_card(record: &incog_core::storage::SessionRecord, pid: Option<u32>, alive: bool) {
+    use views::{value, value_dim, value_kind, value_none, value_state, value_when};
+    let mut rows = vec![
+        ("session", value_kind(record.profile_name.as_deref())),
+        (
+            "name",
+            record.name.as_deref().map(value).unwrap_or_else(value_none),
+        ),
+        ("state", value_state(&record.lifecycle_state)),
+        ("policy", value(&record.policy_name)),
+    ];
+    if let Some(policy) = record
+        .policy_snapshot
+        .as_deref()
+        .and_then(|s| serde_json::from_str::<SecurityPolicy>(s).ok())
+    {
+        rows.push(("files", value(views::filesystem_summary(&policy))));
+        rows.push(("network", value(views::network_summary(&policy))));
+        rows.push(("kernel guards", value(views::hardening_summary(&policy))));
+    }
+    rows.push(("shell", value(&record.shell)));
+    rows.push((
+        "directory",
+        record
+            .working_dir
+            .as_deref()
+            .map(|d| value(views::tilde(d)))
+            .unwrap_or_else(|| value_dim("its own home")),
+    ));
+    let home = match &record.ephemeral_home {
+        Some(home) => value(format!(
+            "{} (temporary{})",
+            views::tilde(home),
+            if std::path::Path::new(home).exists() {
+                ""
+            } else {
+                ", deleted"
+            }
+        )),
+        None => match &record.profile_name {
+            Some(p) => value(format!(
+                "{} (profile)",
+                views::tilde(&incog_core::profile::home_path(p).display().to_string())
+            )),
+            None => value_none(),
+        },
+    };
+    rows.push(("home", home));
+    rows.push((
+        "started",
+        value_when(record.started_at.as_deref().unwrap_or(&record.created_at)),
+    ));
+    if let Some(ended) = &record.ended_at {
+        rows.push(("ended", value_when(ended)));
+    }
+    if let Some(cleanup) = record.cleanup_state.as_deref().filter(|c| *c != "none") {
+        rows.push(("cleanup", value(cleanup)));
+    }
+    if let Some(pid) = pid {
+        rows.push((
+            "process",
+            value(format!(
+                "{pid} ({})",
+                if alive { "running" } else { "gone" }
+            )),
+        ));
+    }
+    rows.push(("id", value_dim(&record.id)));
+    views::card("Session", &record.id[..8.min(record.id.len())], &rows);
+    if record.lifecycle_state == "running" && !alive && pid.is_some() {
+        views::print_hint("the process is gone; `incog recover` will clean this up");
+    } else if record.lifecycle_state == "running" {
+        views::print_hint(&format!(
+            "incog close {}",
+            &record.id[..8.min(record.id.len())]
+        ));
+    }
+}
+
 fn inspect_session(key: &str) {
     let details = match SessionService::new().inspect(key) {
         Ok(Some(d)) => d,
@@ -1544,6 +1828,10 @@ fn inspect_session(key: &str) {
     };
     let (record, pid, alive) = (details.record, details.pid, details.process_alive);
     let resources = details.resources;
+    if views::fancy() {
+        inspect_card(&record, pid, alive);
+        return;
+    }
     println!("id:        {}", record.id);
     if let Some(name) = &record.name {
         println!("name:      {name}");

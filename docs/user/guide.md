@@ -34,6 +34,8 @@ incog integrations import claude --profile personal --from host --full
 
 Incognito sessions are not kept in `incog sessions --all` once they end and their temporary home is removed. Profile sessions are.
 
+On a terminal, listings (`sessions`, `profile list`, `profile show`, `policy list`, `inspect`, `doctor`) are drawn as tables sized to the window; short IDs and names work wherever an ID is asked for. Piped into another program they print one line per item, a format scripts can rely on. `NO_COLOR=1` drops the colour; `INCOG_PLAIN=1` gives the one-line format on a terminal too.
+
 Shell completion is installed by the release tarball, `.deb` and AUR package. To set it up by hand: `incog completion zsh > ~/.local/share/zsh/site-functions/_incog` (that directory must be in `fpath`), `incog completion bash > ~/.local/share/bash-completion/completions/incog`, or `incog completion fish > ~/.config/fish/completions/incog.fish`.
 
 ## Shell integration

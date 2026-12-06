@@ -81,6 +81,27 @@ inc run -- /bin/sh -c 'echo x > $HOME/f' >/dev/null 2>&1
 check "options after run work too"       "^restricted-offline$"    -- run --policy restricted -- /bin/sh -c 'getent hosts example.com >/dev/null || echo restricted-offline'
 check "options before run work"          "^restricted-offline$"    -- --policy restricted run -- /bin/sh -c 'getent hosts example.com >/dev/null || echo restricted-offline'
 check_not "subcommand help is not cluttered" "--max-age|--window"  -- profile create --help
+# Listings: a table on a terminal, the stable one-line format when piped.
+tty_out=$(python3 -c '
+import os, pty, sys
+pid, fd = pty.fork()
+if pid == 0:
+    os.environ["NO_COLOR"] = "1"
+    os.execv(sys.argv[1], sys.argv[1:])
+out = b""
+while True:
+    try:
+        d = os.read(fd, 65536)
+    except OSError:
+        break
+    if not d:
+        break
+    out += d
+os.waitpid(pid, 0)
+sys.stdout.write(out.decode("utf8", "replace"))
+' "$INCOG" policy list 2>&1)
+grep -q "╭" <<<"$tty_out" && grep -q "KERNEL GUARDS" <<<"$tty_out" && ok "listings draw a table on a terminal" || bad "listings draw a table on a terminal" "$tty_out"
+check "listings stay one line per item when piped" "^private$" -- policy list
 [ "$(temp_homes)" = 0 ] && ok "home deleted on exit" || bad "home deleted on exit" "$(ls "$FX/tmp")"
 [ "$(rows "select count(*) from sessions where session_type='ephemeral'")" = 0 ] && ok "no session record left" || bad "no session record left"
 mkdir -p "$FX/other"

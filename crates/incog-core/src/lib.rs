@@ -37,6 +37,7 @@ pub mod policy {
     pub use incog_policy::{
         compile_policy, list_policy_names, load_config, load_policy_by_name, policy_text,
         resolve_policy_path, validate_deny_vs_mounts, DefaultNetwork, IncogConfig,
+        BUILTIN_POLICIES,
     };
 }
 
@@ -56,7 +57,7 @@ pub mod profile {
 pub mod tools {
     pub use incog_adapters::{
         adapter_spec, AdapterSpec, ClaudeImportOptions, IntegrationAvailability, IntegrationId,
-        IntegrationInspectReport,
+        IntegrationInspectReport, IntegrationProbe,
     };
     pub use incog_credentials::list_import_block_reason;
 }
@@ -64,4 +65,9 @@ pub mod tools {
 /// The sandbox program in use, for `incog version`.
 pub fn sandbox_backend_path() -> Option<std::path::PathBuf> {
     incog_sandbox::bubblewrap::bubblewrap_path()
+}
+
+/// Session records, for the CLI.
+pub mod storage {
+    pub use incog_storage::SessionRecord;
 }
