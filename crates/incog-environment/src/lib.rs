@@ -6,7 +6,10 @@ pub mod shell;
 mod shell_mounts;
 pub mod xdg;
 
-pub use incognito_theme::{incognito_theme_mounts, write_incognito_theme_rc};
+pub use incognito_theme::{
+    incognito_theme_mounts, profile_has_own_omz, remove_profile_host_theme,
+    write_incognito_theme_rc, write_profile_host_theme, PROFILE_HOST_THEME,
+};
 pub use prompt::{write_minimal_shell_rc, write_prompt_files, POSIX_ENV_FILE};
 pub use shell::{detect_user_shell, resolve_shell, ShellError};
 pub use shell_mounts::shell_runtime_mounts;

@@ -51,6 +51,9 @@ fn append_open_policy_ro_binds(cmd: &mut Command) {
     ro_bind_if_exists(cmd, "/lib");
     ro_bind_if_exists(cmd, "/lib64");
     ro_bind_if_exists(cmd, "/etc");
+    // NixOS keeps programs in the store, reached through these links.
+    ro_bind_if_exists(cmd, "/nix/store");
+    ro_bind_if_exists(cmd, "/run/current-system");
     bind_dynamic_linker_deps(cmd);
 }
 
@@ -222,6 +225,7 @@ pub fn run_interactive(
 
     cmd.arg("--bind").arg(&home).arg(&home);
     apply_mounts(&mut cmd, &under_home);
+    link_nix_profile(&mut cmd, home_path);
 
     let start_dir = prepared
         .launch_cwd
@@ -947,6 +951,22 @@ fn bind_dynamic_linker_deps(cmd: &mut Command) {
 
 fn linker_bind_needed(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|m| !m.file_type().is_symlink())
+}
+
+/// Nix: programs installed with `nix profile` / `nix-env` are reached through
+/// `~/.nix-profile`, which the session's own home lacks. Recreate the link when
+/// it points into the (read-only) store, and only if the home has none.
+fn link_nix_profile(cmd: &mut Command, session_home: &Path) {
+    let Some(host_home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
+        return;
+    };
+    let Ok(target) = std::fs::canonicalize(host_home.join(".nix-profile")) else {
+        return;
+    };
+    let link = session_home.join(".nix-profile");
+    if target.starts_with("/nix/store") && std::fs::symlink_metadata(&link).is_err() {
+        cmd.arg("--symlink").arg(&target).arg(&link);
+    }
 }
 
 fn ro_bind_if_exists(cmd: &mut Command, path: &str) {

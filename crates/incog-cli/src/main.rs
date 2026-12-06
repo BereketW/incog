@@ -4,6 +4,7 @@ mod kitty;
 mod osc_tint;
 mod picker;
 mod term_ui;
+#[cfg(feature = "tray")]
 mod tray;
 mod views;
 mod window;
@@ -831,8 +832,14 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
         },
         Commands::Pick { print } => pick_session(*print),
         Commands::Tray => {
+            #[cfg(feature = "tray")]
             if let Err(err) = tray::run() {
                 eprintln!("error: {err}");
+                std::process::exit(1);
+            }
+            #[cfg(not(feature = "tray"))]
+            {
+                eprintln!("error: this build of incog has no panel icon (built without the `tray` feature)");
                 std::process::exit(1);
             }
         }

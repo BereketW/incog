@@ -81,6 +81,8 @@ fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAcces
         let canonical = if rule.access != FilesystemAccess::Deny {
             if is_well_known_system_root(&expanded) && expanded.exists() {
                 expanded.clone()
+            } else if optional_system_path(&expanded) && !expanded.exists() {
+                continue;
             } else {
                 match canonicalize_for_policy(&expanded) {
                     Ok(path) => path,
@@ -130,6 +132,10 @@ fn is_well_known_system_root(path: &std::path::Path) -> bool {
             | Some("/etc/ld.so.cache")
             | Some("/etc/localtime")
             | Some("/etc/ssl")
+            // NixOS: programs live in the store; these links must keep their path.
+            | Some("/nix/store")
+            | Some("/run/current-system")
+            | Some("/etc/profiles")
     )
 }
 
@@ -143,6 +149,9 @@ fn optional_system_path(path: &std::path::Path) -> bool {
             | Some("/etc/localtime")
             | Some("/etc/ssl")
             | Some("/etc/nsswitch.conf")
+            | Some("/nix/store")
+            | Some("/run/current-system")
+            | Some("/etc/profiles")
     )
 }
 

@@ -2,6 +2,16 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Added
+- **NixOS:** sessions reach programs in `/nix/store` through `/run/current-system`, `/etc/profiles` and `~/.nix-profile` (linked into the session's home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.
+- `packaging/nix/package.nix`, a nixpkgs package (with `test.nix` to build it from a checkout).
+- The `tray` build feature (on by default) holds the panel icon and its `ksni` dependency; `--no-default-features` builds without it, which every other dependency packaged in Debian allows.
+
+### Changed
+- **Profiles get your zsh theme and plugins too.** Profiles created without `--copy-shell-config` load your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k) read-only, as incognito sessions do, with their own history kept. A profile's `.zshrc` that is still the unedited starter is updated to do this; an edited one is left alone, and a profile with its own Oh My Zsh install keeps it. The setting is now `[shell] host_theme` (`incognito_theme` still works).
+
 ## 0.1.11 — 2026-12-06
 
 ### Added

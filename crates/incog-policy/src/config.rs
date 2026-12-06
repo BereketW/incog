@@ -57,18 +57,17 @@ pub enum EnvironmentMode {
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct ShellConfig {
-    /// Incognito zsh sessions load the host Oh My Zsh theme and plugins
-    /// (read-only), but never the host `.zshrc` or `custom/*.zsh`. On by
-    /// default; `false` starts incognito with a plain prompt.
-    #[serde(default = "default_true")]
-    pub incognito_theme: bool,
+    /// zsh sessions (incognito and profiles) load the host Oh My Zsh theme and
+    /// plugins, read-only, but never the host `.zshrc` or `custom/*.zsh`. On by
+    /// default; `false` gives a plain prompt. Called `incognito_theme` before
+    /// 0.1.12, which is still read.
+    #[serde(default = "default_true", alias = "incognito_theme")]
+    pub host_theme: bool,
 }
 
 impl Default for ShellConfig {
     fn default() -> Self {
-        Self {
-            incognito_theme: true,
-        }
+        Self { host_theme: true }
     }
 }
 

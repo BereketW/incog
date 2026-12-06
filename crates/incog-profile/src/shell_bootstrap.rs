@@ -7,6 +7,8 @@ use incog_environment::detect_user_shell;
 use crate::document::{ProfileDocument, ShellBootstrapMode};
 
 const TEMPLATE_ZSH: &str = include_str!("../../../integrations/zsh/incog-profile.zsh");
+/// The starter `.zshrc` profiles got from 0.1.0 to 0.1.11, which loaded no theme.
+const TEMPLATE_ZSH_V1: &str = include_str!("zshrc_starter_v1.zsh");
 const TEMPLATE_BASH: &str = include_str!("../../../integrations/bash/incog-profile.bash");
 const TEMPLATE_FISH: &str = include_str!("../../../integrations/fish/incog-profile.fish");
 const TEMPLATE_NU: &str = include_str!("../../../integrations/nu/incog-profile.nu");
@@ -40,6 +42,21 @@ pub fn import_host_shell_config(home: &Path, doc: &ProfileDocument) -> Result<()
         ShellKind::Fish => copy_wrapped_fish(home, &host),
         ShellKind::Other => install_minimal_templates(home),
     }
+}
+
+/// Replaces a profile's `.zshrc` that is still exactly an older Incog starter
+/// with the current one (which loads the host theme). Edited files are left
+/// alone. Returns whether it replaced the file.
+pub fn upgrade_starter_zshrc(home: &Path) -> bool {
+    let path = home.join(".zshrc");
+    let Ok(current) = std::fs::read_to_string(&path) else {
+        return false;
+    };
+    let old = format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH_V1}");
+    if current != old {
+        return false;
+    }
+    std::fs::write(&path, format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH}")).is_ok()
 }
 
 fn install_minimal_templates(home: &Path) -> Result<(), String> {
@@ -205,5 +222,21 @@ mod tests {
         assert!(std::path::Path::new(&home.join(".config/fish/config.fish")).is_file());
         let bpp = std::fs::read_to_string(home.join(".bash_profile")).unwrap();
         assert!(bpp.contains(".bashrc"));
+    }
+
+    #[test]
+    fn only_an_unedited_starter_zshrc_is_upgraded() {
+        let dir = tempfile::tempdir().unwrap();
+        let rc = dir.path().join(".zshrc");
+        std::fs::write(&rc, format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH_V1}")).unwrap();
+        assert!(upgrade_starter_zshrc(dir.path()));
+        assert!(std::fs::read_to_string(&rc)
+            .unwrap()
+            .contains(".incog/host-theme.zsh"));
+        assert!(!upgrade_starter_zshrc(dir.path()), "already current");
+        let edited = format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH_V1}alias ll='ls -l'\n");
+        std::fs::write(&rc, &edited).unwrap();
+        assert!(!upgrade_starter_zshrc(dir.path()));
+        assert_eq!(std::fs::read_to_string(&rc).unwrap(), edited);
     }
 }

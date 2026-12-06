@@ -35,6 +35,19 @@ access = "read"
 path = "/lib64"
 access = "read"
 
+# NixOS: programs live in the store. Skipped where these do not exist.
+[[filesystem.rules]]
+path = "/nix/store"
+access = "read"
+
+[[filesystem.rules]]
+path = "/run/current-system"
+access = "read"
+
+[[filesystem.rules]]
+path = "/etc/profiles"
+access = "read"
+
 [[filesystem.rules]]
 path = "/etc/passwd"
 access = "read"

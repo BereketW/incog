@@ -33,7 +33,7 @@ pub struct SandboxPlan {
     /// Where the interactive shell should start (host cwd when the user launched incog).
     #[serde(default)]
     pub launch_cwd: Option<String>,
-    /// Incognito only: load the host Oh My Zsh theme and plugins (config `[shell] incognito_theme`).
+    /// Incognito: load the host Oh My Zsh theme and plugins (config `[shell] host_theme`).
     #[serde(default)]
     pub ephemeral_shell_theme: bool,
     /// Paths from `deny` rules, hidden inside the sandbox even when a broader

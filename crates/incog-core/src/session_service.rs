@@ -128,7 +128,7 @@ impl<B: SandboxBackend> SessionService<B> {
         plan.ephemeral = request.temporary;
         plan.session_marker_id = Some(session.id.to_string());
         if request.temporary && request.profile_name.is_none() {
-            plan.ephemeral_shell_theme = config.shell.incognito_theme;
+            plan.ephemeral_shell_theme = config.shell.host_theme;
             plan.mounts
                 .extend(incog_adapters::tool_execution_mounts(true, true));
             plan.extra_env
@@ -208,8 +208,30 @@ impl<B: SandboxBackend> SessionService<B> {
                 .map(std::path::PathBuf::from)
                 .unwrap_or_default();
             if !host_home.as_os_str().is_empty() {
-                plan.mounts
-                    .extend(incog_profile::shell_runtime_mounts(&home_path, &host_home));
+                if doc.shell_bootstrap.mode == incog_profile::ShellBootstrapMode::CopyHost {
+                    // A copied host rc: mount what it references.
+                    plan.mounts
+                        .extend(incog_profile::shell_runtime_mounts(&home_path, &host_home));
+                } else {
+                    // Starter rc: the host's Oh My Zsh theme and plugins, the same
+                    // narrow read-only binds as incognito (no .zshrc, no custom/*.zsh).
+                    incog_profile::upgrade_starter_zshrc(&home_path);
+                    let themed = config.shell.host_theme
+                        && incog_environment::write_profile_host_theme(&home_path, &host_home)
+                            .map_err(|e| {
+                                CoreError::InvalidRequest(format!("profile shell: {e}"))
+                            })?;
+                    if themed {
+                        plan.mounts.extend(
+                            incog_environment::incognito_theme_mounts(&home_path, &host_home)
+                                .map_err(|e| {
+                                    CoreError::InvalidRequest(format!("profile shell: {e}"))
+                                })?,
+                        );
+                    } else {
+                        incog_environment::remove_profile_host_theme(&home_path);
+                    }
+                }
             }
         }
         validate_deny_vs_mounts(&request.policy, &plan)?;

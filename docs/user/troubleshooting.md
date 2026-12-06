@@ -23,7 +23,7 @@ Start with `incog doctor`. Every error names a diagnostic id (`error[E-...]`), t
 | No network or DNS | `restricted` has no network by design. `project` and custom default-deny policies get `/etc/resolv.conf` and `/etc/hosts`; if your resolver lives elsewhere, add it as a read rule. `[defaults] network = "disabled"` in `config.toml` turns the network off everywhere. |
 | `git push` over SSH asks for a password | The SSH agent is not forwarded by default. `incog profile update work --ssh-agent` (never under default-deny policies), or `allow_ssh_agent = true` in a policy. |
 | A tool cannot find its login | Profile sessions have their own home. Log in once inside the profile, or import: `incog integrations import claude --profile work --from host`. |
-| Oh My Zsh / Powerlevel10k missing in a profile | `incog profile import-shell-config work`. In incognito they load by default from `~/.oh-my-zsh`; check `[shell] incognito_theme` is not `false`. Plugins sourced from your `.zshrc` by other managers (zinit, antidote) are not loaded. |
+| Oh My Zsh / Powerlevel10k missing in a profile or incognito | They load by default from `~/.oh-my-zsh`; check `[shell] host_theme` is not `false`, and that the profile's `.zshrc` still sources `~/.incog/host-theme.zsh` (or run `incog profile import-shell-config NAME` to copy your host `.zshrc`). Plugins loaded by other managers (zinit, antidote) are not loaded. |
 | Session closed by itself | `--max-age` / `--idle-timeout`, or `max_session_age` / `idle_timeout` in `config.toml`. Incog prints which one. |
 | `ulimit -n` is low, or "Cannot fork" | The policy sets `[limits]`. `incog --policy NAME --preview` shows them. |
 

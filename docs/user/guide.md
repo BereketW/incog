@@ -47,15 +47,15 @@ Host machine (once): see [integrations/shell/README.md](../../integrations/shell
 | Session | What you get |
 |---------|--------------|
 | Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
-| Other profiles | A minimal starter `.zshrc` you can edit inside the profile |
+| Other profiles | A starter `.zshrc` that loads your Oh My Zsh theme and plugins read-only (not your host `.zshrc`), with the profile's own history. Edit it freely; remove its theme block, or install Oh My Zsh inside the profile, to manage the shell yourself |
 | Incognito, with Oh My Zsh on the host | Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but **not** your `.zshrc` or `~/.oh-my-zsh/custom/*.zsh`: exports, aliases and tokens kept there stay out. History is not saved. |
-| Incognito, with `incognito_theme = false` | A clean zsh with only the Incog badge |
+| Incognito and profiles, with `host_theme = false` | A clean zsh with only the Incog badge |
 
-For a plain prompt in incognito, in `~/.config/incog/config.toml`:
+For a plain prompt in incognito and profiles, in `~/.config/incog/config.toml`:
 
 ```toml
 [shell]
-incognito_theme = false
+host_theme = false
 ```
 
 Sessions can use the shared theme files but cannot change them on the host. To customise a profile's shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.
@@ -211,7 +211,7 @@ show_ephemeral_disclaimer = true
 persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
 
 [shell]
-incognito_theme = true           # your Oh My Zsh theme/plugins in incognito (not .zshrc)
+host_theme = true                # your Oh My Zsh theme/plugins in incognito and profiles (not .zshrc)
 
 [defaults]
 network = "host"                 # "disabled": no network in any session
