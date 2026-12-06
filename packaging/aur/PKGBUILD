@@ -1,6 +1,6 @@
 # Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
 pkgname=incog-bin
-pkgver=0.1.7
+pkgver=0.1.8
 pkgrel=1
 pkgdesc="Private and per-identity terminal sessions (Bubblewrap, Landlock, seccomp)"
 arch=('x86_64' 'aarch64')
@@ -11,8 +11,8 @@ provides=('incog')
 conflicts=('incog')
 source_x86_64=("$url/releases/download/v$pkgver/incog-x86_64-unknown-linux-gnu.tar.gz")
 source_aarch64=("$url/releases/download/v$pkgver/incog-aarch64-unknown-linux-gnu.tar.gz")
-sha256sums_x86_64=('e4f4e605550224e2140bb421fe24e88630b27ade8c87e69900ca315e973d7a1f')
-sha256sums_aarch64=('6c5fec8cd88b877f7328dee28d5696b46cd8dce4cc4bd6c1d34b73f05c305da4')
+sha256sums_x86_64=('9e5d7f43e18cfbeb33024765da4e6d1a413679e9746b173d933f6645067836b1')
+sha256sums_aarch64=('ddfa196ab531a1aaf8b017742e665e064eb465a21e8b9e4842858ed9e4e9eb5d')
 
 package() {
   cd "incog-${CARCH}-unknown-linux-gnu"
