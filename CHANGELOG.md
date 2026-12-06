@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.10 — 2026-12-06
 
 ### Added
 - **Tables for every listing on a terminal:** `incog sessions`, `profile list`, `profile show`, `policy list`, `inspect`, `doctor`, `profile credential list` and `integrations list`/`profile` draw aligned tables with colour (orange for incognito, blue for profiles, as in the session badge). They fit the terminal width: short columns never wrap, and less important ones (directory, shell, home) are hidden on narrow terminals. Sessions show short IDs and dates such as `today 11:56`. `policy list` says what each policy is for and summarises its files, network and kernel guards. `inspect` describes the session's policy in words instead of printing JSON.

@@ -1,3 +1,16 @@
+incog (0.1.10-1) unstable; urgency=medium
+
+  * Listings (sessions, profiles, policies, doctor, inspect) are tables
+    on a terminal; piped output is unchanged.
+  * Incognito zsh loads the Oh My Zsh theme and plugins by default,
+    without the host .zshrc or custom/*.zsh.
+  * Claude import: --project, incremental, per-category summary; no
+    longer copies host shell snapshots or session markers.
+  * Man pages for every command.
+  * Builds without libseccomp-dev; HOME with .. or symlinks resolved.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Sun, 06 Dec 2026 20:00:00 +0300
+
 incog (0.1.9-1) unstable; urgency=medium
 
   * Starting from the home directory works: the session starts in its own
