@@ -136,7 +136,7 @@ incog --policy restricted --temporary
 | `ephemeral` | temporary | like `private` | host |
 | `project` | temporary | only system files read-only and the project writable; `~/.ssh`, `~/.gnupg`, `~/.aws` hidden | host |
 | `restricted` | temporary | like `project` | none |
-| `agent` | temporary | like `project` | outgoing TCP to 22, 80, 443 only (no local services); Linux 6.7+ |
+| `agent` | temporary | like `project` | outgoing TCP to 22, 80, 443 only, to any host (local services only on those ports); UDP and DNS unfiltered; Linux 6.7+ |
 | `agent-strict` | temporary | like `project` | only listed hosts (Claude Code, Codex, GitHub, npm, PyPI, crates.io) through Incog's proxy; no DNS or UDP; any kernel |
 | `standard` | your real home | everything | host |
 
@@ -161,6 +161,9 @@ allow_tcp_ports = [443, 22]
 - Programs find the proxy through `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY`, which curl, git, npm, pnpm, pip, cargo, Go, Claude Code and Codex all use; Node's own `fetch` gets it through `NODE_USE_ENV_PROXY=1`. A program that ignores these variables cannot connect at all.
 - With port 22 allowed, `ssh` and git over SSH go through the proxy as well (`GIT_SSH_COMMAND`, plus a `ProxyCommand` for plain `ssh` where `/etc/ssh` is visible).
 - A name that resolves to this machine or to a link-local address (such as cloud metadata at `169.254.169.254`) is refused, even when it is listed; list the IP itself if you mean it.
+- A name matched only by a wildcard must also resolve to a public address: anyone who controls a name under `*.example.com` could point it at your LAN. To reach an internal host (`10.x`, `192.168.x`, `100.64.x`, `fd00::/8`), list its exact name (`git.corp.example`) or its IP.
+- The proxy serves at most 256 connections at once per session.
+- An allow-list limits where traffic goes, not what it carries: a session can still upload to any listed host. See [security-model.md](./security-model.md#2-what-can-still-reach-the-host).
 - When the session ends, Incog lists the destinations it blocked, so you know what to add.
 
 Resource limits. `max_processes`, `max_memory_mb` and `max_cpu_percent` put the session in its own systemd user scope (cgroup), so they need a systemd user session; `max_open_files` works everywhere.
@@ -250,9 +253,11 @@ incog recover
 
 Clears stale session rows and ephemeral temp dirs where safe.
 
-## Limitations (see also [threat-model.md](./threat-model.md))
+## Limitations (see also [security-model.md](./security-model.md) and [threat-model.md](./threat-model.md))
 
 - Not a VM; host kernel bugs and misconfiguration can break isolation.
+- The project directory is writable, and anything a session writes there (git hooks, `.git/config`, build scripts, `.envrc`) runs with your full privileges if you later use it outside Incog. Review changes, including in `.git/`, after an untrusted session.
+- `private` and `project` share your network, so sessions can reach services listening on your localhost. Use `restricted` or `agent-strict` to cut that off.
 - Terminal emulators may keep scrollback outside Incog’s control.
 - Profile sessions with host workspace mounts can **read** host project trees you imported into Claude metadata.
 - `sudo incog` is unsupported — use your normal user shell with `incog` on `PATH`.

@@ -6,6 +6,15 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ### Added
 - `agent-strict` policy preset: like `agent`, but only the hosts Claude Code, Codex, GitHub and the npm, Yarn, PyPI and crates.io registries need, through the `allow_domains` proxy. No DNS or UDP, and no Linux 6.7 requirement.
+- **Security model** ([docs/user/security-model.md](docs/user/security-model.md)): what each policy enforces, what can still reach the host, what survives a session, and what happens on a crash, with measured results. The threat model is rewritten to match.
+- `scripts/security-audit.py`: runs a probe inside a session for each policy, using your real desktop environment with fake secrets planted, and reports what was reachable (keys, tokens, desktop and agent sockets, host processes, kernel interfaces, network, localhost). It exits with status 1 if a boundary failed.
+
+### Security
+- The hardened policies (`project`, `restricted`, `agent`, `agent-strict`) now also block new namespaces created through `clone` and `clone3`. Blocking `unshare` alone left nested user namespaces open, and with them kernel interfaces such as nftables that many privilege escalations use. `clone3` now fails with `ENOSYS`, so C libraries fall back to `clone`, as under Docker. Headless Chrome needs `--no-sandbox` in these policies, as it does in Docker.
+- The hardened policies also block `io_uring` and the newer mount system calls (`fsopen`, `fsmount`, `move_mount`, `open_tree` and others).
+- Closing the terminal window (`SIGHUP`), `kill`/logout (`SIGTERM`) and Ctrl+C on `incog run -- cmd` now end the session cleanly. Before, Incog itself was killed, so an incognito session's home and record stayed on disk until the next `incog` command. The sandbox is asked to stop and killed after 3 seconds.
+- Host allow-list proxy: names matched only by a wildcard (`*.example.com`) may no longer resolve to private-network addresses (`10/8`, `172.16/12`, `192.168/16`, `100.64/10`, `fc00::/7`), so a name under the wildcard cannot be pointed at your LAN. List an internal host's exact name or IP to reach it. `0.0.0.0/8` and NAT64-mapped loopback are refused for all names.
+- Host allow-list proxy: at most 256 connections at once per session; more get `503`. Before, every connection took a host thread with no limit. The request parser is now fuzz-tested.
 
 ## 0.1.7 — 2026-12-05
 

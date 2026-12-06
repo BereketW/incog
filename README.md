@@ -27,7 +27,7 @@ Linux already has ways to separate things. Incog is for the gap between them: *q
 
 Where the others are stronger, use them: a **separate user or VM** isolates more completely (Incog shares your kernel and, outside `restricted`, your network). **Firejail** has hundreds of ready-made profiles for desktop apps; Incog is for terminals. **Distrobox** gives you another distro's userland.
 
-What Incog does not protect against is in the [threat model](docs/user/threat-model.md).
+What each policy enforces, what can still reach your host, what survives a session and what happens on a crash: [security model](docs/user/security-model.md), with an audit you can run yourself (`scripts/security-audit.py`). What Incog does not protect against: [threat model](docs/user/threat-model.md).
 
 ## Quick start
 
@@ -63,6 +63,7 @@ Prefer to read the installer first, or build from source? See [docs/user/install
 | [Contributing](CONTRIBUTING.md) | Build, test, rules for changes |
 | [Install](docs/user/install.md) | `cargo install`, PATH, shell setup |
 | [Compatibility](docs/user/compatibility.md) | Distros, kernel, namespaces |
+| [Security model](docs/user/security-model.md) | What each policy enforces, what reaches the host, what survives, crashes |
 | [Threat model](docs/user/threat-model.md) | What Incog does and does not protect |
 | [Progress](docs/development/progress.md) | Milestones and tests |
 | [SRS](srs.md) / [SAD](sad.md) | Requirements and architecture |

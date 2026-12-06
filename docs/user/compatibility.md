@@ -61,6 +61,18 @@ The tint asks the terminal for its background first (OSC 11), followed by a requ
 | seccomp | `restricted` (`seccomp = "required"`) | Session rejected; best-effort custom policies warn |
 | systemd user session | `[limits]` processes, memory, CPU | Session rejected (`max_open_files` works without it) |
 
+## Programs that build their own sandbox
+
+The hardened policies (`project`, `restricted`, `agent`, `agent-strict`) block new namespaces, so programs that create their own sandbox with user namespaces must run without it, as they must inside Docker. Incog's sandbox is in place around them.
+
+| Program | Inside a hardened policy |
+|---|---|
+| Chrome, Chromium, Electron apps | Start with `--no-sandbox` (checked: Chrome aborts without it, renders with it) |
+| Playwright | Works as is: it launches Chromium without its sandbox by default |
+| Puppeteer | `puppeteer.launch({ args: ['--no-sandbox'] })` |
+| `bwrap`, Flatpak, `podman`/rootless containers, `unshare` | Not available; run them outside the session |
+| Node (libuv) and other programs that try `io_uring` first | Work: libuv falls back to its thread pool when `io_uring` is refused (checked: npm install under `agent-strict`) |
+
 ## Not supported
 
 - macOS and Windows (no Bubblewrap).

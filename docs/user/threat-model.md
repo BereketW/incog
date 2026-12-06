@@ -1,41 +1,34 @@
-# Threat model (0.1.0)
+# Threat model
 
-Incog helps **separate identities and shrink accidental data mixing** on a single Linux user account. It is **not** a substitute for a separate OS user, VM, or hardware isolation.
+Incog runs code in a sandbox on your own Linux account, so that it cannot reach your files, credentials, desktop or other processes, and so that incognito work leaves nothing behind. This page says whom it defends against. [security-model.md](./security-model.md) says what each policy enforces, what still reaches the host, what survives a session and what happens on a crash, with results you can reproduce.
 
-## Goals
+## What Incog defends against
 
-- Ephemeral sessions with a **temporary home** and reduced history leakage to host dotfiles.
-- **Profile** homes with distinct git identity, env, and tool config (Claude/Codex).
-- **Policy-driven** filesystem and network restrictions (mount namespaces, optional Landlock/seccomp).
-- **Explicit** credential import — no silent copying of host secret stores.
+- **Untrusted code you run on purpose**: an AI coding agent, a script from the internet, a dependency's install hook, a build you have not read. In the hardened policies it cannot read your home or keys, use your desktop, agents or Docker, see your processes, or reach the kernel interfaces most escalations start from. `restricted` and `agent-strict` also confine its network.
+- **Accidental mixing of identities**: the wrong git identity, token or cloud account in the wrong project. Profiles keep each identity's home, logins and tool configs apart.
+- **Leftovers**: incognito sessions leave no home directory, shell history or session record behind, including when the terminal is closed or the session is killed.
 
-## Non-goals
+## What it does not defend against
 
-- Protecting against **root on the host** or a malicious host administrator.
-- Hiding activity from **kernel or hypervisor** adversaries.
-- Clearing **terminal scrollback**, **clipboard**, or **GPU** buffers (see AC-016).
-- Blocking **side channels** or **covert network** exfiltration if policy allows network.
+- **Kernel exploits.** Sessions share the host kernel. seccomp and Landlock remove much of the attack surface, not all of it. Use a VM for code you expect to attack the kernel.
+- **Root on the host**, or anyone who already controls your user account.
+- **Data the session is allowed to send.** A network allow-list limits destinations, not content.
+- **Changes you carry out of the project directory.** Files written there, including git hooks and build scripts, run with your full privileges if you later run them on the host. Review them first.
+- **Your terminal, clipboard, swap and disk.** Scrollback, clipboard writes, swapped-out memory and the disk blocks of deleted files are outside Incog.
+- **The `private` policy as a security boundary for hostile code.** It has no seccomp filter and shares your network, localhost included. It is for keeping your own work clean.
+- **`--policy standard`**, which shares your real home on purpose.
 
 ## Trust boundaries
 
-| Trusted | Untrusted (treat as hostile) |
-|---------|----------------------------|
-| Host kernel + `bwrap` as packaged | Arbitrary code you run *inside* the sandbox |
-| Your choice of policy and profile mounts | Host paths you explicitly ro-bind for workspaces |
-| Incog binaries you built or installed | Compromised host `~/.claude` before import |
+| Trusted | Untrusted |
+|---|---|
+| The host kernel, `bwrap`, and the Incog binaries you installed | Everything that runs inside a session |
+| The policy and profile you choose | The project directory's contents after a session has written to it |
+| Your terminal emulator | Hosts reached through an allow-list |
 
-## Typical risks
+## Assumptions
 
-1. **Over-mounted host paths** — importing Claude projects or shell config can expose host trees. Prefer narrow profiles.
-2. **Writable cwd** — starting a session in a host repo gives write access to that directory under `private` policy.
-3. **Degraded hardening** — only explicitly best-effort policies may warn and continue without Landlock/seccomp. The bundled `restricted` policy fails closed.
-4. **Stale sessions** — use `incog recover` and `incog close --all` so locks and temp dirs do not block profiles.
+- Linux with user namespaces, Bubblewrap, and Landlock (5.13+). `agent` needs 6.7+ for TCP port rules; abstract-socket and signal scoping need 6.12+. `incog doctor` shows what your kernel enforces.
+- The hardened policies fail closed: if Landlock or seccomp cannot be applied, the session does not start.
 
-## Recommendations
-
-- Use **`restricted`** for untrusted code; **`private`** for daily dev with integrations.
-- Keep **secrets** in profile credential imports or profile-local tool login, not in shell rc copies.
-- Run `incog doctor` after kernel or distro upgrades.
-## Default home and project access
-
-Bare `incog` uses a disposable home. Only `--policy standard` without `--temporary` or a profile opts into a writable real home. The launch project directory remains writable, even if imported Claude metadata also names it as a read-only workspace. Start outside that project to retain its read-only import. Host tool mounts contain individual executables and dedicated npm packages; host Claude/Codex authentication directories are not mounted automatically.
+Report anything that gets past a policy privately; see [SECURITY.md](../../SECURITY.md).
