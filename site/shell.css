@@ -6,14 +6,14 @@
 .nav{position:fixed;top:14px;left:var(--nav-x);z-index:50;transform:translateX(-50%);
   display:flex;align-items:center;
   width:var(--tabw,760px);height:var(--nav-h);padding:8px;
-  background:var(--deep,#141416);color:#fff;border-radius:28px;
+  background:var(--deep);color:#fff;border-radius:28px;
   box-shadow:0 0 0 1px rgba(255,255,255,.07); /* taste-skill-ignore: sticky bar; the ring keeps it apart from the dark close */
   font:500 15px/1 var(--sans);
   transition:top .55s var(--spring),border-radius .55s var(--spring)}
 .nav.still,.nav.still .ind,.nav.still .prog{transition:none}
 .nav[data-state=dock]{top:0;border-radius:0 0 28px 28px}
 .nav .brand{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px 0 6px;border-radius:20px;font-weight:600;font-size:16px;letter-spacing:-.01em;text-decoration:none;color:inherit;flex:none}
-.nav .mark{width:28px;height:28px;border-radius:8px;background:var(--hot);display:grid;place-items:center;flex:none;overflow:hidden}
+.nav .mark{width:28px;height:28px;border-radius:var(--r-sm);background:var(--hot);display:grid;place-items:center;flex:none;overflow:hidden}
 .nav .mark svg{width:19px;height:19px;fill:#1a1205;overflow:visible}
 .nav .mark path{transform-box:fill-box}
 .nav[data-state=dock] .mark .hat{animation:hat-on .7s var(--spring) both}

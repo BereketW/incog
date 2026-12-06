@@ -408,16 +408,17 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="docs.css">
 <script>document.documentElement.dataset.theme=localStorage.getItem("incog-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
 <header class="top">
-  <a class="brand" href="./"><span class="mark">{LOGO}</span><span>INCOG.</span></a>
+  <a class="brand" href="./"><span class="mark">{LOGO}</span><span>Incog</span></a>
   <nav class="tabs" aria-label="Sections">{tabs}</nav>
   <a class="gh" href="{REPO}" aria-label="Incog on GitHub"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg></a>
-  <a class="cta" href="./#start">INSTALL <span aria-hidden="true">↗</span></a>
+  <a class="cta" href="./#start">Install</a>
   <button class="menu" type="button" aria-label="Open navigation" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 <div class="frame">
@@ -432,8 +433,8 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
     <div class="head">
       <div><h1>{html.escape(title)}</h1><p class="desc">{inline(desc, src)}</p></div>
       <div class="actions">
-        <button class="copy-md" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>COPY MD</span></button>
-        <a href="{BLOB}{src}"><span>GITHUB</span><span aria-hidden="true">↗</span></a>
+        <button class="copy-md" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>Copy markdown</span></button>
+        <a href="{BLOB}{src}"><span>GitHub</span><span aria-hidden="true">↗</span></a>
       </div>
     </div>
     <div class="prose">
@@ -448,7 +449,7 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
   </aside>
 </main>
 </div>
-<dialog class="finder" aria-label="Search the docs"><form method="dialog"><div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search commands, options and topics" autocomplete="off" spellcheck="false"><kbd>ESC</kbd></div><ul class="results" role="listbox"></ul></form></dialog>
+<dialog class="finder" aria-label="Search the docs"><form method="dialog"><div class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input type="search" placeholder="Search commands, options and topics" autocomplete="off" spellcheck="false"><kbd>Esc</kbd></div><ul class="results" role="listbox"></ul></form></dialog>
 <script type="text/plain" id="md">{html.escape(raw)}</script>
 <script>window.INCOG_INDEX={json.dumps(index, separators=(",", ":"))}</script>
 <script src="docs.js" defer></script>

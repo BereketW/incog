@@ -1,0 +1,48 @@
+/* Incog design tokens: one source for the home page (index.html, shell.css)
+   and the docs (docs.css). Colours for both themes, type, radii, labels.
+   Theme: <html data-theme="light|dark">, stored as localStorage incog-theme. */
+:root{
+  /* surfaces */
+  --bg:#fff;          /* page */
+  --soft-bg:#f4f4f2;  /* panels, sidebar, code blocks */
+  --surface:#eaeae7;  /* raised: inline code, hovers, selected */
+  --paper:#fff;       /* cards on a panel */
+  --deep:#141416;     /* stays dark in both themes: home nav, closing band, footer */
+  --line:#e4e4e0; --line-2:#d6d6d1;
+  /* text */
+  --ink:#141416; --text:#2b2d31; --soft:#55585e; --faint:#8a8d93;
+  /* brand and state */
+  --hot:#ff8700; --hot-ink:#1a1205; --tint:#fff6ec; --tint-2:#fff3e6;
+  --link:#c25e00; --blue:#2f7cf6; --focus:#2f7cf6;
+  --ok:#16763a; --ok-bg:#e6f3ea; --warn:#9a5b00; --warn-bg:#fdf0dc; --bad:#b3261e; --info:#1d5fc9;
+  /* terminal mock-ups (dark in both themes) */
+  --term:#0d0e10; --term-ink:#dfe1e6; --term-dim:#8b8f98;
+
+  /* type: Schibsted Grotesk for everything, JetBrains Mono only for code */
+  --sans:"Schibsted Grotesk",system-ui,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,monospace;
+  --track-display:-.045em; /* hero and display headings */
+  --track-head:-.035em;    /* page and section titles */
+  --track-sub:-.02em;      /* subheadings */
+  /* small capital labels: section kickers, table headers, option groups */
+  --label:600 .75rem/1.4 var(--sans); --label-track:.12em;
+
+  /* corners */
+  --r-xs:5px;    /* inline code, kbd */
+  --r-sm:8px;    /* small controls, list highlights, the logo mark */
+  --r-md:12px;   /* code blocks, tables, cards in the docs */
+  --r-lg:20px;   /* feature panels, dialogs */
+  --r-pill:999px;/* buttons, chips, tags */
+
+  --ease:cubic-bezier(.2,.7,.1,1);
+  color-scheme:light;
+}
+[data-theme=dark]{
+  --bg:#0c0c0d; --soft-bg:#131315; --surface:#1f1f23; --paper:#18181b; --deep:#161619;
+  --line:#26262b; --line-2:#323238;
+  --ink:#f4f4f5; --text:#d4d4d8; --soft:#a1a1aa; --faint:#71717a;
+  --tint:#2a1d0f; --tint-2:#33230f;
+  --link:#ffa94d; --focus:#7aa7ff;
+  --ok:#5cd389; --ok-bg:#12291b; --warn:#f5b454; --warn-bg:#2e2210; --bad:#ff7b72; --info:#7aa7ff;
+  color-scheme:dark;
+}

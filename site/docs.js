@@ -39,7 +39,7 @@
       navigator.clipboard?.writeText(code.replace(/\n$/, "")).then(() => flash(btn));
     }
     const md = e.target.closest(".copy-md");
-    if (md) navigator.clipboard?.writeText($("#md").textContent).then(() => flash(md, "COPIED"));
+    if (md) navigator.clipboard?.writeText($("#md").textContent).then(() => flash(md, "Copied"));
   });
 
   // Outline: highlight the section in view

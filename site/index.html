@@ -10,18 +10,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <!-- taste-skill-ignore: JetBrains Mono is only for literal code and terminal output; Schibsted Grotesk is the page face --><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="shell.css">
 <script>document.documentElement.dataset.theme=localStorage.getItem("incog-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light")</script>
 <style>
 :root{
-  --bg:#fff; --soft-bg:#f4f4f2; --surface:#eaeae7; --paper:#fff; --line:#e2e2de;
-  --ink:#141416; --soft:#55585e;
-  --hot:#ff8700; --hot-ink:#1a1205; --blue:#2f7cf6;
-  --term:#0d0e10; --term-ink:#dfe1e6; --term-dim:#8b8f98;
-  --deep:#141416; /* stays dark in both themes: nav, closing band, footer */
-  --tint:#fff6ec; --tint-2:#fff3e6;
-  --sans:"Schibsted Grotesk",system-ui,sans-serif;
-  --mono:"JetBrains Mono" /* taste-skill-ignore: code only */,ui-monospace,monospace;
+  /* colours, fonts, radii and labels come from tokens.css */
   --s-small:.875rem; --s-body:clamp(1rem,.96rem + .2vw,1.125rem);
   --s-lead:clamp(1.25rem,1.1rem + .6vw,1.5rem);
   --s-head:clamp(2.25rem,1.6rem + 2.2vw,3.5rem);
@@ -39,7 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 ::selection{background:var(--hot);color:var(--hot-ink)}
 code{font-family:var(--mono);font-size:.88em}
 p code,li code,td code{background:var(--surface);padding:.05em .35em;border-radius:5px}
-h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.035em}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:var(--track-head)}
 .wrap{padding-inline:var(--m)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
@@ -56,7 +50,7 @@ h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.035em}
 .whatsnew{display:inline-flex;align-items:center;gap:10px;font-size:var(--s-small);font-weight:500;text-decoration:none;padding:.45em 1em .45em .5em;border-radius:999px;background:var(--paper);transition:background-color .2s,color .2s}
 .whatsnew:hover{background:var(--ink);color:var(--bg)}
 .whatsnew b{background:var(--hot);color:var(--hot-ink);border-radius:999px;padding:.15em .65em;font-weight:500}
-h1{font-size:var(--s-display);line-height:1;letter-spacing:-.045em;margin:28px auto 0;max-width:17ch}
+h1{font-size:var(--s-display);line-height:1;letter-spacing:var(--track-display);margin:28px auto 0;max-width:17ch}
 .lede{font-size:var(--s-lead);line-height:1.4;max-width:40ch;margin:24px auto 0;letter-spacing:-.01em}
 .cta{margin-top:36px;display:flex;flex-direction:column;align-items:center;gap:14px}
 .cmd{/* taste-skill-ignore: the literal install command */font:400 13px var(--mono);background:var(--paper);padding:8px 14px;border-radius:10px;max-width:100%;overflow-x:auto;white-space:nowrap}
@@ -112,7 +106,7 @@ samp{font-family:inherit}
 .sec{padding-block:clamp(96px,11vw,150px)}
 .sec.tint{background:var(--soft-bg)}
 .head{text-align:center;max-width:720px;margin:0 auto clamp(40px,5vw,64px)}
-.kick{display:block;font-size:var(--s-small);font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--soft);margin-bottom:16px}
+.kick{display:block;font:var(--label);font-size:var(--s-small);letter-spacing:var(--label-track);text-transform:uppercase;color:var(--soft);margin-bottom:16px}
 .head h2{font-size:var(--s-head);line-height:1.04}
 .head p{font-size:var(--s-body);color:var(--soft);margin:18px auto 0;max-width:52ch}
 .inner{max-width:1080px;margin-inline:auto}
@@ -163,7 +157,7 @@ kbd{font:500 .85em var(--mono);background:var(--paper);padding:.1em .45em;border
 .ex-stops h3{font-size:var(--s-lead);font-weight:600;letter-spacing:-.03em;margin:0 0 10px}
 .ex-stops p{margin:0 0 14px;max-width:36ch}
 .ex-stops samp{font:400 var(--s-small) var(--mono);color:var(--soft)}
-.ex[data-at="2"] li:last-child samp{color:#b3261e}
+.ex[data-at="2"] li:last-child samp{color:var(--bad)}
 .ex-act{display:flex;flex-wrap:wrap;align-items:center;gap:16px 28px;margin-top:48px}
 .ex-act .note{margin:0}
 
@@ -181,7 +175,7 @@ kbd{font:500 .85em var(--mono);background:var(--paper);padding:.1em .45em;border
 .lh-d{display:block;font-size:var(--s-small);color:var(--soft);margin-top:4px;line-height:1.4}
 .ly-t tbody th{font-weight:500;padding:0 14px 0 0;font-size:var(--s-body)}
 .ly-t td{height:64px;padding:0 16px;border-radius:12px;background:var(--surface);font-size:var(--s-small);transition:background-color .5s var(--ease),color .5s}
-.cl-o{color:#a3261e}
+.cl-o{color:var(--bad)}
 .ly-t td.x{background:var(--ink);color:var(--bg)}
 .ly-t td.x span{opacity:.6}
 .ly-t td.first span{opacity:1;font-weight:600}
@@ -282,14 +276,6 @@ details:not([open])>p{display:none}
   .ex-stops li{padding-left:20px;border-left:4px solid var(--surface);transition:color .5s,border-color .5s}
   .ex[data-at="0"] li:nth-child(1),.ex[data-at="1"] li:nth-child(2),.ex[data-at="2"] li:nth-child(3){border-color:var(--hot)}
 }
-/* Dark theme: same key (incog-theme) and default (the system) as the docs. */
-[data-theme=dark]{
-  --bg:#0c0c0d; --soft-bg:#131315; --surface:#1f1f23; --paper:#18181b; --line:#2a2a2f;
-  --ink:#f4f4f5; --soft:#a1a1aa; --deep:#161619;
-  --tint:#2a1d0f; --tint-2:#33230f;
-  color-scheme:dark;
-}
-[data-theme=dark] .ex[data-at="2"] li:last-child samp,[data-theme=dark] .cl-o{color:#ff7b72}
 </style>
 </head>
 <body>
