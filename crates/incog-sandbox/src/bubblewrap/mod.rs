@@ -121,7 +121,8 @@ impl SandboxBackend for BubblewrapBackend {
                     if incog_environment::write_incognito_theme_rc(&home, &host_home)
                         .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?
                     {
-                        theme_mounts = incog_environment::shell_runtime_mounts(&home, &host_home);
+                        theme_mounts = incog_environment::incognito_theme_mounts(&home, &host_home)
+                            .map_err(|e| SandboxError::InitializationFailed(e.to_string()))?;
                     }
                 }
             }

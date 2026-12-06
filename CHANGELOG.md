@@ -4,6 +4,9 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ## Unreleased
 
+### Changed
+- Incognito zsh sessions load your Oh My Zsh theme and plugins by default (autosuggestions, syntax highlighting, Powerlevel10k), read-only. Your `.zshrc` still stays out, and now so do `~/.oh-my-zsh/custom/*.zsh` files, where exports and tokens often live: the session sees only `custom/plugins` and `custom/themes`. `[shell] incognito_theme = false` gives the plain prompt.
+
 ### Fixed
 - Building from source failed with `unable to find library -lseccomp` when only the libseccomp runtime library was installed, not `libseccomp-dev`. The build now links against the runtime library directly.
 - A session was refused ("implicit mount exposes host identity data") when `HOME` contained `..`. `HOME` is now resolved, through `..` and symlinks, before it is compared with mount paths.

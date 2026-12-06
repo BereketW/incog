@@ -46,14 +46,14 @@ Host machine (once): see [integrations/shell/README.md](../../integrations/shell
 |---------|--------------|
 | Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
 | Other profiles | A minimal starter `.zshrc` you can edit inside the profile |
-| Incognito (default) | A clean zsh with only the Incog badge |
-| Incognito with `incognito_theme = true` | Your Oh My Zsh theme and plugin list, read-only, but **not** your `.zshrc`: its exports, aliases and tokens stay out. History is not saved. |
+| Incognito, with Oh My Zsh on the host | Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but **not** your `.zshrc` or `~/.oh-my-zsh/custom/*.zsh`: exports, aliases and tokens kept there stay out. History is not saved. |
+| Incognito, with `incognito_theme = false` | A clean zsh with only the Incog badge |
 
-To turn the incognito theme on, in `~/.config/incog/config.toml`:
+For a plain prompt in incognito, in `~/.config/incog/config.toml`:
 
 ```toml
 [shell]
-incognito_theme = true
+incognito_theme = false
 ```
 
 Sessions can use the shared theme files but cannot change them on the host. To customise a profile's shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.
@@ -209,7 +209,7 @@ show_ephemeral_disclaimer = true
 persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
 
 [shell]
-incognito_theme = false          # load your Oh My Zsh theme/plugins in incognito
+incognito_theme = true           # your Oh My Zsh theme/plugins in incognito (not .zshrc)
 
 [defaults]
 network = "host"                 # "disabled": no network in any session

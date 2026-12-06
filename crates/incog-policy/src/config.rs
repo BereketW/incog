@@ -55,12 +55,21 @@ pub enum EnvironmentMode {
     Allowlist,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize)]
 pub struct ShellConfig {
-    /// Incognito zsh sessions load the host Oh My Zsh theme and plugins (read-only),
-    /// but never the host `.zshrc` itself. Off by default: incognito starts clean.
-    #[serde(default)]
+    /// Incognito zsh sessions load the host Oh My Zsh theme and plugins
+    /// (read-only), but never the host `.zshrc` or `custom/*.zsh`. On by
+    /// default; `false` starts incognito with a plain prompt.
+    #[serde(default = "default_true")]
     pub incognito_theme: bool,
+}
+
+impl Default for ShellConfig {
+    fn default() -> Self {
+        Self {
+            incognito_theme: true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
