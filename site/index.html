@@ -292,6 +292,7 @@ details:not([open])>p{display:none}
     <a href="#how" data-spy="how">How it works</a>
     <a href="#compare" data-spy="compare">Compare</a>
     <a href="#questions" data-spy="questions">FAQ</a>
+    <a href="security.html">Security</a>
     <a href="changelog.html">Changelog</a>
     <a class="nav-cta" href="#start">Install</a>
   </nav>
@@ -430,11 +431,11 @@ details:not([open])>p{display:none}
   </div>
   <div class="limits" data-reveal style="--d:2">
     <div><b>Not a VM</b><span>Sessions share your kernel, so a kernel exploit escapes.</span></div>
-    <div><b>Shared network</b><span>Except under the restricted and agent policies.</span></div>
+    <div><b>Shared network</b><span>Except under the restricted and agent-strict policies.</span></div>
     <div><b>Your terminal remembers</b><span>Scrollback and swap are outside Incog.</span></div>
     <div><b>Public beta</b><span><a href="https://github.com/BereketW/incog/security/advisories/new">Report security issues privately</a>.</span></div>
   </div>
-  <p class="after">Read the <a href="https://github.com/BereketW/incog/blob/main/docs/user/threat-model.md">threat model</a> before trusting it with hostile code.</p>
+  <p class="after">See <a href="security.html">what each policy blocks</a>, measured, before trusting it with hostile code.</p>
 </section>
 
 <section class="sec wrap" id="start" aria-labelledby="start-h">
@@ -478,9 +479,10 @@ details:not([open])>p{display:none}
 <footer class="foot">
   <nav aria-label="Footer">
     <a href="https://github.com/BereketW/incog/blob/main/docs/user/guide.md">Guide</a>
+    <a href="security.html">Security model</a>
     <a href="https://github.com/BereketW/incog/blob/main/docs/user/threat-model.md">Threat model</a>
     <a href="changelog.html">Changelog</a>
-    <a href="https://github.com/BereketW/incog/blob/main/SECURITY.md">Security</a>
+    <a href="https://github.com/BereketW/incog/blob/main/SECURITY.md">Report a vulnerability</a>
     <a href="https://github.com/BereketW/incog/releases/latest">Releases</a>
   </nav>
   <p>Incog · Apache-2.0 or MIT · Icons by <a href="https://phosphoricons.com">Phosphor</a></p>
