@@ -44,11 +44,10 @@
 <p>Unprivileged user namespaces must be enabled (default on most desktop distros). Run <code>incog doctor</code> to verify.</p>
 <h2 id="debian-and-ubuntu-apt-repository-recommended"><a class="anchor" href="#debian-and-ubuntu-apt-repository-recommended" aria-hidden="true">#</a>Debian and Ubuntu: APT repository (recommended)</h2>
 <p>Signed packages for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. <code>apt upgrade</code> installs new releases.</p>
-<figure class="code"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg><span>Terminal</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg &gt;/dev/null
-echo &quot;deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
+<figure class="code"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg><span>Terminal</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg &gt;/dev/null
+echo &quot;deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update &amp;&amp; sudo apt install incog</code></pre></figure>
-<p>This also installs Bubblewrap, shell completions and man pages. The signing key is <code>Incog packages</code>, fingerprint <code>4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A</code>. To remove the repository: <code>sudo rm /etc/apt/sources.list.d/incog.list /etc/apt/keyrings/incog.gpg</code>.</p>
+<p>This also installs Bubblewrap, shell completions and man pages. The signing key is <code>Incog packages</code>, fingerprint <code>4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A</code>. The <code>incog</code> package keeps that key file up to date (a new expiry date or a new key arrive with <code>apt upgrade</code>). To remove the repository: <code>sudo rm /etc/apt/sources.list.d/incog.list</code>.</p>
 <h2 id="arch-linux"><a class="anchor" href="#arch-linux" aria-hidden="true">#</a>Arch Linux</h2>
 <p><code>incog-bin</code> on the AUR, e.g. <code>yay -S incog-bin</code>.</p>
 <h2 id="any-distribution-prebuilt-release"><a class="anchor" href="#any-distribution-prebuilt-release" aria-hidden="true">#</a>Any distribution: prebuilt release</h2>
@@ -116,13 +115,12 @@ Unprivileged user namespaces must be enabled (default on most desktop distros). 
 Signed packages for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. `apt upgrade` installs new releases.
 
 ```bash
-sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg &gt;/dev/null
-echo &quot;deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg &gt;/dev/null
+echo &quot;deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update &amp;&amp; sudo apt install incog
 ```
 
-This also installs Bubblewrap, shell completions and man pages. The signing key is `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`. To remove the repository: `sudo rm /etc/apt/sources.list.d/incog.list /etc/apt/keyrings/incog.gpg`.
+This also installs Bubblewrap, shell completions and man pages. The signing key is `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`. The `incog` package keeps that key file up to date (a new expiry date or a new key arrive with `apt upgrade`). To remove the repository: `sudo rm /etc/apt/sources.list.d/incog.list`.
 
 ## Arch Linux
 

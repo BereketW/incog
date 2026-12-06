@@ -15,13 +15,12 @@ Unprivileged user namespaces must be enabled (default on most desktop distros). 
 Signed packages for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. `apt upgrade` installs new releases.
 
 ```bash
-sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg >/dev/null
-echo "deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update && sudo apt install incog
 ```
 
-This also installs Bubblewrap, shell completions and man pages. The signing key is `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`. To remove the repository: `sudo rm /etc/apt/sources.list.d/incog.list /etc/apt/keyrings/incog.gpg`.
+This also installs Bubblewrap, shell completions and man pages. The signing key is `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`. The `incog` package keeps that key file up to date (a new expiry date or a new key arrive with `apt upgrade`). To remove the repository: `sudo rm /etc/apt/sources.list.d/incog.list`.
 
 ## Arch Linux
 

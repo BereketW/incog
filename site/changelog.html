@@ -42,7 +42,7 @@
 <p>All notable changes. Versions follow <a href="https://semver.org">SemVer</a>; pre-1.0 minor versions may change behaviour.</p>
 <h2 id="unreleased"><a class="anchor" href="#unreleased" aria-hidden="true">#</a>Unreleased</h2>
 <h3 class="kind add">Added</h3>
-<ul><li><strong>APT repository</strong> for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at <code>https://incog-cli.vercel.app/apt</code>. <code>apt upgrade</code> keeps Incog current; setup is in the <a href="install.html">install guide</a>. Each published release is added by a workflow (<code>.github/workflows/apt.yml</code>, <code>scripts/build-apt-repo.sh</code>).</li></ul>
+<ul><li><strong>APT repository</strong> for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at <code>https://incog-cli.vercel.app/apt</code>. <code>apt upgrade</code> keeps Incog current; setup is in the <a href="install.html">install guide</a>. Each published release is added by a workflow (<code>.github/workflows/apt.yml</code>, <code>scripts/build-apt-repo.sh</code>).</li><li>The <code>.deb</code> installs the repository's public key at <code>/usr/share/keyrings/incog-archive-keyring.gpg</code>, so upgrades keep it current. The signing key now expires in December 2030.</li></ul>
 <h2 id="v0.1.10" class="release"><a class="anchor" href="#v0.1.10" aria-hidden="true">#</a>v0.1.10<span class="date">2026-12-06</span></h2>
 <h3 class="kind add">Added</h3>
 <ul><li><strong>Tables for every listing on a terminal:</strong> <code>incog sessions</code>, <code>profile list</code>, <code>profile show</code>, <code>policy list</code>, <code>inspect</code>, <code>doctor</code>, <code>profile credential list</code> and <code>integrations list</code>/<code>profile</code> draw aligned tables with colour (orange for incognito, blue for profiles, as in the session badge). They fit the terminal width: short columns never wrap, and less important ones (directory, shell, home) are hidden on narrow terminals. Sessions show short IDs and dates such as <code>today 11:56</code>. <code>policy list</code> says what each policy is for and summarises its files, network and kernel guards. <code>inspect</code> describes the session's policy in words instead of printing JSON.</li><li>When the output is piped, the listings keep the one-line-per-item format, so scripts are unaffected. <code>NO_COLOR</code> turns colour off; <code>INCOG_PLAIN=1</code> forces the plain format.</li></ul>
@@ -118,6 +118,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ### Added
 - **APT repository** for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at `https://incog-cli.vercel.app/apt`. `apt upgrade` keeps Incog current; setup is in the [install guide](docs/user/install.md). Each published release is added by a workflow (`.github/workflows/apt.yml`, `scripts/build-apt-repo.sh`).
+- The `.deb` installs the repository&#x27;s public key at `/usr/share/keyrings/incog-archive-keyring.gpg`, so upgrades keep it current. The signing key now expires in December 2030.
 
 ## 0.1.10 — 2026-12-06
 

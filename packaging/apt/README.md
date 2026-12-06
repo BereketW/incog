@@ -3,13 +3,12 @@
 Signed packages of [Incog](https://github.com/BereketW/incog) for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. Served at **https://incog-cli.vercel.app/apt/**.
 
 ```bash
-sudo install -d -m 0755 /etc/apt/keyrings
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /etc/apt/keyrings/incog.gpg >/dev/null
-echo "deb [signed-by=/etc/apt/keyrings/incog.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update && sudo apt install incog
 ```
 
-`apt upgrade` installs new releases from then on.
+`apt upgrade` installs new releases from then on, and the `incog` package keeps the key file current.
 
 Signing key: `Incog packages`, fingerprint `4C68 1CCD CD9C F470 E11A  5109 70CB 7EAF D052 028A`.
 

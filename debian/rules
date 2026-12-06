@@ -30,6 +30,8 @@ override_dh_auto_install:
 	$(CURDIR)/target/release/incog completion zsh > $(CURDIR)/debian/incog/usr/share/zsh/vendor-completions/_incog
 	$(CURDIR)/target/release/incog completion fish > $(CURDIR)/debian/incog/usr/share/fish/vendor_completions.d/incog.fish
 	$(CURDIR)/target/release/incog man $(CURDIR)/debian/incog/usr/share/man/man1
+	# The APT repository's public key: upgrades keep it current (new expiry, new key).
+	install -D -m 644 $(CURDIR)/packaging/apt/incog-archive-keyring.gpg $(CURDIR)/debian/incog/usr/share/keyrings/incog-archive-keyring.gpg
 
 override_dh_dwz:
 	:
