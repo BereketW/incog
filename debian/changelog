@@ -1,3 +1,16 @@
+incog (0.1.8-1) unstable; urgency=medium
+
+  * Security release. Hardened policies block nested namespaces (clone,
+    clone3), io_uring and the new mount API.
+  * Closing the terminal, SIGTERM and Ctrl+C now clean up incognito
+    sessions at once instead of leaving the home on disk.
+  * Allow-list proxy: wildcard names cannot resolve to private networks;
+    at most 256 connections per session.
+  * New agent-strict policy preset.
+  * Security model documentation and scripts/security-audit.py.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Sun, 06 Dec 2026 12:00:00 +0300
+
 incog (0.1.7-1) unstable; urgency=medium
 
   * Host allow-lists for restricted policies (allow_domains), through a

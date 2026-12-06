@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.8 — 2026-12-06
 
 ### Added
 - `agent-strict` policy preset: like `agent`, but only the hosts Claude Code, Codex, GitHub and the npm, Yarn, PyPI and crates.io registries need, through the `allow_domains` proxy. No DNS or UDP, and no Linux 6.7 requirement.

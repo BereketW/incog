@@ -5,7 +5,7 @@
 #
 # Options (environment variables):
 #   INCOG_PREFIX        install prefix (default: ~/.local -> ~/.local/bin/incog)
-#   INCOG_VERSION       release tag, e.g. v0.1.7 (default: latest)
+#   INCOG_VERSION       release tag, e.g. v0.1.8 (default: latest)
 #   INCOG_DOWNLOAD_URL  base URL holding the release assets (mirrors / testing)
 #
 # Nothing outside the prefix is modified; your shell rc files are left alone.
