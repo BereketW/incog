@@ -51,14 +51,14 @@ Host machine (once): see [integrations/shell/README.md](../../integrations/shell
 | Incognito | Your shell's theme and plugins, read-only (see below), but **not** your rc files: exports, aliases and tokens kept there stay out. History is not saved. |
 | Incognito and profiles, with `host_theme = false` | A clean zsh with only the Incog badge |
 
-**What is shared from your shell setup.** Incog reads your rc file for a few declared things and never runs it:
+**What is shared from your shell setup.** Incog reads your shell config for a list of known things and never runs it, so exports, aliases and tokens written there stay out:
 
 - **Oh My Zsh:** your `ZSH_THEME` and `plugins=(...)`, with Oh My Zsh itself and its custom plugins and themes. The scripts in `~/.oh-my-zsh/custom/*.zsh` are not shared.
-- **zsh plugins you source yourself:** `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions` and a standalone Powerlevel10k, from a distribution package (`/usr/share/...`) or a directory in your home such as `~/.zsh/`. Plugins kept under `~/.config` or `~/.local/share` are not shared, because Incog never exposes anything in those directories.
-- **Powerlevel10k** with your `~/.p10k.zsh`.
-- **Starship**, in zsh, bash and fish, when that shell's rc runs `starship init`: the binary and `~/.config/starship.toml`.
+- **Known zsh plugins and prompts**, when your config mentions them: `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions`, `zsh-autocomplete`, `zsh-vi-mode`, `fzf-tab`, `zsh-autopair`, `zsh-you-should-use`, `zsh-z`, and the prompts Powerlevel10k (with `~/.p10k.zsh`), Spaceship and Pure.
+- **Wherever a plugin manager put them:** zinit, antidote, zplug, antigen, zgenom and sheldon, a distribution package under `/usr/share`, or a directory such as `~/.zsh/`. Incog loads the plugin files itself; the manager is not run. Each plugin's own directory is bound read-only and nothing beside it.
+- **Tools set up with one line in your rc**, in zsh, bash and fish: Starship (with `~/.config/starship.toml`), zoxide, direnv and fzf.
 
-Anything else in your rc (aliases, functions, other plugin managers such as zinit or antidote) is not carried over. To get your whole shell config in a profile, copy it: `incog profile create NAME --copy-shell-config` or `incog profile import-shell-config NAME`.
+Not carried over: aliases, functions and exports, plugins not in the list above, and other frameworks (Prezto, Oh My Bash, Bash-it, Oh My Fish). To get your whole shell config in a profile, copy it: `incog profile create NAME --copy-shell-config` or `incog profile import-shell-config NAME`.
 
 For a plain prompt in incognito and profiles, in `~/.config/incog/config.toml`:
 

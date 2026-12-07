@@ -5,7 +5,12 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 ## Unreleased
 
 ### Added
-- **More of your shell setup is shared with sessions, not only Oh My Zsh.** zsh plugins you source yourself (`zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions`, a standalone Powerlevel10k), from a distribution package or a directory in your home, now load without Oh My Zsh. **Starship** is shared in zsh, bash and fish when that shell's rc runs `starship init`, with `~/.config/starship.toml`. As before, your rc is read for these declared pieces and never run. Plugins under `~/.config` or `~/.local/share` are not shared. Starship support is covered by tests with a stand-in binary; it has not yet been run against a real Starship.
+- **Much more of your shell setup is shared with sessions, not only Oh My Zsh.** Still without running your rc file:
+  - Known zsh plugins and prompts when your config mentions them: `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions`, `zsh-autocomplete`, `zsh-vi-mode`, `fzf-tab`, `zsh-autopair`, `zsh-you-should-use`, `zsh-z`, Powerlevel10k, Spaceship and Pure.
+  - Found wherever they were installed: zinit, antidote, zplug, antigen, zgenom, sheldon, a distribution package, or a directory such as `~/.zsh/`. The plugin manager itself is not run.
+  - Starship, zoxide, direnv and fzf in zsh, bash and fish, when that shell's rc sets them up. Starship's `~/.config/starship.toml` comes with it.
+  - Under `~/.config` and `~/.local/share`, only a directory that is itself a known plugin (and the Starship config file) is ever shared, read-only; nothing beside it.
+  - Tested live with the autosuggestions and syntax-highlighting plugins in the Oh My Zsh, by-hand, zinit and antidote layouts. The other layouts, the other plugins and the four tools are covered by fixture tests only and have not been run against the real programs.
 - Website: a copy icon on every command line. On the home page, the install line and the three "Get started" commands; in the docs, each command in a terminal block copies on its own, without its trailing comment.
 
 ### Changed

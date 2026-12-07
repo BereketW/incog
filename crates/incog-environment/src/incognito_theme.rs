@@ -11,15 +11,20 @@
 //!   it would source, where people keep exports and tokens: an empty directory
 //!   covers `custom`, and `ZSH_CUSTOM` points at a session directory holding
 //!   only `plugins` and `themes`.
-//! - **Plugins sourced directly** (`source ~/.zsh/zsh-autosuggestions/...`,
-//!   or a distribution package under `/usr/share`): the known plugin and theme
-//!   files in [`KNOWN_PLUGIN_FILES`]. A plugin under the home has its own
-//!   directory bound read-only, unless that is inside an identity directory
-//!   (`~/.config`, `~/.local/share`, ...), which is never shared.
-//! - **Powerlevel10k** and its `~/.p10k.zsh`, and the `gitstatusd` it would
+//! - **Known zsh plugins and prompts** ([`KNOWN_PLUGINS`]): autosuggestions,
+//!   syntax highlighting, history-substring-search, completions, autocomplete,
+//!   vi-mode, fzf-tab, autopair, you-should-use, zsh-z, Powerlevel10k,
+//!   Spaceship and Pure. They are found by name where plugin managers keep
+//!   them (zinit, antidote, zplug, antigen, zgenom, sheldon), in a
+//!   distribution package, or by a `source` line, when the host config
+//!   mentions them. Each plugin's own directory is bound read-only. Inside an
+//!   identity directory (`~/.config`, `~/.local/share`, ...) only a directory
+//!   that is itself a known plugin is ever bound, never its parent.
+//! - **Powerlevel10k**'s `~/.p10k.zsh`, and the `gitstatusd` it would
 //!   otherwise download into every new home.
-//! - **Starship**, when the rc of that shell runs `starship init`: the binary
-//!   and `~/.config/starship.toml`, for zsh, bash and fish.
+//! - **Tools with an init line** ([`INIT_TOOLS`]): Starship, zoxide, direnv
+//!   and fzf, for zsh, bash and fish, when that shell's rc sets them up.
+//!   Starship's `~/.config/starship.toml` comes with it.
 
 use std::path::{Path, PathBuf};
 
@@ -80,18 +85,207 @@ pub fn parse_omz_settings(zshrc: &str) -> (Option<String>, Vec<String>) {
     (theme, plugins)
 }
 
-/// Plugin and theme entry files that are safe to source by themselves.
+/// How a known plugin is switched on once its files are there.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Activate {
+    /// `source` the entry file.
+    Source,
+    /// The Pure prompt: on `fpath`, then `prompt pure`.
+    PromptPure,
+}
+
+/// A zsh plugin or prompt Incog knows how to load by itself.
+struct KnownPlugin {
+    /// The repository's name, which is also its directory's name.
+    repo: &'static str,
+    /// Text in the host's shell config that means the user uses it.
+    mentions: &'static [&'static str],
+    /// Entry files, first match wins.
+    entries: &'static [&'static str],
+    activate: Activate,
+    /// Loads after the others (syntax highlighters wrap what came before).
+    late: u8,
+}
+
+const fn plugin(
+    repo: &'static str,
+    mentions: &'static [&'static str],
+    entries: &'static [&'static str],
+) -> KnownPlugin {
+    KnownPlugin {
+        repo,
+        mentions,
+        entries,
+        activate: Activate::Source,
+        late: 0,
+    }
+}
+
+/// Plugins and prompts shared with sessions when the host config mentions them.
+const KNOWN_PLUGINS: &[KnownPlugin] = &[
+    plugin(
+        "zsh-autosuggestions",
+        &["zsh-autosuggestions"],
+        &["zsh-autosuggestions.zsh", "zsh-autosuggestions.plugin.zsh"],
+    ),
+    plugin(
+        "zsh-completions",
+        &["zsh-completions"],
+        &["zsh-completions.plugin.zsh"],
+    ),
+    plugin(
+        "zsh-autocomplete",
+        &["zsh-autocomplete"],
+        &["zsh-autocomplete.plugin.zsh"],
+    ),
+    plugin(
+        "zsh-vi-mode",
+        &["zsh-vi-mode"],
+        &["zsh-vi-mode.plugin.zsh", "zsh-vi-mode.zsh"],
+    ),
+    plugin("fzf-tab", &["fzf-tab"], &["fzf-tab.plugin.zsh"]),
+    plugin(
+        "zsh-autopair",
+        &["zsh-autopair"],
+        &["autopair.zsh", "zsh-autopair.plugin.zsh"],
+    ),
+    plugin(
+        "zsh-you-should-use",
+        &["zsh-you-should-use", "you-should-use"],
+        &["you-should-use.plugin.zsh", "zsh-you-should-use.plugin.zsh"],
+    ),
+    plugin("zsh-z", &["zsh-z"], &["zsh-z.plugin.zsh"]),
+    plugin(
+        "powerlevel10k",
+        &["powerlevel10k"],
+        &["powerlevel10k.zsh-theme"],
+    ),
+    plugin(
+        "spaceship-prompt",
+        &["spaceship-prompt", "spaceship.zsh"],
+        &["spaceship.zsh", "spaceship.zsh-theme"],
+    ),
+    KnownPlugin {
+        repo: "pure",
+        mentions: &["sindresorhus/pure", "prompt pure", "/pure/pure.zsh"],
+        entries: &["pure.zsh"],
+        activate: Activate::PromptPure,
+        late: 0,
+    },
+    KnownPlugin {
+        repo: "zsh-syntax-highlighting",
+        mentions: &["zsh-syntax-highlighting"],
+        entries: &[
+            "zsh-syntax-highlighting.zsh",
+            "zsh-syntax-highlighting.plugin.zsh",
+        ],
+        activate: Activate::Source,
+        late: 1,
+    },
+    KnownPlugin {
+        repo: "fast-syntax-highlighting",
+        mentions: &["fast-syntax-highlighting"],
+        entries: &["fast-syntax-highlighting.plugin.zsh"],
+        activate: Activate::Source,
+        late: 1,
+    },
+    KnownPlugin {
+        repo: "zsh-history-substring-search",
+        mentions: &["zsh-history-substring-search"],
+        entries: &[
+            "zsh-history-substring-search.zsh",
+            "zsh-history-substring-search.plugin.zsh",
+        ],
+        activate: Activate::Source,
+        // After the highlighters, as its README asks.
+        late: 2,
+    },
+];
+
+/// Entry files of the known plugins: what a `source` line may name.
 pub const KNOWN_PLUGIN_FILES: &[&str] = &[
     "zsh-autosuggestions.zsh",
     "zsh-autosuggestions.plugin.zsh",
+    "zsh-completions.plugin.zsh",
+    "zsh-autocomplete.plugin.zsh",
+    "zsh-vi-mode.plugin.zsh",
+    "zsh-vi-mode.zsh",
+    "fzf-tab.plugin.zsh",
+    "autopair.zsh",
+    "zsh-autopair.plugin.zsh",
+    "you-should-use.plugin.zsh",
+    "zsh-you-should-use.plugin.zsh",
+    "zsh-z.plugin.zsh",
+    "powerlevel10k.zsh-theme",
+    "spaceship.zsh",
+    "spaceship.zsh-theme",
     "zsh-syntax-highlighting.zsh",
     "zsh-syntax-highlighting.plugin.zsh",
     "fast-syntax-highlighting.plugin.zsh",
     "zsh-history-substring-search.zsh",
     "zsh-history-substring-search.plugin.zsh",
-    "zsh-completions.plugin.zsh",
-    "powerlevel10k.zsh-theme",
 ];
+
+/// Where plugin managers and people keep a plugin called `repo`, relative to
+/// the home (`*` is one directory) or absolute. Each is the plugin's own
+/// directory, never a parent that holds other things.
+fn plugin_locations(repo: &str) -> Vec<String> {
+    vec![
+        // by hand
+        format!(".zsh/{repo}"),
+        format!(".zsh/plugins/{repo}"),
+        format!(".zsh-plugins/{repo}"),
+        format!(".config/zsh/plugins/{repo}"),
+        format!(".local/share/zsh/plugins/{repo}"),
+        // zinit
+        format!(".local/share/zinit/plugins/*---{repo}"),
+        format!(".zinit/plugins/*---{repo}"),
+        // antidote
+        format!(".cache/antidote/*-SLASH-{repo}"),
+        // zplug, antigen, zgenom, sheldon
+        format!(".zplug/repos/*/{repo}"),
+        format!(".antigen/bundles/*/{repo}"),
+        format!(".zgenom/sources/*/{repo}/___"),
+        format!(".local/share/sheldon/repos/github.com/*/{repo}"),
+        // distribution packages
+        format!("/usr/share/{repo}"),
+        format!("/usr/share/zsh/plugins/{repo}"),
+        format!("/usr/share/zsh-theme-{repo}"),
+        format!("/usr/share/zsh-{repo}"),
+    ]
+}
+
+/// Directories matching one location pattern.
+fn expand_location(host_home: &Path, pattern: &str) -> Vec<PathBuf> {
+    let base = if pattern.starts_with('/') {
+        PathBuf::from("/")
+    } else {
+        host_home.to_path_buf()
+    };
+    let mut found = vec![base];
+    for part in pattern.trim_start_matches('/').split('/') {
+        let mut next = Vec::new();
+        for dir in &found {
+            match part.split_once('*') {
+                None => next.push(dir.join(part)),
+                Some((prefix, suffix)) => {
+                    let Ok(entries) = std::fs::read_dir(dir) else {
+                        continue;
+                    };
+                    let mut names: Vec<String> = entries
+                        .flatten()
+                        .filter_map(|e| e.file_name().into_string().ok())
+                        .filter(|n| n.starts_with(prefix) && n.ends_with(suffix) && safe(n))
+                        .collect();
+                    names.sort();
+                    next.extend(names.into_iter().map(|n| dir.join(n)));
+                }
+            }
+        }
+        found = next;
+    }
+    found.into_iter().filter(|p| p.is_dir()).collect()
+}
 
 /// Where the generated rc goes: an incognito session's `.zshrc`, or a file a
 /// profile's `.zshrc` sources (`~/.incog/host-theme.zsh`).
@@ -103,20 +297,87 @@ pub enum ThemeTarget {
 
 /// A profile sources this file from its `.zshrc`; Incog rewrites it each session.
 pub const PROFILE_HOST_THEME: &str = ".incog/host-theme.zsh";
-/// Sourced from `.profile.incog` by bash and fish (Starship).
+/// Sourced from `.profile.incog` by bash and fish (tools with an init line).
 pub const HOST_THEME_BASH: &str = ".incog/host-theme.bash";
 pub const HOST_THEME_FISH: &str = ".incog/host-theme.fish";
-/// Where a Starship binary that lives in the host home appears in a session.
-const SESSION_STARSHIP: &str = ".incog/bin/starship";
+/// Where a tool binary that lives in the host home appears in a session.
+const SESSION_BIN: &str = ".incog/bin";
 
-/// One plugin or theme file the host zshrc sources directly.
+/// One plugin or theme file a session loads.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Sourced {
-    /// The path as the session sees it (`$HOME/...` or absolute).
+    /// The file as the session sees it (`$HOME/...` or absolute).
     session_path: String,
     /// Its directory under the host home, to bind read-only (relative to the
     /// home). `None` for a system path, which sessions already see.
     bind_rel: Option<PathBuf>,
+    activate: Activate,
+    late: u8,
+}
+
+/// A command-line tool that hooks into the shell with one line in the rc
+/// (`eval "$(tool init zsh)"`), which Incog can write itself.
+struct InitTool {
+    name: &'static str,
+    /// What the rc contains when the user uses it, with `{sh}` for the shell.
+    marker: &'static str,
+    /// Arguments that print the hook for a shell.
+    args: &'static str,
+    /// Config files a session reads (relative to the home), bound read-only.
+    config: &'static [&'static str],
+}
+
+const INIT_TOOLS: &[InitTool] = &[
+    InitTool {
+        name: "starship",
+        marker: "starship init",
+        args: "init {sh}",
+        config: &[".config/starship.toml"],
+    },
+    InitTool {
+        name: "zoxide",
+        marker: "zoxide init",
+        args: "init {sh}",
+        config: &[],
+    },
+    InitTool {
+        name: "direnv",
+        marker: "direnv hook",
+        args: "hook {sh}",
+        config: &[],
+    },
+    InitTool {
+        name: "fzf",
+        marker: "fzf --{sh}",
+        args: "--{sh}",
+        config: &[],
+    },
+];
+
+/// A tool found on the host and the shells whose rc initialises it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct ToolUse {
+    name: &'static str,
+    bin: PathBuf,
+    args: &'static str,
+    config: &'static [&'static str],
+    zsh: bool,
+    bash: bool,
+    fish: bool,
+}
+
+impl ToolUse {
+    /// The binary as the session reaches it.
+    fn bin_in_session(&self, host_home: &Path) -> String {
+        if self.bin.starts_with(host_home) {
+            format!("$HOME/{SESSION_BIN}/{}", self.name)
+        } else {
+            self.bin.display().to_string()
+        }
+    }
+    fn args_for(&self, sh: &str) -> String {
+        self.args.replace("{sh}", sh)
+    }
 }
 
 /// What of the host's shell setup a session can have.
@@ -125,22 +386,15 @@ struct HostShell {
     /// Oh My Zsh: theme and plugins.
     omz: Option<(Option<String>, Vec<String>)>,
     sourced: Vec<Sourced>,
-    /// The Starship binary on the host, when some rc initialises it.
-    starship: Option<PathBuf>,
-    starship_zsh: bool,
-    starship_bash: bool,
-    starship_fish: bool,
+    tools: Vec<ToolUse>,
 }
 
 impl HostShell {
     fn zsh_is_empty(&self) -> bool {
-        self.omz.is_none()
-            && self.sourced.is_empty()
-            && !(self.starship.is_some() && self.starship_zsh)
+        self.omz.is_none() && self.sourced.is_empty() && !self.tools.iter().any(|t| t.zsh)
     }
     fn is_empty(&self) -> bool {
-        self.zsh_is_empty()
-            && !(self.starship.is_some() && (self.starship_bash || self.starship_fish))
+        self.zsh_is_empty() && !self.tools.iter().any(|t| t.bash || t.fish)
     }
     fn uses_p10k(&self) -> bool {
         self.omz
@@ -151,14 +405,50 @@ impl HostShell {
                 .iter()
                 .any(|s| s.session_path.ends_with("powerlevel10k.zsh-theme"))
     }
-    /// The Starship binary as the session reaches it.
-    fn starship_in_session(&self, host_home: &Path) -> Option<String> {
-        let bin = self.starship.as_ref()?;
-        Some(if bin.starts_with(host_home) {
-            format!("$HOME/{SESSION_STARSHIP}")
-        } else {
-            bin.display().to_string()
-        })
+    /// Whether something sets the zsh prompt (so no fallback is needed).
+    fn sets_zsh_prompt(&self) -> bool {
+        self.uses_p10k()
+            || self
+                .sourced
+                .iter()
+                .any(|s| s.activate == Activate::PromptPure || s.session_path.contains("spaceship"))
+            || self.tools.iter().any(|t| t.zsh && t.name == "starship")
+    }
+}
+
+/// A plugin file under the host home (or a system path) as a session entry.
+/// `identity_ok` allows a directory inside an identity directory, which is
+/// only passed for a directory that is itself a known plugin.
+fn sourced_entry(
+    file: &Path,
+    host_home: &Path,
+    activate: Activate,
+    late: u8,
+    identity_ok: bool,
+) -> Option<Sourced> {
+    match file.strip_prefix(host_home) {
+        Ok(rel) => {
+            // A file directly in the home: its directory is the home.
+            let dir = rel.parent().filter(|d| !d.as_os_str().is_empty())?;
+            let in_identity = incog_domain::sandbox::IDENTITY_DIRS
+                .iter()
+                .any(|id| dir.starts_with(id));
+            if in_identity && !identity_ok {
+                return None;
+            }
+            Some(Sourced {
+                session_path: format!("$HOME/{}", rel.display()),
+                bind_rel: Some(dir.to_path_buf()),
+                activate,
+                late,
+            })
+        }
+        Err(_) => Some(Sourced {
+            session_path: file.display().to_string(),
+            bind_rel: None,
+            activate,
+            late,
+        }),
     }
 }
 
@@ -188,40 +478,67 @@ fn sourced_plugins(zshrc: &str, host_home: &Path) -> Vec<Sourced> {
         if !safe(rel.unwrap_or(arg)) || arg.contains("..") {
             continue;
         }
-        let known = absolute
-            .file_name()
-            .and_then(|n| n.to_str())
-            .is_some_and(|n| KNOWN_PLUGIN_FILES.contains(&n));
-        if !known || !absolute.is_file() {
+        let name = absolute.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if !KNOWN_PLUGIN_FILES.contains(&name) || !absolute.is_file() {
             continue;
         }
-        let entry = match absolute.strip_prefix(host_home) {
-            Ok(rel) => {
-                let Some(dir) = rel.parent().filter(|d| !d.as_os_str().is_empty()) else {
-                    continue; // a file directly in the home: its directory is the home
-                };
-                // Never bind anything inside an identity directory.
-                if incog_domain::sandbox::IDENTITY_DIRS
-                    .iter()
-                    .any(|id| dir.starts_with(id))
-                {
-                    continue;
-                }
-                Sourced {
-                    session_path: format!("$HOME/{}", rel.display()),
-                    bind_rel: Some(dir.to_path_buf()),
-                }
+        let known = KNOWN_PLUGINS.iter().find(|p| p.entries.contains(&name));
+        // Inside an identity directory only a directory named after the
+        // plugin itself is acceptable.
+        let dir_is_plugin = known.is_some_and(|p| {
+            absolute
+                .parent()
+                .and_then(|d| d.file_name())
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n == p.repo || n.ends_with(&format!("---{}", p.repo)))
+        });
+        let late = known.map_or(0, |p| p.late);
+        if let Some(entry) =
+            sourced_entry(&absolute, host_home, Activate::Source, late, dir_is_plugin)
+        {
+            if !out.iter().any(|s| s.session_path == entry.session_path) {
+                out.push(entry);
             }
-            Err(_) => Sourced {
-                session_path: absolute.display().to_string(),
-                bind_rel: None,
-            },
-        };
-        if !out.contains(&entry) {
-            out.push(entry);
         }
     }
     out
+}
+
+/// Known plugins the host config mentions, found where plugin managers keep
+/// them. This is what makes zinit, antidote, zplug, antigen, zgenom and
+/// sheldon setups work without reading their own syntax.
+fn managed_plugins(
+    config: &str,
+    host_home: &Path,
+    skip: &dyn Fn(&KnownPlugin) -> bool,
+) -> Vec<Sourced> {
+    let mut found: Vec<(usize, Sourced)> = Vec::new();
+    for plugin in KNOWN_PLUGINS {
+        if skip(plugin) {
+            continue;
+        }
+        let Some(at) = plugin.mentions.iter().filter_map(|m| config.find(m)).min() else {
+            continue;
+        };
+        let file = plugin_locations(plugin.repo)
+            .iter()
+            .flat_map(|loc| expand_location(host_home, loc))
+            .find_map(|dir| {
+                plugin
+                    .entries
+                    .iter()
+                    .map(|e| dir.join(e))
+                    .find(|f| f.is_file())
+            });
+        if let Some(entry) =
+            file.and_then(|f| sourced_entry(&f, host_home, plugin.activate, plugin.late, true))
+        {
+            found.push((at, entry));
+        }
+    }
+    // In the order the config mentions them.
+    found.sort_by_key(|(at, _)| *at);
+    found.into_iter().map(|(_, s)| s).collect()
 }
 
 fn find_on_path(name: &str) -> Option<PathBuf> {
@@ -231,6 +548,10 @@ fn find_on_path(name: &str) -> Option<PathBuf> {
 }
 
 fn detect(host_home: &Path) -> HostShell {
+    detect_with(host_home, &find_on_path)
+}
+
+fn detect_with(host_home: &Path, which: &dyn Fn(&str) -> Option<PathBuf>) -> HostShell {
     let read = |rel: &str| std::fs::read_to_string(host_home.join(rel)).unwrap_or_default();
     let zshrc = read(".zshrc");
     let mut shell = HostShell::default();
@@ -243,46 +564,119 @@ fn detect(host_home: &Path) -> HostShell {
         .map(|(_, p)| p.clone())
         .unwrap_or_default();
     let omz_p10k = shell.uses_p10k();
-    shell.sourced = sourced_plugins(&zshrc, host_home)
+    // Oh My Zsh already loads these.
+    let by_omz =
+        |repo: &str| omz_plugins.iter().any(|p| p == repo) || (omz_p10k && repo == "powerlevel10k");
+    let mut sourced: Vec<Sourced> = sourced_plugins(&zshrc, host_home)
         .into_iter()
         .filter(|s| {
-            // Oh My Zsh already loads these.
             let file = s.session_path.rsplit('/').next().unwrap_or("");
-            let name = file.split('.').next().unwrap_or("");
-            !(omz_plugins.iter().any(|p| p == name)
-                || (omz_p10k && file == "powerlevel10k.zsh-theme"))
+            !KNOWN_PLUGINS
+                .iter()
+                .any(|p| p.entries.contains(&file) && by_omz(p.repo))
         })
         .collect();
-    let uses = |rc: &str| rc.contains("starship init");
-    shell.starship_zsh = uses(&zshrc);
-    shell.starship_bash = uses(&read(".bashrc"));
-    shell.starship_fish = uses(&read(".config/fish/config.fish"));
-    if shell.starship_zsh || shell.starship_bash || shell.starship_fish {
-        shell.starship = find_on_path("starship");
+    // Plugin managers: the zshrc and the lists antidote and sheldon read.
+    let config = [
+        zshrc.as_str(),
+        &read(".zsh_plugins.txt"),
+        &read(".config/sheldon/plugins.toml"),
+    ]
+    .join("\n");
+    let already = |p: &KnownPlugin| {
+        by_omz(p.repo)
+            || sourced.iter().any(|s| {
+                p.entries
+                    .iter()
+                    .any(|e| s.session_path.ends_with(&format!("/{e}")))
+            })
+    };
+    let managed = managed_plugins(&config, host_home, &already);
+    sourced.extend(managed);
+    sourced.sort_by_key(|s| s.late); // stable: keeps the order within a group
+    shell.sourced = sourced;
+
+    let bashrc = read(".bashrc");
+    let fishrc = read(".config/fish/config.fish");
+    for tool in INIT_TOOLS {
+        let uses = |rc: &str, sh: &str| {
+            rc.contains(&tool.marker.replace("{sh}", sh))
+                || (!tool.marker.contains("{sh}") && rc.contains(tool.marker))
+        };
+        let (zsh, bash, fish) = (
+            uses(&zshrc, "zsh"),
+            uses(&bashrc, "bash"),
+            uses(&fishrc, "fish"),
+        );
+        if !(zsh || bash || fish) {
+            continue;
+        }
+        if let Some(bin) = which(tool.name) {
+            shell.tools.push(ToolUse {
+                name: tool.name,
+                bin,
+                args: tool.args,
+                config: tool.config,
+                zsh,
+                bash,
+                fish,
+            });
+        }
     }
     shell
 }
 
 /// What a session gets from the host's shell setup, in words, for messages:
-/// `Oh My Zsh theme and plugins`, `zsh plugins`, `Starship prompt`, or a
-/// combination. `None` when there is nothing to share.
+/// `Oh My Zsh theme and plugins`, `zsh plugins`, `Starship`, or a combination.
+/// `None` when there is nothing to share.
 pub fn host_shell_summary(host_home: &Path) -> Option<String> {
     let shell = detect(host_home);
-    let mut parts = Vec::new();
+    let mut parts: Vec<String> = Vec::new();
     if shell.omz.is_some() {
-        parts.push("Oh My Zsh theme and plugins");
+        parts.push("Oh My Zsh theme and plugins".into());
     }
     if !shell.sourced.is_empty() {
-        parts.push(if shell.omz.is_some() {
-            "other zsh plugins"
-        } else {
-            "zsh plugins"
-        });
+        parts.push(
+            if shell.omz.is_some() {
+                "other zsh plugins"
+            } else {
+                "zsh plugins"
+            }
+            .into(),
+        );
     }
-    if shell.starship.is_some() {
-        parts.push("Starship prompt");
+    for tool in &shell.tools {
+        parts.push(tool.name.into());
     }
     (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+/// Host paths inside identity directories that sessions are given read-only:
+/// a known plugin's own directory, and a tool's config file. The launcher's
+/// identity check lets exactly these through.
+pub fn shared_identity_paths(host_home: &Path) -> Vec<PathBuf> {
+    let shell = detect(host_home);
+    let in_identity = |rel: &Path| {
+        incog_domain::sandbox::IDENTITY_DIRS
+            .iter()
+            .any(|id| rel.starts_with(id))
+    };
+    let mut out: Vec<PathBuf> = shell
+        .sourced
+        .iter()
+        .filter_map(|s| s.bind_rel.as_ref())
+        .filter(|rel| in_identity(rel))
+        .map(|rel| host_home.join(rel))
+        .collect();
+    for tool in &shell.tools {
+        out.extend(
+            tool.config
+                .iter()
+                .filter(|c| in_identity(Path::new(c)))
+                .map(|c| host_home.join(c)),
+        );
+    }
+    out
 }
 
 pub fn render_zshrc(theme: Option<&str>, plugins: &[String], standalone_p10k: bool) -> String {
@@ -294,6 +688,8 @@ pub fn render_zshrc(theme: Option<&str>, plugins: &[String], standalone_p10k: bo
         shell.sourced.push(Sourced {
             session_path: "$HOME/powerlevel10k/powerlevel10k.zsh-theme".into(),
             bind_rel: Some(PathBuf::from("powerlevel10k")),
+            activate: Activate::Source,
+            late: 0,
         });
     }
     render(&shell, Path::new("/nonexistent"), ThemeTarget::Incognito)
@@ -326,8 +722,8 @@ fn render(shell: &HostShell, host_home: &Path, target: ThemeTarget) -> String {
     } else {
         rc.push_str("autoload -Uz compinit && compinit -C 2>/dev/null\n");
         // No framework sets a prompt: keep the profile starter's default
-        // unless Powerlevel10k or Starship will.
-        if target == ThemeTarget::Profile && !shell.uses_p10k() && !shell.starship_zsh {
+        // unless a prompt theme will.
+        if target == ThemeTarget::Profile && !shell.sets_zsh_prompt() {
             rc.push_str(
                 "autoload -Uz promptinit && promptinit 2>/dev/null\nprompt adam1 2>/dev/null\n",
             );
@@ -339,17 +735,25 @@ fn render(shell: &HostShell, host_home: &Path, target: ThemeTarget) -> String {
         rc.push_str("unsetopt share_history inc_append_history 2>/dev/null\nSAVEHIST=0\n");
     }
     for s in &shell.sourced {
-        rc.push_str(&format!(
-            "[[ -f \"{0}\" ]] && source \"{0}\"\n",
-            s.session_path
-        ));
-    }
-    if shell.starship_zsh {
-        if let Some(bin) = shell.starship_in_session(host_home) {
-            rc.push_str(&format!(
-                "[[ -x \"{bin}\" ]] && eval \"$(\"{bin}\" init zsh)\"\n"
-            ));
+        match s.activate {
+            Activate::Source => rc.push_str(&format!(
+                "[[ -f \"{0}\" ]] && source \"{0}\"\n",
+                s.session_path
+            )),
+            Activate::PromptPure => {
+                let dir = s.session_path.rsplit_once('/').map_or("", |(d, _)| d);
+                rc.push_str(&format!(
+                    "[[ -d \"{dir}\" ]] && fpath+=(\"{dir}\") && autoload -U promptinit && promptinit && prompt pure\n"
+                ));
+            }
         }
+    }
+    for tool in shell.tools.iter().filter(|t| t.zsh) {
+        let bin = tool.bin_in_session(host_home);
+        rc.push_str(&format!(
+            "[[ -x \"{bin}\" ]] && eval \"$(\"{bin}\" {})\"\n",
+            tool.args_for("zsh")
+        ));
     }
     rc.push_str("[[ -f \"$HOME/.p10k.zsh\" ]] && source \"$HOME/.p10k.zsh\"\n");
     if target == ThemeTarget::Incognito {
@@ -358,38 +762,39 @@ fn render(shell: &HostShell, host_home: &Path, target: ThemeTarget) -> String {
     rc
 }
 
-/// bash and fish have no theme framework to read; Starship is what they share.
+/// bash and fish have no plugin framework Incog reads; what they share is the
+/// tools with an init line.
 fn write_other_shells(home: &Path, host_home: &Path, shell: &HostShell) -> std::io::Result<()> {
-    let bin = shell.starship_in_session(host_home);
-    for (rel, wanted, body) in [
-        (
-            HOST_THEME_BASH,
-            shell.starship_bash,
-            bin.as_ref()
-                .map(|b| format!("[ -x \"{b}\" ] && eval \"$(\"{b}\" init bash)\"\n")),
-        ),
-        (
-            HOST_THEME_FISH,
-            shell.starship_fish,
-            bin.as_ref()
-                .map(|b| format!("test -x \"{b}\"; and \"{b}\" init fish | source\n")),
-        ),
-    ] {
-        let path = home.join(rel);
-        match body.filter(|_| wanted) {
-            Some(body) => {
-                if let Some(dir) = path.parent() {
-                    std::fs::create_dir_all(dir)?;
-                }
-                std::fs::write(
-                    &path,
-                    format!("# Written by Incog: your Starship prompt.\n{body}"),
-                )?;
-            }
-            None => {
-                let _ = std::fs::remove_file(&path);
-            }
+    let mut bash = String::new();
+    let mut fish = String::new();
+    for tool in &shell.tools {
+        let bin = tool.bin_in_session(host_home);
+        if tool.bash {
+            bash.push_str(&format!(
+                "[ -x \"{bin}\" ] && eval \"$(\"{bin}\" {})\"\n",
+                tool.args_for("bash")
+            ));
         }
+        if tool.fish {
+            fish.push_str(&format!(
+                "test -x \"{bin}\"; and \"{bin}\" {} | source\n",
+                tool.args_for("fish")
+            ));
+        }
+    }
+    for (rel, body) in [(HOST_THEME_BASH, bash), (HOST_THEME_FISH, fish)] {
+        let path = home.join(rel);
+        if body.is_empty() {
+            let _ = std::fs::remove_file(&path);
+            continue;
+        }
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::write(
+            &path,
+            format!("# Written by Incog: the shell tools your own rc sets up.\n{body}"),
+        )?;
     }
     Ok(())
 }
@@ -458,14 +863,27 @@ fn ro(host: &Path, target: &Path) -> MountSpec {
 /// [`write_profile_host_theme`], in the order they must be applied. Creates
 /// the session-side mount points.
 pub fn incognito_theme_mounts(home: &Path, host_home: &Path) -> std::io::Result<Vec<MountSpec>> {
-    let mut mounts = Vec::new();
-    let shell = detect(host_home);
+    mounts_for(home, host_home, &detect(host_home))
+}
+
+fn mounts_for(home: &Path, host_home: &Path, shell: &HostShell) -> std::io::Result<Vec<MountSpec>> {
+    let mut mounts: Vec<MountSpec> = Vec::new();
     if shell.is_empty() {
         return Ok(mounts);
     }
     // A session home's own (non-empty) file or directory wins over the host's.
     let own_file = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0);
     let own_dir = |p: &Path| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());
+    // An empty file to bind a host file over.
+    let placeholder = |target: &Path| -> std::io::Result<()> {
+        if let Some(dir) = target.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        if !target.exists() {
+            std::fs::write(target, b"")?;
+        }
+        Ok(())
+    };
 
     if shell.omz.is_some() {
         let omz = host_home.join(".oh-my-zsh");
@@ -484,15 +902,11 @@ pub fn incognito_theme_mounts(home: &Path, host_home: &Path) -> std::io::Result<
             }
         }
     }
-    // Plugins the host rc sources directly: each one's own directory.
+    // Each plugin's own directory.
     for rel in shell.sourced.iter().filter_map(|s| s.bind_rel.as_ref()) {
         let (host_dir, target) = (host_home.join(rel), home.join(rel));
-        if host_dir.is_dir()
-            && !own_dir(&target)
-            && !mounts
-                .iter()
-                .any(|m| m.target == target.display().to_string())
-        {
+        let target_s = target.display().to_string();
+        if host_dir.is_dir() && !own_dir(&target) && !mounts.iter().any(|m| m.target == target_s) {
             std::fs::create_dir_all(&target)?;
             mounts.push(ro(&host_dir, &target));
         }
@@ -514,35 +928,22 @@ pub fn incognito_theme_mounts(home: &Path, host_home: &Path) -> std::io::Result<
             mounts.push(ro(&host_home.join(".p10k.zsh"), &home.join(".p10k.zsh")));
         }
     }
-    if let Some(bin) = &shell.starship {
-        if bin.starts_with(host_home) {
-            let target = home.join(SESSION_STARSHIP);
-            if let Some(dir) = target.parent() {
-                std::fs::create_dir_all(dir)?;
-            }
-            if !target.exists() {
-                std::fs::write(&target, b"")?; // a file to bind over
-            }
-            mounts.push(ro(bin, &target));
+    for tool in &shell.tools {
+        if tool.bin.starts_with(host_home) {
+            let target = home.join(SESSION_BIN).join(tool.name);
+            placeholder(&target)?;
+            mounts.push(ro(&tool.bin, &target));
         }
-        let config = host_home.join(STARSHIP_CONFIG);
-        let target = home.join(STARSHIP_CONFIG);
-        if config.is_file() && !own_file(&target) {
-            if let Some(dir) = target.parent() {
-                std::fs::create_dir_all(dir)?;
+        for rel in tool.config {
+            let (config, target) = (host_home.join(rel), home.join(rel));
+            if config.is_file() && !own_file(&target) {
+                placeholder(&target)?;
+                mounts.push(ro(&config, &target));
             }
-            if !target.exists() {
-                std::fs::write(&target, b"")?;
-            }
-            mounts.push(ro(&config, &target));
         }
     }
     Ok(mounts)
 }
-
-/// Starship's config, relative to a home. The one file under `~/.config`
-/// that sessions are given (read-only): it holds prompt settings.
-pub const STARSHIP_CONFIG: &str = ".config/starship.toml";
 
 #[cfg(test)]
 mod tests {
@@ -686,7 +1087,7 @@ mod tests {
     }
 
     #[test]
-    fn starship_is_shared_per_shell_with_its_config() {
+    fn tools_with_an_init_line_are_shared_per_shell() {
         let dir = tempfile::tempdir().unwrap();
         let (host, home) = (dir.path().join("host"), dir.path().join("home"));
         std::fs::create_dir_all(host.join(".config/fish")).unwrap();
@@ -694,38 +1095,164 @@ mod tests {
         std::fs::create_dir_all(&home).unwrap();
         std::fs::write(host.join(".local/bin/starship"), "#!/bin/sh\n").unwrap();
         std::fs::write(host.join(".config/starship.toml"), "add_newline = false\n").unwrap();
-        std::fs::write(host.join(".bashrc"), "eval \"$(starship init bash)\"\n").unwrap();
+        std::fs::write(
+            host.join(".zshrc"),
+            "eval \"$(zoxide init zsh --cmd cd)\"\nsource <(fzf --zsh)\n",
+        )
+        .unwrap();
+        std::fs::write(
+            host.join(".bashrc"),
+            "eval \"$(starship init bash)\"\neval \"$(direnv hook bash)\"\n",
+        )
+        .unwrap();
         std::fs::write(
             host.join(".config/fish/config.fish"),
             "starship init fish | source\n",
         )
         .unwrap();
-        let shell = HostShell {
-            starship: Some(host.join(".local/bin/starship")),
-            ..detect(&host)
+        // starship lives in the home; zoxide and fzf are system-wide; direnv is absent.
+        let which = |name: &str| match name {
+            "starship" => Some(host.join(".local/bin/starship")),
+            "zoxide" => Some(PathBuf::from("/usr/bin/zoxide")),
+            "fzf" => Some(PathBuf::from("/usr/bin/fzf")),
+            _ => None,
         };
-        assert!(shell.starship_bash && shell.starship_fish && !shell.starship_zsh);
-        assert!(shell.zsh_is_empty() && !shell.is_empty());
+        let shell = detect_with(&host, &which);
+        let names: Vec<&str> = shell.tools.iter().map(|t| t.name).collect();
+        assert_eq!(
+            names,
+            ["starship", "zoxide", "fzf"],
+            "direnv is not installed"
+        );
+        let zsh = render(&shell, &host, ThemeTarget::Incognito);
+        assert!(
+            zsh.contains("eval \"$(\"/usr/bin/zoxide\" init zsh)\""),
+            "{zsh}"
+        );
+        assert!(zsh.contains("eval \"$(\"/usr/bin/fzf\" --zsh)\""), "{zsh}");
+        assert!(
+            !zsh.contains("starship"),
+            "zsh's rc does not use starship:\n{zsh}"
+        );
         write_other_shells(&home, &host, &shell).unwrap();
         let bash = std::fs::read_to_string(home.join(HOST_THEME_BASH)).unwrap();
         assert!(
             bash.contains("\"$HOME/.incog/bin/starship\" init bash"),
             "{bash}"
         );
+        assert!(
+            !bash.contains("direnv") && !bash.contains("zoxide"),
+            "{bash}"
+        );
         let fish = std::fs::read_to_string(home.join(HOST_THEME_FISH)).unwrap();
         assert!(fish.contains("init fish | source"), "{fish}");
-        // A system-wide binary is used where it is; nothing to bind for it.
-        let system = HostShell {
-            starship: Some(PathBuf::from("/usr/bin/starship")),
-            ..shell.clone()
-        };
+        // Binds: the home-installed binary and the Starship config, nothing else.
+        let mounts = mounts_for(&home, &host, &shell).unwrap();
+        let hosts: Vec<String> = mounts.iter().map(|m| m.host.clone()).collect();
         assert_eq!(
-            system.starship_in_session(&host).as_deref(),
-            Some("/usr/bin/starship")
+            hosts,
+            vec![
+                host.join(".local/bin/starship").display().to_string(),
+                host.join(".config/starship.toml").display().to_string(),
+            ]
         );
         // Turning it off removes the files.
         write_other_shells(&home, &host, &HostShell::default()).unwrap();
         assert!(!home.join(HOST_THEME_BASH).exists() && !home.join(HOST_THEME_FISH).exists());
+    }
+
+    /// The layouts plugin managers use, with the same plugin files in each.
+    #[test]
+    fn known_plugins_are_found_where_plugin_managers_keep_them() {
+        let cases: &[(&str, &str, &str, &str)] = &[
+            // (manager, config file, config text, plugin directory)
+            ("zinit", ".zshrc", "zinit light zsh-users/zsh-autosuggestions", ".local/share/zinit/plugins/zsh-users---zsh-autosuggestions"),
+            ("antidote", ".zsh_plugins.txt", "zsh-users/zsh-autosuggestions", ".cache/antidote/https-COLON--SLASH--SLASH-github.com-SLASH-zsh-users-SLASH-zsh-autosuggestions"),
+            ("zplug", ".zshrc", "zplug \"zsh-users/zsh-autosuggestions\"", ".zplug/repos/zsh-users/zsh-autosuggestions"),
+            ("antigen", ".zshrc", "antigen bundle zsh-users/zsh-autosuggestions", ".antigen/bundles/zsh-users/zsh-autosuggestions"),
+            ("zgenom", ".zshrc", "zgenom load zsh-users/zsh-autosuggestions", ".zgenom/sources/zsh-users/zsh-autosuggestions/___"),
+            ("sheldon", ".config/sheldon/plugins.toml", "[plugins.zsh-autosuggestions]\ngithub = \"zsh-users/zsh-autosuggestions\"", ".local/share/sheldon/repos/github.com/zsh-users/zsh-autosuggestions"),
+            ("by hand", ".zshrc", "# I use zsh-autosuggestions", ".zsh/zsh-autosuggestions"),
+        ];
+        for (manager, config, text, plugin_dir) in cases {
+            let dir = tempfile::tempdir().unwrap();
+            let (host, home) = (dir.path().join("host"), dir.path().join("home"));
+            std::fs::create_dir_all(host.join(plugin_dir)).unwrap();
+            std::fs::create_dir_all(&home).unwrap();
+            std::fs::write(host.join(plugin_dir).join("zsh-autosuggestions.zsh"), "#").unwrap();
+            // A secret next to the plugins must never be bound with them.
+            let parent = Path::new(plugin_dir).parent().unwrap();
+            std::fs::write(host.join(parent).join("secrets.zsh"), "export TOKEN=x").unwrap();
+            let config_path = host.join(config);
+            std::fs::create_dir_all(config_path.parent().unwrap()).unwrap();
+            std::fs::write(&config_path, format!("export TOKEN=secret\n{text}\n")).unwrap();
+
+            let shell = detect_with(&host, &|_| None);
+            assert_eq!(shell.sourced.len(), 1, "{manager}: {:?}", shell.sourced);
+            let rc = render(&shell, &host, ThemeTarget::Incognito);
+            assert!(
+                rc.contains(&format!(
+                    "source \"$HOME/{plugin_dir}/zsh-autosuggestions.zsh\""
+                )),
+                "{manager}:\n{rc}"
+            );
+            assert!(
+                !rc.contains("TOKEN") && !rc.contains("secrets"),
+                "{manager}:\n{rc}"
+            );
+            let mounts = mounts_for(&home, &host, &shell).unwrap();
+            assert_eq!(mounts.len(), 1, "{manager}");
+            assert_eq!(
+                mounts[0].host,
+                host.join(plugin_dir).display().to_string(),
+                "{manager}"
+            );
+            assert!(mounts[0].read_only);
+        }
+    }
+
+    #[test]
+    fn plugin_order_and_prompts() {
+        let dir = tempfile::tempdir().unwrap();
+        let host = dir.path().join("host");
+        for (d, f) in [
+            (
+                ".zsh/zsh-syntax-highlighting",
+                "zsh-syntax-highlighting.zsh",
+            ),
+            (
+                ".zsh/zsh-history-substring-search",
+                "zsh-history-substring-search.zsh",
+            ),
+            (".zsh/zsh-autosuggestions", "zsh-autosuggestions.zsh"),
+            (".zsh/pure", "pure.zsh"),
+        ] {
+            std::fs::create_dir_all(host.join(d)).unwrap();
+            std::fs::write(host.join(d).join(f), "#").unwrap();
+        }
+        // Mentioned in the "wrong" order: highlighting first.
+        std::fs::write(
+            host.join(".zshrc"),
+            "zinit light zsh-users/zsh-syntax-highlighting\nzinit light zsh-users/zsh-history-substring-search\n\
+             zinit light zsh-users/zsh-autosuggestions\nzinit light sindresorhus/pure\n",
+        )
+        .unwrap();
+        let shell = detect_with(&host, &|_| None);
+        let rc = render(&shell, &host, ThemeTarget::Profile);
+        let at = |needle: &str| {
+            rc.find(needle)
+                .unwrap_or_else(|| panic!("{needle} missing:\n{rc}"))
+        };
+        assert!(at("zsh-autosuggestions.zsh") < at("zsh-syntax-highlighting.zsh"));
+        assert!(at("zsh-syntax-highlighting.zsh") < at("zsh-history-substring-search.zsh"));
+        assert!(
+            rc.contains("fpath+=(\"$HOME/.zsh/pure\")") && rc.contains("prompt pure"),
+            "{rc}"
+        );
+        assert!(!rc.contains("prompt adam1"), "Pure sets the prompt:\n{rc}");
+        // A word that merely contains "pure" does not pull in the Pure prompt.
+        std::fs::write(host.join(".zshrc"), "# pure speculation\n").unwrap();
+        assert!(detect_with(&host, &|_| None).sourced.is_empty());
     }
 
     #[test]

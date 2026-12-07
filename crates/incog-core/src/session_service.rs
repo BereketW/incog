@@ -589,6 +589,10 @@ fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result
         .map(|p| p.integration_options())
         .unwrap_or_else(incog_adapters::IntegrationBootstrapOptions::all_enabled);
     let tool_mounts = incog_adapters::tool_execution_mounts(opts.claude_code, opts.codex);
+    let shared_shell: Vec<PathBuf> = incog_environment::shared_identity_paths(&home)
+        .into_iter()
+        .map(|p| std::fs::canonicalize(&p).unwrap_or(p))
+        .collect();
     for mount in &plan.mounts {
         // Explicit policy and credential grants are deliberate exceptions.
         if plan.effective_policy.filesystem_rules.iter().any(|r| {
@@ -616,9 +620,9 @@ fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result
         }
         let path =
             std::fs::canonicalize(&mount.host).unwrap_or_else(|_| PathBuf::from(&mount.host));
-        // Starship's prompt settings: the one file under ~/.config a session
-        // may read (see incog_environment::incognito_theme).
-        if mount.read_only && path == home.join(incog_environment::STARSHIP_CONFIG) {
+        // A known plugin's own directory or a shell tool's config file, which
+        // may sit under ~/.config or ~/.local/share (see incognito_theme).
+        if mount.read_only && shared_shell.contains(&path) {
             continue;
         }
         if plan

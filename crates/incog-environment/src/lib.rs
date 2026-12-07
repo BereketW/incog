@@ -8,8 +8,8 @@ pub mod xdg;
 
 pub use incognito_theme::{
     host_shell_summary, incognito_theme_mounts, profile_has_own_omz, remove_profile_host_theme,
-    write_incognito_theme_rc, write_profile_host_theme, KNOWN_PLUGIN_FILES, PROFILE_HOST_THEME,
-    STARSHIP_CONFIG,
+    shared_identity_paths, write_incognito_theme_rc, write_profile_host_theme, KNOWN_PLUGIN_FILES,
+    PROFILE_HOST_THEME,
 };
 pub use prompt::{write_minimal_shell_rc, write_prompt_files, POSIX_ENV_FILE};
 pub use shell::{detect_user_shell, resolve_shell, ShellError};
