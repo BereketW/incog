@@ -41,8 +41,8 @@ Options:
   -h, --help                     Print help
   -V, --version                  Print version
 
-Full reference: `man incog`, `man incog-<command>`, or https://incog-cli.vercel.app/cli.html
-Guide: https://incog-cli.vercel.app/docs.html · Security model: https://incog-cli.vercel.app/security.html
+Full reference: `man incog`, `man incog-<command>`, or https://incog.bereketw.me/cli.html
+Guide: https://incog.bereketw.me/docs.html · Security model: https://incog.bereketw.me/security.html
 ```
 
 ## `incog run`

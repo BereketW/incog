@@ -39,9 +39,9 @@ Owner: Bereket Wolde <bereketsodenoo@gmail.com>
 X-Debbugs-Cc: debian-devel@lists.debian.org, debian-rust@lists.debian.org
 
 * Package name    : incog
-  Version         : 0.1.11
+  Version         : 0.1.13
   Upstream Contact: Bereket Wolde <https://github.com/BereketW>
-* URL             : https://incog-cli.vercel.app
+* URL             : https://incog.bereketw.me
 * License         : Apache-2.0 or MIT
   Programming Lang: Rust
   Description     : incognito mode for the terminal
@@ -57,7 +57,7 @@ Why package it: people increasingly run AI coding agents and other code
 they do not fully trust in their terminal, with their SSH keys, cloud
 tokens and logins one directory away. Incog keeps those out, with policies
 whose isolation is measured by an audit shipped with the source
-(https://incog-cli.vercel.app/security.html). Similar tools in Debian are
+(https://incog.bereketw.me/security.html). Similar tools in Debian are
 bubblewrap and firejail; Incog builds on bubblewrap and is aimed at
 interactive terminal use and per-identity profiles rather than desktop
 applications.

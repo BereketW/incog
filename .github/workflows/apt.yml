@@ -1,7 +1,7 @@
 name: APT repository
 
 # Adds a release's .deb packages to the signed APT repository
-# (github.com/BereketW/incog-apt, served at https://incog-cli.vercel.app/apt).
+# (github.com/BereketW/incog-apt, served at https://incog.bereketw.me/apt).
 # Runs when a release is published; run it by hand to (re)add a tag.
 on:
   release:

@@ -1,10 +1,10 @@
 # Incog APT repository
 
-Signed packages of [Incog](https://github.com/BereketW/incog) for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. Served at **https://incog-cli.vercel.app/apt/**.
+Signed packages of [Incog](https://github.com/BereketW/incog) for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. Served at **https://incog.bereketw.me/apt/**.
 
 ```bash
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog.bereketw.me/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog.bereketw.me/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update && sudo apt install incog
 ```
 

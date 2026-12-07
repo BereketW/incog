@@ -72,7 +72,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
 
   meta = {
     description = "Incognito mode for your terminal: throwaway shells, separate identities and sandboxes for AI agents";
-    homepage = "https://incog-cli.vercel.app";
+    homepage = "https://incog.bereketw.me";
     changelog = "https://github.com/BereketW/incog/blob/v${finalAttrs.version}/CHANGELOG.md";
     license = with lib.licenses; [
       asl20

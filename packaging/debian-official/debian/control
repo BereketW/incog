@@ -32,7 +32,7 @@ Build-Depends: debhelper-compat (= 13),
  librust-uuid-1+v4-dev (>= 1.11),
  librust-zbus-dev (>= 6)
 Standards-Version: 4.7.4
-Homepage: https://incog-cli.vercel.app
+Homepage: https://incog.bereketw.me
 Vcs-Browser: https://github.com/BereketW/incog
 Vcs-Git: https://github.com/BereketW/incog.git
 X-Cargo-Crate: incog

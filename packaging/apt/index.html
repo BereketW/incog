@@ -3,10 +3,10 @@
 <title>Incog APT repository</title>
 <style>body{font:16px/1.6 system-ui,sans-serif;max-width:760px;margin:48px auto;padding:0 20px;color:#141416}pre{background:#f4f4f2;padding:16px;border-radius:12px;overflow-x:auto;font-size:13px}code{font-family:ui-monospace,monospace}a{color:#c25e00}</style></head>
 <body><h1>Incog APT repository</h1>
-<p>Signed packages of <a href="https://incog-cli.vercel.app/">Incog</a> for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64).</p>
-<pre><code>curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg &gt;/dev/null
-echo &quot;deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
+<p>Signed packages of <a href="https://incog.bereketw.me/">Incog</a> for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64).</p>
+<pre><code>curl -fsSL https://incog.bereketw.me/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg &gt;/dev/null
+echo &quot;deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog.bereketw.me/apt stable main&quot; | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update &amp;&amp; sudo apt install incog
 </code></pre>
 <p><code>apt upgrade</code> installs new releases from then on. Signing key fingerprint: <code>4C68 1CCD CD9C F470 E11A 5109 70CB 7EAF D052 028A</code> (<a href="incog-archive-keyring.asc">ASCII</a>).</p>
-<p>Other ways to install: <a href="https://incog-cli.vercel.app/install.html">install guide</a>.</p></body></html>
+<p>Other ways to install: <a href="https://incog.bereketw.me/install.html">install guide</a>.</p></body></html>

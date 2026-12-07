@@ -15,8 +15,8 @@ Unprivileged user namespaces must be enabled (default on most desktop distros). 
 Signed packages for Debian 12+, Ubuntu 22.04+ and derivatives, amd64 and arm64. `apt upgrade` installs new releases.
 
 ```bash
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog.bereketw.me/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog.bereketw.me/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update && sudo apt install incog
 ```
 

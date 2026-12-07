@@ -2,6 +2,11 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Changed
+- The website and the APT repository are at **https://incog.bereketw.me** (`https://incog.bereketw.me/apt`). The old address, `incog-cli.vercel.app`, keeps working, so an APT source already set up with it needs no change.
+
 ## 0.1.13 — 2026-12-07
 
 ### Added

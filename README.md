@@ -36,8 +36,8 @@ What each policy enforces, what can still reach your host, what survives a sessi
 Debian and Ubuntu, from the signed APT repository (`apt upgrade` keeps it current):
 
 ```bash
-curl -fsSL https://incog-cli.vercel.app/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
-echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog-cli.vercel.app/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
+curl -fsSL https://incog.bereketw.me/apt/incog-archive-keyring.gpg | sudo tee /usr/share/keyrings/incog-archive-keyring.gpg >/dev/null
+echo "deb [signed-by=/usr/share/keyrings/incog-archive-keyring.gpg] https://incog.bereketw.me/apt stable main" | sudo tee /etc/apt/sources.list.d/incog.list
 sudo apt update && sudo apt install incog
 ```
 
