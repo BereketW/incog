@@ -923,7 +923,16 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         {
                             eprintln!("shell: copied host rc into profile (omz paths may need reinstall under profile HOME)");
                         } else {
-                            eprintln!("shell: minimal zsh/bash/fish templates — edit under profile home or run `incog profile import-shell-config {name}`");
+                            let has_omz = std::env::var_os("HOME").is_some_and(|h| {
+                                std::path::Path::new(&h)
+                                    .join(".oh-my-zsh/oh-my-zsh.sh")
+                                    .is_file()
+                            });
+                            if has_omz {
+                                eprintln!("shell: your Oh My Zsh theme and plugins load read-only (not your .zshrc); to copy your whole shell config instead, run `incog profile import-shell-config {name}`");
+                            } else {
+                                eprintln!("shell: a starter zsh/bash/fish config you can edit in the profile; to copy your own shell config instead, run `incog profile import-shell-config {name}`");
+                            }
                         }
                         if *ssh_agent || *gpg_agent {
                             let patch = ProfileUpdate {
