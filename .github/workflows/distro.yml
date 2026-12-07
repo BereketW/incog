@@ -39,7 +39,7 @@ jobs:
         run: |
           ls result/bin
           test "$(ls result/share/man/man1 | wc -l)" -gt 30
-          ls result/share/zsh/site-functions/_incog result/share/bash-completion/completions/incog
+          ls result/share/zsh/site-functions/_incog result/share/bash-completion/completions/incog.bash result/share/fish/vendor_completions.d/incog.fish
           result/bin/incog version | head -1
           result/bin/incog policy validate
       - name: Run sessions with programs from the Nix store
