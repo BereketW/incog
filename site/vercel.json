@@ -1,8 +1,18 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
   "rewrites": [
-    { "source": "/apt", "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/index.html" },
-    { "source": "/apt/", "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/index.html" },
-    { "source": "/apt/:path*", "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/:path*" }
+    {
+      "source": "/apt",
+      "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/index.html"
+    },
+    {
+      "source": "/apt/",
+      "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/index.html"
+    },
+    {
+      "source": "/apt/:path*",
+      "destination": "https://raw.githubusercontent.com/BereketW/incog-apt/main/:path*"
+    }
   ]
 }

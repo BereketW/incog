@@ -46,6 +46,12 @@ PAGES = [p for _, items in NAV for p in items]
 PAGE_OF_FILE = {f: page for f, page, _, _ in PAGES}
 
 
+def page_url(page: str) -> str:
+    """The address of a page: its file name without `.html` (the site is
+    served with clean URLs; `docs.html` redirects to `docs`)."""
+    return page[:-5] if page.endswith(".html") else page
+
+
 def version() -> str:
     m = re.search(r'^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(), re.M)
     return m.group(1) if m else ""
@@ -75,7 +81,7 @@ def link_target(url: str, src: str) -> str:
     full = "/".join(parts)
     local = PAGE_OF_FILE.get(full)
     if local:
-        return local + (f"#{frag}" if frag else "")
+        return page_url(local) + (f"#{frag}" if frag else "")
     return BLOB + full + (f"#{frag}" if frag else "")
 
 
@@ -363,7 +369,7 @@ def sidebar(current: str) -> str:
     groups = []
     for group, items in NAV:
         links = "".join(
-            f'<a href="{page}"{" aria-current=\"page\"" if page == current else ""}>{html.escape(title)}</a>'
+            f'<a href="{page_url(page)}"{" aria-current=\"page\"" if page == current else ""}>{html.escape(title)}</a>'
             for _, page, title, _ in items
         )
         is_open = " open" if any(page == current for _, page, _, _ in items) or group in ("Get started", "Reference") else ""
@@ -378,7 +384,7 @@ def sidebar(current: str) -> str:
 def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, index: list) -> str:
     v = version()
     tabs = "".join(
-        f'<a href="{href}"{" class=\"on\"" if page in pages else ""}>{name}</a>' for name, href, pages in TABS
+        f'<a href="{page_url(href)}"{" class=\"on\"" if page in pages else ""}>{name}</a>' for name, href, pages in TABS
     )
     def plain(label: str) -> str:
         # Links can't nest inside the outline's links; keep their text.
@@ -393,7 +399,7 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
     for k, cls, word in ((n - 1, "prev", "Previous"), (n + 1, "next", "Next")):
         if 0 <= k < len(PAGES):
             _, p, t, _ = PAGES[k]
-            prev_next += f'<a class="{cls}" href="{p}"><small>{word}</small><span>{html.escape(t)}</span></a>'
+            prev_next += f'<a class="{cls}" href="{page_url(p)}"><small>{word}</small><span>{html.escape(t)}</span></a>'
         else:
             prev_next += "<span></span>"
     raw = (ROOT / src).read_text()
@@ -474,10 +480,10 @@ def main() -> None:
     # Search index: every page, and every heading in it.
     index = []
     for _, page, title, desc, body, toc in rendered:
-        index.append({"t": title, "u": page, "s": desc[:90], "g": "Page"})
+        index.append({"t": title, "u": page_url(page), "s": desc[:90], "g": "Page"})
         for _, sid, label in toc:
             text = re.sub(r"<[^>]+>", "", label)
-            index.append({"t": html.unescape(text), "u": f"{page}#{sid}", "s": title, "g": title})
+            index.append({"t": html.unescape(text), "u": f"{page_url(page)}#{sid}", "s": title, "g": title})
     for src, page, title, desc, body, toc in rendered:
         (SITE / page).write_text(page_html(src, page, title, desc, body, toc, index))
         print(f"wrote site/{page}")

@@ -1,29 +1,65 @@
-// The homepage nav: floats, then docks with the mark going incognito; section highlight; scroll line.
+// The home page nav: floats, then docks with the mark going incognito; a
+// hamburger that opens the rest of the links; section highlight; scroll line.
 (() => {
 const nav = document.getElementById("nav");
 if (!nav) return;
-nav.querySelector(".theme")?.addEventListener("click", () => {
+const $ = s => nav.querySelector(s);
+const burger = $(".burger"), more = $(".more"), moreIn = $(".more-in"), ind = $(".ind");
+const tools = $(".tools"), theme = $(".theme"), cta = $(".nav-cta");
+
+theme?.addEventListener("click", () => {
   const root = document.documentElement, next = root.dataset.theme === "dark" ? "light" : "dark";
   root.dataset.theme = next;
   localStorage.setItem("incog-theme", next);
 });
-const brand = nav.querySelector(".brand"), links = nav.querySelector(".links"), ind = nav.querySelector(".ind");
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/* ---------- the nav is as wide as its content, to the even pixel so it centres sharp ---------- */
-function measure() {
-  let w = Math.ceil(8 + brand.getBoundingClientRect().width + links.getBoundingClientRect().width + 8);
-  w = Math.min(w + (w % 2), innerWidth - 16 - (innerWidth % 2));
-  nav.style.setProperty("--tabw", w + "px");
-  place();
+/* ---------- the hamburger ---------- */
+// Below this width the pill opens downward as a panel instead of sideways.
+const panel = matchMedia("(max-width: 1100px)");
+const phone = matchMedia("(max-width: 560px)");
+const isOpen = () => nav.hasAttribute("data-open");
+function setOpen(open, { focus = false } = {}) {
+  nav.toggleAttribute("data-open", open);
+  burger.setAttribute("aria-expanded", String(open));
+  burger.setAttribute("aria-label", open ? "Fewer links" : "More links");
+  // Tucked-away links must not be reachable by keyboard or screen reader.
+  more.inert = !open;
+  if (open) { place(); if (focus) moreIn.querySelector("a")?.focus(); }
 }
+burger.addEventListener("click", () => setOpen(!isOpen()));
+addEventListener("keydown", e => {
+  if (e.key === "Escape" && isOpen()) { setOpen(false); burger.focus(); }
+});
+document.addEventListener("click", e => {
+  if (isOpen() && !nav.contains(e.target)) setOpen(false);
+});
+// In the panel a link takes you somewhere, so the panel gets out of the way.
+moreIn.addEventListener("click", e => {
+  if (e.target.closest("a") && panel.matches) setOpen(false);
+});
+
+// On phones the theme switch and Install live in the panel; elsewhere in the bar.
+let foot = null;
+function arrange() {
+  if (phone.matches && !foot) {
+    foot = document.createElement("div");
+    foot.className = "more-foot";
+    foot.append(theme, cta);
+    moreIn.append(foot);
+  } else if (!phone.matches && foot) {
+    tools.append(theme, cta);
+    foot.remove();
+    foot = null;
+  }
+}
+phone.addEventListener("change", arrange);
+panel.addEventListener("change", () => place());
 
 /* ---------- floating at the top, docked once you scroll ---------- */
 let state = "";
 function setState(s) {
   if (s === state) return;
   state = s; nav.dataset.state = s;
-  place();
 }
 let ticking = false;
 function onScroll() {
@@ -35,18 +71,23 @@ function onScroll() {
 addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 
 /* ---------- the highlight slides to the section you are reading ---------- */
-const spy = [...links.querySelectorAll("a[data-spy]")];
+const spy = [...moreIn.querySelectorAll("a[data-spy]")];
 let active = null;
 function place() {
-  for (const a of links.querySelectorAll("a")) a.classList.toggle("on", a === active);
-  const show = active && active.offsetParent !== null;
+  for (const a of moreIn.querySelectorAll("a")) {
+    a.classList.toggle("on", a === active);
+    if (a === active) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+  }
+  // The dot on the closed hamburger: you are in a section listed inside.
+  nav.toggleAttribute("data-here", !!active);
+  const show = active && isOpen() && !panel.matches;
   ind.classList.toggle("on", !!show);
   if (show) {
-    const r = active.getBoundingClientRect(), l = links.getBoundingClientRect();
-    ind.style.width = r.width + "px"; ind.style.transform = `translateX(${r.left - l.left}px)`;
+    ind.style.width = active.offsetWidth + "px";
+    ind.style.transform = `translateX(${active.offsetLeft}px)`;
   }
 }
-if (spy.length) {
+if (spy.length && "IntersectionObserver" in window) {
   const seen = new Map();
   const io = new IntersectionObserver(es => {
     for (const e of es) seen.set(e.target.id, e.isIntersecting);
@@ -59,9 +100,8 @@ if (spy.length) {
 
 // first paint, without animating into place
 const still = f => { nav.classList.add("still"); f(); nav.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove("still"))); };
-still(() => { onScroll(); measure(); });
-if (document.fonts && document.fonts.status !== "loaded") document.fonts.ready.then(() => still(measure));
-addEventListener("resize", measure);
+still(() => { arrange(); setOpen(false); onScroll(); });
+addEventListener("resize", place);
 })();
 
 // Other open Incog tabs follow a theme change.

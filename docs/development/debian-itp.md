@@ -59,7 +59,7 @@ Why package it: people increasingly run AI coding agents and other code
 they do not fully trust in their terminal, with their SSH keys, cloud
 tokens and logins one directory away. Incog keeps those out, with policies
 whose isolation is measured by an audit shipped with the source
-(https://incog.bereketw.me/security.html). Similar tools in Debian are
+(https://incog.bereketw.me/security). Similar tools in Debian are
 bubblewrap and firejail; Incog builds on bubblewrap and is aimed at
 interactive terminal use and per-identity profiles rather than desktop
 applications.

@@ -40,7 +40,7 @@ Terminal scrollback, swap, backups, and other host logs are outside Incog's cont
     name = "incog",
     version = VERSION,
     about = "Terminal session isolation and privacy",
-    after_help = "Full reference: `man incog`, `man incog-<command>`, or https://incog.bereketw.me/cli.html\nGuide: https://incog.bereketw.me/docs.html · Security model: https://incog.bereketw.me/security.html"
+    after_help = "Full reference: `man incog`, `man incog-<command>`, or https://incog.bereketw.me/cli\nGuide: https://incog.bereketw.me/docs · Security model: https://incog.bereketw.me/security"
 )]
 struct Cli {
     /// Open in a new terminal window that shows the Incog icon in the dock

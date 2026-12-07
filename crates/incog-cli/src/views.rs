@@ -499,7 +499,7 @@ pub fn policies(rows: &[PolicyView]) {
     fit(&mut t, &[0, 2, 3, 4, 5], &[5, 1]);
     println!("{t}");
     hint(
-        "★ default · incog --policy NAME · incog policy inspect NAME · https://incog.bereketw.me/security.html",
+        "★ default · incog --policy NAME · incog policy inspect NAME · https://incog.bereketw.me/security",
     );
 }
 

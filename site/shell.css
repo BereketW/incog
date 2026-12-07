@@ -1,17 +1,20 @@
-/* The homepage nav: floats at the top, docks once you scroll. */
-:root{--nav-h:56px;--nav-x:50%;--spring:cubic-bezier(.3,1.25,.4,1)}
+/* The home page nav: one dark pill. It floats at the top and docks against
+   the edge once you scroll. It always shows the brand, Docs and Security; the
+   hamburger opens the rest. On a wide screen the pill grows sideways and the
+   links slide out of the hamburger; on a narrow one it opens downward into a
+   panel. Without JavaScript every link is simply there. */
+:root{--nav-h:56px;--spring:cubic-bezier(.3,1.25,.4,1);--out:cubic-bezier(.2,.8,.2,1)}
 
-/* the nav: one dark tab. At the top of the page it floats; once you scroll it docks against the top edge,
-   and the mark goes incognito: the hat drops on, then the glasses. */
-.nav{position:fixed;top:14px;left:var(--nav-x);z-index:50;transform:translateX(-50%);
-  display:flex;align-items:center;
-  width:var(--tabw,760px);height:var(--nav-h);padding:8px;
+.nav{position:fixed;top:14px;left:0;right:0;z-index:50;margin-inline:auto;
+  width:fit-content;max-width:calc(100vw - 16px);
   background:var(--deep);color:#fff;border-radius:28px;
   box-shadow:0 0 0 1px rgba(255,255,255,.07); /* taste-skill-ignore: sticky bar; the ring keeps it apart from the dark close */
   font:500 15px/1 var(--sans);
   transition:top .55s var(--spring),border-radius .55s var(--spring)}
-.nav.still,.nav.still .ind,.nav.still .prog{transition:none}
+.nav.still,.nav.still *{transition:none!important}
 .nav[data-state=dock]{top:0;border-radius:0 0 28px 28px}
+.bar{display:flex;align-items:center;min-height:var(--nav-h);padding:8px}
+
 .nav .brand{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px 0 6px;border-radius:20px;font-weight:600;font-size:16px;letter-spacing:-.01em;text-decoration:none;color:inherit;flex:none}
 .nav .mark{width:28px;height:28px;border-radius:var(--r-sm);background:var(--hot);display:grid;place-items:center;flex:none;overflow:hidden}
 .nav .mark svg{width:19px;height:19px;fill:#1a1205;overflow:visible}
@@ -23,27 +26,81 @@
 @keyframes specs-on{0%{transform:translateY(160%) scale(.6);opacity:0}60%{transform:translateY(-6%) scale(1.05);opacity:1}100%{transform:none}}
 @keyframes mark-pop{0%{transform:none}40%{transform:scale(.86)}100%{transform:none}}
 
-.links{position:relative;display:flex;align-items:center;gap:2px;flex:none}
-.links a{position:relative;z-index:1;display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:20px;text-decoration:none;color:#a9acb3;white-space:nowrap;transition:color .2s,background-color .2s}
-.links a:hover,.links a.on{color:#fff}
-.links .ind{position:absolute;left:0;top:0;z-index:0;height:40px;width:0;border-radius:20px;background:#2b2c31;opacity:0;pointer-events:none;
+/* links */
+.nav a:not(.brand):not(.nav-cta){position:relative;z-index:1;display:inline-flex;align-items:center;height:40px;padding:0 14px;border-radius:20px;text-decoration:none;color:#a9acb3;white-space:nowrap;transition:color .2s,background-color .2s}
+.nav a:not(.brand):not(.nav-cta):hover,.nav a.on{color:#fff}
+.primary{display:flex;align-items:center;gap:2px;flex:none}
+.tools{display:flex;align-items:center;flex:none}
+.nav-cta{display:inline-flex;align-items:center;height:40px;margin-left:6px;padding:0 18px;border-radius:20px;background:#fff;color:#141416;text-decoration:none;white-space:nowrap;transition:background-color .2s,color .2s}
+.nav-cta:hover{background:var(--hot);color:#1a1205}
+.nav :focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+
+/* the hamburger: two bars that cross into an X */
+.burger{position:relative;flex:none;width:40px;height:40px;border:0;border-radius:20px;background:none;color:#a9acb3;cursor:pointer;transition:color .2s,background-color .2s}
+.burger:hover{color:#fff;background:#2b2c31}
+.burger span{position:absolute;left:12px;right:12px;top:50%;height:2px;margin-top:-1px;border-radius:2px;background:currentColor;transition:transform .45s var(--spring)}
+.burger span:first-child{transform:translateY(-4px)}
+.burger span:last-child{transform:translateY(4px)}
+.nav[data-open] .burger{color:#fff;background:#2b2c31}
+.nav[data-open] .burger span:first-child{transform:rotate(45deg)}
+.nav[data-open] .burger span:last-child{transform:rotate(-45deg)}
+/* a dot says you are inside a section whose link is tucked away */
+.burger::after{content:"";position:absolute;top:7px;right:7px;width:6px;height:6px;border-radius:50%;background:var(--hot);transform:scale(0);transition:transform .3s var(--spring)}
+.nav[data-here]:not([data-open]) .burger::after{transform:scale(1)}
+
+/* the tucked-away links: a grid track that opens from 0 to its content */
+.more{display:grid;grid-template-columns:1fr;min-width:0}
+.more-in{position:relative;display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.js .more{grid-template-columns:0fr;transition:grid-template-columns .6s var(--out)}
+.js .nav[data-open] .more{grid-template-columns:1fr}
+.js .more-in>a{opacity:0;transform:translateX(-14px);transition:opacity .25s,transform .45s var(--out),color .2s}
+.js .nav[data-open] .more-in>a{opacity:1;transform:none;transition-delay:calc(var(--i) * 45ms + 90ms),calc(var(--i) * 45ms + 90ms),0s}
+html:not(.js) .burger{display:none}
+
+/* the highlight slides to the section you are reading */
+.ind{position:absolute;left:0;top:50%;z-index:0;height:40px;width:0;margin-top:-20px;border-radius:20px;background:#2b2c31;opacity:0;pointer-events:none;
   transition:transform .5s var(--spring),width .5s var(--spring),opacity .25s}
 .ind.on{opacity:1}
-.links a.nav-cta{margin-left:6px;padding:0 18px;background:#fff;color:#141416}
-.links a.nav-cta:hover{background:var(--hot);color:#1a1205}
+
+.theme{display:grid;place-items:center;flex:none;width:40px;height:40px;border:0;border-radius:20px;background:none;color:#a9acb3;cursor:pointer;transition:color .2s}
+.theme:hover{color:#fff}
+.theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+[data-theme=dark] .theme .sun,[data-theme=light] .theme .moon{display:none}
+
 .nav .prog{position:absolute;left:28px;right:28px;bottom:0;height:2px;border-radius:2px;background:var(--hot);transform-origin:left;transform:scaleX(var(--p,0));opacity:0;transition:opacity .3s .3s}
 .nav[data-state=dock] .prog{opacity:1}
-.nav a:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 
-@media (max-width:820px){ .links a[data-spy]{display:none} }
+/* Narrow screens: the pill spans the width and opens downward. */
+@media (max-width:1100px){
+  .nav{width:calc(100vw - 16px);max-width:560px}
+  .nav[data-open]{border-radius:24px}
+  .nav[data-state=dock][data-open]{border-radius:0 0 24px 24px}
+  .bar{flex-wrap:wrap}
+  .burger{margin-left:auto}
+  .tools{order:2}
+  .more{order:3;flex-basis:100%;grid-template-columns:1fr;grid-template-rows:1fr}
+  .js .more{grid-template-columns:1fr;grid-template-rows:0fr;transition:grid-template-rows .5s var(--out)}
+  .js .nav[data-open] .more{grid-template-columns:1fr;grid-template-rows:1fr}
+  .more-in{display:grid;grid-template-columns:1fr 1fr;gap:2px;align-content:start}
+  .nav[data-open] .more-in{padding:8px 0 4px}
+  .more-in>a{height:44px!important}
+  .js .more-in>a{transform:translateY(-10px)}
+  .ind{display:none}
+  .nav a.on{background:#2b2c31}
+}
+/* Phones: theme and Install move into the panel (shell.js moves them). */
+@media (max-width:560px){
+  .nav .brand{padding-right:8px}
+  .nav a:not(.brand):not(.nav-cta){padding:0 11px}
+  .more-foot{grid-column:1/-1;display:flex;align-items:center;gap:8px;margin-top:6px;padding-top:8px;border-top:1px solid rgba(255,255,255,.09)}
+  .more-foot .nav-cta{flex:1;justify-content:center;margin:0;height:44px}
+  .more-foot .theme{width:44px;height:44px;background:#2b2c31}
+  .js .more-foot{opacity:0;transition:opacity .25s}
+  .js .nav[data-open] .more-foot{opacity:1;transition-delay:.3s}
+}
+@media (max-width:340px){ .nav .brand span:last-child{display:none} }
 
 @media (prefers-reduced-motion:reduce){
-  .nav,.links .ind{transition:none}
+  .nav,.nav *{transition:none!important}
   .nav .mark,.nav .mark path{animation:none!important}
 }
-
-/* light/dark switch, shared with the docs (localStorage incog-theme) */
-.links .theme{position:relative;z-index:1;display:grid;place-items:center;width:40px;height:40px;border:0;border-radius:20px;background:none;color:#a9acb3;cursor:pointer;transition:color .2s}
-.links .theme:hover{color:#fff}
-.links .theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-[data-theme=dark] .links .theme .sun,[data-theme=light] .links .theme .moon{display:none}
