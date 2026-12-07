@@ -1,0 +1,59 @@
+name: Distribution packaging
+
+# Checks the packaging for official repositories: Debian (built from Debian's
+# own crates in unstable, linted with lintian) and nixpkgs (built with Nix and
+# run on NixOS-style paths).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "packaging/debian-official/**"
+      - "packaging/nix/**"
+      - "packaging/ci/**"
+      - ".github/workflows/distro.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  debian:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build in Debian unstable from Debian's crates
+        run: docker run --rm -v "$PWD:/src:ro" debian:sid bash /src/packaging/ci/debian-unstable.sh
+
+  nix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cachix/install-nix-action@v31
+        with:
+          nix_path: nixpkgs=channel:nixos-unstable
+      - name: Build the nixpkgs package
+        run: nix-build packaging/nix/test.nix -o result
+      - name: Check the build
+        run: |
+          ls result/bin
+          test "$(ls result/share/man/man1 | wc -l)" -gt 30
+          ls result/share/zsh/site-functions/_incog result/share/bash-completion/completions/incog
+          result/bin/incog version | head -1
+          result/bin/incog policy validate
+      - name: Run sessions with programs from the Nix store
+        run: |
+          # Ubuntu runners restrict unprivileged user namespaces with AppArmor.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          nix profile install nixpkgs#hello
+          INCOG="$GITHUB_WORKSPACE/result/bin/incog"
+          "$INCOG" doctor || true
+          cd "$RUNNER_TEMP"
+          out=$("$INCOG" run -- sh -c 'hello; command -v hello; echo session-ok' 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q "Hello, world!"
+          echo "$out" | grep -q session-ok
+          out=$("$INCOG" --policy project run -- sh -c 'hello && echo project-ok' 2>&1 || true)
+          echo "$out"
+          echo "$out" | grep -q project-ok
