@@ -504,6 +504,7 @@ details:not([open])>p{display:none}
     <a href="https://github.com/BereketW/incog/releases/latest">Releases</a>
   </nav>
   <p>Incog · Apache-2.0 or MIT · Icons by <a href="https://phosphoricons.com">Phosphor</a></p>
+  <p style="margin-top:6px">This site counts page views without cookies or personal data. The incog tool itself collects and sends nothing.</p>
 </footer>
 
 <script>
@@ -669,5 +670,8 @@ document.querySelectorAll("[data-reveal]").forEach(el => io.observe(el));
 }
 </script>
 <script src="shell.js"></script>
+<!-- Page-view counts with Vercel Web Analytics: no cookies, no personal data, served from this domain. -->
+<script>window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>

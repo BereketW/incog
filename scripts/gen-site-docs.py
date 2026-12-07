@@ -447,7 +447,7 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
 {body}
     </div>
     <nav class="pager" aria-label="Pages">{prev_next}</nav>
-    <p class="edit"><a href="{REPO}/edit/main/{src}">Edit this page on GitHub</a></p>
+    <p class="edit"><a href="{REPO}/edit/main/{src}">Edit this page on GitHub</a> · This site counts page views without cookies or personal data.</p>
   </article>
   <aside class="outline" aria-label="On this page">
     <p><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h10M4 18h13"/></svg>On this page</p>
@@ -459,6 +459,9 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
 <script type="text/plain" id="md">{html.escape(raw)}</script>
 <script>window.INCOG_INDEX={json.dumps(index, separators=(",", ":"))}</script>
 <script src="docs.js" defer></script>
+<!-- Page-view counts with Vercel Web Analytics: no cookies, no personal data, served from this domain. -->
+<script>window.va = window.va || function () {{ (window.vaq = window.vaq || []).push(arguments); }};</script>
+<script defer src="/_vercel/insights/script.js"></script>
 </body>
 </html>
 """
