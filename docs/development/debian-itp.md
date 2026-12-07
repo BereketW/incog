@@ -7,6 +7,10 @@ incog-cli/tray`). The tray icon is implemented on `zbus`, which Debian has. The 
 at the top of the repository is different: it builds the `.deb` attached to
 GitHub releases and the APT repository, with crates from crates.io.
 
+The packaging is checked on every change by `.github/workflows/distro.yml`
+(`packaging/ci/debian-unstable.sh`): built in `debian:sid` with
+`dpkg-buildpackage`, linted with `lintian`, installed and run.
+
 ## Steps
 
 1. **File the Intent to Package (ITP) bug.** Send the text below to
@@ -58,8 +62,9 @@ bubblewrap and firejail; Incog builds on bubblewrap and is aimed at
 interactive terminal use and per-identity profiles rather than desktop
 applications.
 
-Dependencies: every crate it needs is already in Debian (to be confirmed
-by a build in unstable); it links the system libsqlite3 instead of the
-bundled copy. I intend to maintain it within the Debian Rust team and
+Dependencies: every crate it needs is already in Debian. The package
+builds in unstable from Debian's crates only, passes its 93 unit tests
+there and is lintian-clean apart from this bug's number; it links the
+system libsqlite3 instead of a bundled copy. I intend to maintain it within the Debian Rust team and
 am looking for a sponsor.
 ```
