@@ -1,7 +1,6 @@
 #!/usr/bin/make -f
-# Builds from Debian's packaged crates, offline. Default features are off:
-# no tray icon (ksni is not in Debian) and the system libsqlite3, not a
-# bundled copy.
+# Builds from Debian's packaged crates, offline, with the system libsqlite3
+# rather than a bundled copy (default features off, the tray icon back on).
 include /usr/share/dpkg/default.mk
 include /usr/share/rustc/architecture.mk
 
@@ -21,10 +20,10 @@ override_dh_auto_configure:
 	rm -f Cargo.lock
 
 override_dh_auto_build:
-	$(CARGO) build --release --workspace --no-default-features
+	$(CARGO) build --release --workspace --no-default-features --features incog-cli/tray
 
 override_dh_auto_test:
-	$(CARGO) test --workspace --no-default-features
+	$(CARGO) test --workspace --no-default-features --features incog-cli/tray
 
 override_dh_auto_install:
 	install -D -m 755 $(RELEASE)/incog $(PKG)/usr/bin/incog

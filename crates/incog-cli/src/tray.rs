@@ -5,13 +5,15 @@
 //! sessions (with Close), opens new Incog windows (incognito, a profile,
 //! restricted), and toggles start-at-login.
 
+use std::collections::HashMap;
 use std::os::fd::AsRawFd;
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ksni::blocking::TrayMethods;
-use ksni::menu::{CheckmarkItem, StandardItem, SubMenu};
-use ksni::{Icon, MenuItem, ToolTip};
+use serde::Serialize;
+use zbus::object_server::SignalEmitter;
+use zbus::zvariant::{OwnedObjectPath, OwnedValue, StructureBuilder, Type, Value};
 
 const IDLE_32: &[u8] = include_bytes!("../../../assets/tray-32.rgba");
 const IDLE_64: &[u8] = include_bytes!("../../../assets/tray-64.rgba");
@@ -19,6 +21,9 @@ const ACTIVE_32: &[u8] = include_bytes!("../../../assets/tray-active-32.rgba");
 const ACTIVE_64: &[u8] = include_bytes!("../../../assets/tray-active-64.rgba");
 const AUTOSTART_ID: &str = "dev.incog.Tray.desktop";
 const REFRESH: Duration = Duration::from_secs(3);
+const ITEM_PATH: &str = "/StatusNotifierItem";
+const MENU_PATH: &str = "/MenuBar";
+const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Session {
@@ -26,168 +31,16 @@ struct Session {
     label: String,
 }
 
-struct IncogTray {
+/// What the tray shows, refreshed every few seconds.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+struct Snapshot {
     sessions: Vec<Session>,
     profiles: Vec<String>,
 }
 
-/// StatusNotifierItem pixmaps are ARGB32 in network byte order.
-fn argb(rgba: &[u8], size: i32) -> Icon {
-    let mut data = Vec::with_capacity(rgba.len());
-    for px in rgba.chunks_exact(4) {
-        data.extend_from_slice(&[px[3], px[0], px[1], px[2]]);
-    }
-    Icon {
-        width: size,
-        height: size,
-        data,
-    }
-}
-
-fn exe() -> PathBuf {
-    std::env::current_exe().unwrap_or_else(|_| "incog".into())
-}
-
-fn open_window(args: &[&str]) {
-    let _ = std::process::Command::new(exe())
-        .arg("--window")
-        .args(args)
-        .stdin(std::process::Stdio::null())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
-}
-
-impl ksni::Tray for IncogTray {
-    fn id(&self) -> String {
-        "dev.incog.Incog".into()
-    }
-
-    fn title(&self) -> String {
-        "Incog".into()
-    }
-
-    fn icon_pixmap(&self) -> Vec<Icon> {
-        if self.sessions.is_empty() {
-            vec![argb(IDLE_32, 32), argb(IDLE_64, 64)]
-        } else {
-            vec![argb(ACTIVE_32, 32), argb(ACTIVE_64, 64)]
-        }
-    }
-
-    fn tool_tip(&self) -> ToolTip {
-        ToolTip {
-            title: "Incog".into(),
-            description: running_text(self.sessions.len()),
-            ..Default::default()
-        }
-    }
-
-    fn menu(&self) -> Vec<MenuItem<Self>> {
-        let mut items: Vec<MenuItem<Self>> = vec![StandardItem {
-            label: running_text(self.sessions.len()),
-            enabled: false,
-            ..Default::default()
-        }
-        .into()];
-        for s in &self.sessions {
-            let id = s.id.clone();
-            items.push(
-                SubMenu {
-                    label: s.label.clone(),
-                    submenu: vec![StandardItem {
-                        label: "Close session".into(),
-                        icon_name: "window-close".into(),
-                        activate: Box::new(move |this: &mut Self| {
-                            let _ = incog_core::close_session(&id);
-                            this.refresh();
-                        }),
-                        ..Default::default()
-                    }
-                    .into()],
-                    ..Default::default()
-                }
-                .into(),
-            );
-        }
-        items.push(MenuItem::Separator);
-        items.push(
-            StandardItem {
-                label: "New incognito window".into(),
-                activate: Box::new(|_| open_window(&["--temporary"])),
-                ..Default::default()
-            }
-            .into(),
-        );
-        if !self.profiles.is_empty() {
-            items.push(
-                SubMenu {
-                    label: "Open profile".into(),
-                    submenu: self
-                        .profiles
-                        .iter()
-                        .map(|p| {
-                            let name = p.clone();
-                            StandardItem {
-                                label: p.clone(),
-                                activate: Box::new(move |_| {
-                                    open_window(&["--profile", &name]);
-                                }),
-                                ..Default::default()
-                            }
-                            .into()
-                        })
-                        .collect(),
-                    ..Default::default()
-                }
-                .into(),
-            );
-        }
-        items.push(
-            StandardItem {
-                label: "Restricted window (untrusted code)".into(),
-                activate: Box::new(|_| open_window(&["--policy", "restricted"])),
-                ..Default::default()
-            }
-            .into(),
-        );
-        items.push(MenuItem::Separator);
-        items.push(
-            CheckmarkItem {
-                label: "Start at login".into(),
-                checked: autostart_file().is_some_and(|p| p.is_file()),
-                activate: Box::new(|_| {
-                    let _ = toggle_autostart();
-                }),
-                ..Default::default()
-            }
-            .into(),
-        );
-        items.push(
-            StandardItem {
-                label: "Quit".into(),
-                icon_name: "application-exit".into(),
-                activate: Box::new(|_| std::process::exit(0)),
-                ..Default::default()
-            }
-            .into(),
-        );
-        items
-    }
-}
-
-impl IncogTray {
+impl Snapshot {
     fn load() -> Self {
-        let mut t = Self {
-            sessions: Vec::new(),
-            profiles: Vec::new(),
-        };
-        t.refresh();
-        t
-    }
-
-    fn refresh(&mut self) {
-        self.sessions = incog_core::list_active_sessions()
+        let sessions = incog_core::list_active_sessions()
             .map(|rows| {
                 rows.into_iter()
                     .map(|r| Session {
@@ -201,10 +54,482 @@ impl IncogTray {
                     .collect()
             })
             .unwrap_or_default();
-        self.profiles = incog_core::list_profiles()
+        let profiles = incog_core::list_profiles()
             .map(|rows| rows.into_iter().map(|r| r.name).collect())
             .unwrap_or_default();
+        Self { sessions, profiles }
     }
+}
+
+/// StatusNotifierItem pixmaps: (width, height, ARGB32 in network byte order).
+type Pixmap = (i32, i32, Vec<u8>);
+
+fn argb(rgba: &[u8], size: i32) -> Pixmap {
+    let mut data = Vec::with_capacity(rgba.len());
+    for px in rgba.chunks_exact(4) {
+        data.extend_from_slice(&[px[3], px[0], px[1], px[2]]);
+    }
+    (size, size, data)
+}
+
+fn exe() -> PathBuf {
+    std::env::current_exe().unwrap_or_else(|_| "incog".into())
+}
+
+fn open_window(args: &[String]) {
+    let _ = std::process::Command::new(exe())
+        .arg("--window")
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn();
+}
+
+// ------------------------------------------------------------------ the menu
+
+#[derive(Debug, Clone, PartialEq)]
+enum Action {
+    Close(String),
+    Open(Vec<String>),
+    ToggleAutostart,
+    Quit,
+}
+
+#[derive(Debug, Default)]
+struct Item {
+    label: String,
+    enabled: bool,
+    separator: bool,
+    icon: Option<&'static str>,
+    checked: Option<bool>,
+    action: Option<Action>,
+    children: Vec<Item>,
+}
+
+impl Item {
+    fn new(label: impl Into<String>) -> Self {
+        Self {
+            label: label.into(),
+            enabled: true,
+            ..Self::default()
+        }
+    }
+    fn separator() -> Self {
+        Self {
+            separator: true,
+            enabled: true,
+            ..Self::default()
+        }
+    }
+    fn on(mut self, action: Action) -> Self {
+        self.action = Some(action);
+        self
+    }
+}
+
+fn menu(snap: &Snapshot) -> Vec<Item> {
+    let mut items = vec![Item {
+        enabled: false,
+        ..Item::new(running_text(snap.sessions.len()))
+    }];
+    for s in &snap.sessions {
+        items.push(Item {
+            children: vec![Item {
+                icon: Some("window-close"),
+                ..Item::new("Close session").on(Action::Close(s.id.clone()))
+            }],
+            ..Item::new(s.label.clone())
+        });
+    }
+    items.push(Item::separator());
+    items.push(Item::new("New incognito window").on(Action::Open(vec!["--temporary".into()])));
+    if !snap.profiles.is_empty() {
+        items.push(Item {
+            children: snap
+                .profiles
+                .iter()
+                .map(|p| Item::new(p.clone()).on(Action::Open(vec!["--profile".into(), p.clone()])))
+                .collect(),
+            ..Item::new("Open profile")
+        });
+    }
+    items.push(
+        Item::new("Restricted window (untrusted code)")
+            .on(Action::Open(vec!["--policy".into(), "restricted".into()])),
+    );
+    items.push(Item::separator());
+    items.push(Item {
+        checked: Some(autostart_file().is_some_and(|p| p.is_file())),
+        ..Item::new("Start at login").on(Action::ToggleAutostart)
+    });
+    items.push(Item {
+        icon: Some("application-exit"),
+        ..Item::new("Quit").on(Action::Quit)
+    });
+    items
+}
+
+/// com.canonical.dbusmenu layout node, signature `(ia{sv}av)`.
+#[derive(Debug, Default, Type, Serialize)]
+struct Layout {
+    id: i32,
+    properties: HashMap<String, OwnedValue>,
+    children: Vec<Value<'static>>,
+}
+
+impl From<Layout> for Value<'static> {
+    fn from(l: Layout) -> Self {
+        Value::from(
+            StructureBuilder::new()
+                .add_field(l.id)
+                .add_field(l.properties)
+                .add_field(l.children)
+                .build()
+                .expect("a layout node always has three fields"),
+        )
+    }
+}
+
+fn owned(v: impl Into<Value<'static>>) -> OwnedValue {
+    v.into()
+        .try_into_owned()
+        .expect("menu properties hold no file descriptors")
+}
+
+/// The menu as ids 1..n (0 is the root), with each item's properties.
+#[derive(Default)]
+struct Flat {
+    props: HashMap<i32, HashMap<String, OwnedValue>>,
+    children: HashMap<i32, Vec<i32>>,
+    actions: HashMap<i32, Action>,
+}
+
+fn flatten(items: Vec<Item>) -> Flat {
+    fn walk(items: Vec<Item>, parent: i32, next: &mut i32, flat: &mut Flat) {
+        for item in items {
+            let id = *next;
+            *next += 1;
+            flat.children.entry(parent).or_default().push(id);
+            let mut p = HashMap::new();
+            if item.separator {
+                p.insert("type".into(), owned("separator"));
+            } else {
+                p.insert("label".into(), owned(item.label));
+                if !item.enabled {
+                    p.insert("enabled".into(), owned(false));
+                }
+                if let Some(icon) = item.icon {
+                    p.insert("icon-name".into(), owned(icon));
+                }
+                if let Some(checked) = item.checked {
+                    p.insert("toggle-type".into(), owned("checkmark"));
+                    p.insert("toggle-state".into(), owned(i32::from(checked)));
+                }
+                if !item.children.is_empty() {
+                    p.insert("children-display".into(), owned("submenu"));
+                }
+            }
+            flat.props.insert(id, p);
+            if let Some(action) = item.action {
+                flat.actions.insert(id, action);
+            }
+            walk(item.children, id, next, flat);
+        }
+    }
+    let mut flat = Flat::default();
+    flat.props.insert(
+        0,
+        HashMap::from([("children-display".into(), owned("submenu"))]),
+    );
+    let mut next = 1;
+    walk(items, 0, &mut next, &mut flat);
+    flat
+}
+
+impl Flat {
+    fn layout(&self, id: i32, depth: i32, names: &[String]) -> Option<Layout> {
+        let props = self.props.get(&id)?;
+        let properties = props
+            .iter()
+            .filter(|(k, _)| names.is_empty() || names.contains(k))
+            .map(|(k, v)| (k.clone(), v.try_clone().expect("no file descriptors")))
+            .collect();
+        let children = if depth == 0 {
+            Vec::new()
+        } else {
+            self.children
+                .get(&id)
+                .into_iter()
+                .flatten()
+                .filter_map(|c| self.layout(*c, depth - 1, names).map(Value::from))
+                .collect()
+        };
+        Some(Layout {
+            id,
+            properties,
+            children,
+        })
+    }
+
+    fn properties(&self, id: i32, names: &[String]) -> Option<HashMap<String, OwnedValue>> {
+        Some(
+            self.props
+                .get(&id)?
+                .iter()
+                .filter(|(k, _)| names.is_empty() || names.contains(k))
+                .map(|(k, v)| (k.clone(), v.try_clone().expect("no file descriptors")))
+                .collect(),
+        )
+    }
+}
+
+struct State {
+    snap: Snapshot,
+    flat: Flat,
+    revision: u32,
+}
+
+impl State {
+    fn new(snap: Snapshot) -> Self {
+        let flat = flatten(menu(&snap));
+        Self {
+            snap,
+            flat,
+            revision: 1,
+        }
+    }
+
+    /// Rebuilds the menu; true when it changed.
+    fn set(&mut self, snap: Snapshot) -> bool {
+        let autostart_before = self.autostart_shown();
+        if snap == self.snap && autostart_before == autostart_file().is_some_and(|p| p.is_file()) {
+            return false;
+        }
+        self.flat = flatten(menu(&snap));
+        self.snap = snap;
+        self.revision += 1;
+        true
+    }
+
+    fn autostart_shown(&self) -> bool {
+        self.flat.props.values().any(|p| {
+            p.get("label").and_then(|v| <&str>::try_from(v).ok()) == Some("Start at login")
+                && p.get("toggle-state").and_then(|v| i32::try_from(v).ok()) == Some(1)
+        })
+    }
+}
+
+type Shared = Arc<Mutex<State>>;
+
+fn run_action(action: &Action) {
+    match action {
+        Action::Close(id) => {
+            let _ = incog_core::close_session(id);
+        }
+        Action::Open(args) => open_window(args),
+        Action::ToggleAutostart => {
+            let _ = toggle_autostart();
+        }
+        Action::Quit => std::process::exit(0),
+    }
+}
+
+// --------------------------------------------------------- D-Bus interfaces
+
+struct Sni {
+    state: Shared,
+}
+
+#[zbus::interface(name = "org.kde.StatusNotifierItem")]
+impl Sni {
+    #[zbus(property)]
+    fn category(&self) -> &str {
+        "ApplicationStatus"
+    }
+    #[zbus(property)]
+    fn id(&self) -> &str {
+        "dev.incog.Incog"
+    }
+    #[zbus(property)]
+    fn title(&self) -> &str {
+        "Incog"
+    }
+    #[zbus(property)]
+    fn status(&self) -> &str {
+        "Active"
+    }
+    #[zbus(property)]
+    fn window_id(&self) -> i32 {
+        0
+    }
+    #[zbus(property)]
+    fn icon_name(&self) -> &str {
+        ""
+    }
+    #[zbus(property)]
+    fn icon_pixmap(&self) -> Vec<Pixmap> {
+        let idle = self
+            .state
+            .lock()
+            .map(|s| s.snap.sessions.is_empty())
+            .unwrap_or(true);
+        if idle {
+            vec![argb(IDLE_32, 32), argb(IDLE_64, 64)]
+        } else {
+            vec![argb(ACTIVE_32, 32), argb(ACTIVE_64, 64)]
+        }
+    }
+    #[zbus(property)]
+    fn tool_tip(&self) -> (String, Vec<Pixmap>, String, String) {
+        let n = self
+            .state
+            .lock()
+            .map(|s| s.snap.sessions.len())
+            .unwrap_or(0);
+        (String::new(), Vec::new(), "Incog".into(), running_text(n))
+    }
+    /// A click opens the menu.
+    #[zbus(property)]
+    fn item_is_menu(&self) -> bool {
+        true
+    }
+    #[zbus(property)]
+    fn menu(&self) -> OwnedObjectPath {
+        OwnedObjectPath::try_from(MENU_PATH).expect("a valid object path")
+    }
+
+    fn activate(&self, _x: i32, _y: i32) {}
+    fn secondary_activate(&self, _x: i32, _y: i32) {}
+    fn context_menu(&self, _x: i32, _y: i32) {}
+    fn scroll(&self, _delta: i32, _orientation: String) {}
+
+    #[zbus(signal)]
+    async fn new_icon(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+    #[zbus(signal)]
+    async fn new_tool_tip(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
+}
+
+struct DbusMenu {
+    state: Shared,
+}
+
+#[zbus::interface(name = "com.canonical.dbusmenu")]
+impl DbusMenu {
+    fn get_layout(
+        &self,
+        parent_id: i32,
+        recursion_depth: i32,
+        property_names: Vec<String>,
+    ) -> zbus::fdo::Result<(u32, Layout)> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| zbus::fdo::Error::Failed("poisoned".into()))?;
+        let depth = if recursion_depth < 0 {
+            i32::MAX
+        } else {
+            recursion_depth
+        };
+        state
+            .flat
+            .layout(parent_id, depth, &property_names)
+            .map(|l| (state.revision, l))
+            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("parentId not found".into()))
+    }
+
+    fn get_group_properties(
+        &self,
+        ids: Vec<i32>,
+        property_names: Vec<String>,
+    ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+        let Ok(state) = self.state.lock() else {
+            return Vec::new();
+        };
+        let ids: Vec<i32> = if ids.is_empty() {
+            state.flat.props.keys().copied().collect()
+        } else {
+            ids
+        };
+        ids.into_iter()
+            .filter_map(|id| state.flat.properties(id, &property_names).map(|p| (id, p)))
+            .collect()
+    }
+
+    fn get_property(&self, id: i32, name: String) -> zbus::fdo::Result<OwnedValue> {
+        let state = self
+            .state
+            .lock()
+            .map_err(|_| zbus::fdo::Error::Failed("poisoned".into()))?;
+        state
+            .flat
+            .properties(id, std::slice::from_ref(&name))
+            .and_then(|mut p| p.remove(&name))
+            .ok_or_else(|| zbus::fdo::Error::InvalidArgs("no such item or property".into()))
+    }
+
+    fn event(&self, id: i32, event_id: String, _data: OwnedValue, _timestamp: u32) {
+        if event_id != "clicked" {
+            return;
+        }
+        let action = self
+            .state
+            .lock()
+            .ok()
+            .and_then(|s| s.flat.actions.get(&id).cloned());
+        if let Some(action) = action {
+            run_action(&action);
+        }
+    }
+
+    fn event_group(&self, events: Vec<(i32, String, OwnedValue, u32)>) -> Vec<i32> {
+        let mut missing = Vec::new();
+        for (id, event_id, data, timestamp) in events {
+            let known = self
+                .state
+                .lock()
+                .map(|s| s.flat.props.contains_key(&id))
+                .unwrap_or(false);
+            if known {
+                self.event(id, event_id, data, timestamp);
+            } else {
+                missing.push(id);
+            }
+        }
+        missing
+    }
+
+    fn about_to_show(&self, _id: i32) -> bool {
+        false
+    }
+
+    fn about_to_show_group(&self, _ids: Vec<i32>) -> (Vec<i32>, Vec<i32>) {
+        (Vec::new(), Vec::new())
+    }
+
+    #[zbus(property)]
+    fn version(&self) -> u32 {
+        3
+    }
+    #[zbus(property)]
+    fn text_direction(&self) -> &str {
+        "ltr"
+    }
+    #[zbus(property)]
+    fn status(&self) -> &str {
+        "normal"
+    }
+    #[zbus(property)]
+    fn icon_theme_path(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    #[zbus(signal)]
+    async fn layout_updated(
+        emitter: &SignalEmitter<'_>,
+        revision: u32,
+        parent: i32,
+    ) -> zbus::Result<()>;
 }
 
 fn running_text(n: usize) -> String {
@@ -271,32 +596,82 @@ fn single_instance_lock() -> Option<std::fs::File> {
     (rc == 0).then_some(file)
 }
 
+/// Asks the panel's StatusNotifierWatcher to show our item; also after the
+/// panel restarts (the watcher then forgets it).
+fn register(conn: &zbus::blocking::Connection, name: &str) -> zbus::Result<()> {
+    let watcher = zbus::blocking::Proxy::new(conn, WATCHER, "/StatusNotifierWatcher", WATCHER)?;
+    let registered: Vec<String> = watcher
+        .get_property("RegisteredStatusNotifierItems")
+        .unwrap_or_default();
+    // Watchers list items by the name they registered with, or (GNOME's
+    // AppIndicator extension) by the connection's unique name and path.
+    let unique = conn
+        .unique_name()
+        .map(|u| u.to_string())
+        .unwrap_or_default();
+    let ours = |r: &String| {
+        r == name
+            || r.starts_with(&format!("{name}/"))
+            || (!unique.is_empty()
+                && (r == &unique
+                    || r.starts_with(&format!("{unique}@"))
+                    || r.starts_with(&format!("{unique}/"))))
+    };
+    if !registered.iter().any(ours) {
+        watcher.call_method("RegisterStatusNotifierItem", &(name,))?;
+    }
+    Ok(())
+}
+
 pub fn run() -> Result<(), String> {
     let Some(_lock) = single_instance_lock() else {
         return Err("the Incog tray is already running".into());
     };
-    let handle = IncogTray::load()
-        .spawn()
-        .map_err(|e| format!("cannot show the panel icon (is a StatusNotifier host running? On GNOME enable the AppIndicator extension): {e}"))?;
+    let state: Shared = Arc::new(Mutex::new(State::new(Snapshot::load())));
+    let name = format!("org.kde.StatusNotifierItem-{}-1", std::process::id());
+    let conn = zbus::blocking::connection::Builder::session()
+        .and_then(|b| b.name(name.as_str()))
+        .and_then(|b| {
+            b.serve_at(
+                ITEM_PATH,
+                Sni {
+                    state: state.clone(),
+                },
+            )
+        })
+        .and_then(|b| {
+            b.serve_at(
+                MENU_PATH,
+                DbusMenu {
+                    state: state.clone(),
+                },
+            )
+        })
+        .and_then(|b| b.build())
+        .map_err(|e| format!("cannot connect to the session D-Bus: {e}"))?;
+    register(&conn, &name).map_err(|e| {
+        format!("cannot show the panel icon (is a StatusNotifier host running? On GNOME enable the AppIndicator extension): {e}")
+    })?;
+    let server = conn.object_server();
     loop {
         std::thread::sleep(REFRESH);
-        if handle.is_closed() {
-            return Ok(());
-        }
-        let (sessions, profiles) = {
-            let mut fresh = IncogTray::load();
-            (
-                std::mem::take(&mut fresh.sessions),
-                std::mem::take(&mut fresh.profiles),
-            )
-        };
-        handle.update(|t: &mut IncogTray| {
-            // ksni re-reads menu/icon after update; only touch it on change.
-            if t.sessions != sessions || t.profiles != profiles {
-                t.sessions = sessions;
-                t.profiles = profiles;
+        let changed = state
+            .lock()
+            .map(|mut s| s.set(Snapshot::load()))
+            .unwrap_or(false);
+        if changed {
+            let revision = state.lock().map(|s| s.revision).unwrap_or(0);
+            if let Ok(item) = server.interface::<_, Sni>(ITEM_PATH) {
+                let _ = zbus::block_on(Sni::new_icon(item.signal_emitter()));
+                let _ = zbus::block_on(Sni::new_tool_tip(item.signal_emitter()));
             }
-        });
+            if let Ok(menu) = server.interface::<_, DbusMenu>(MENU_PATH) {
+                let _ =
+                    zbus::block_on(DbusMenu::layout_updated(menu.signal_emitter(), revision, 0));
+            }
+        }
+        // The panel was restarted: register again.
+        let _ = register(&conn, &name);
     }
 }
 
@@ -306,8 +681,55 @@ mod tests {
 
     #[test]
     fn argb_reorders_channels() {
-        let icon = argb(&[1, 2, 3, 4], 1);
-        assert_eq!(icon.data, vec![4, 1, 2, 3]);
+        let (w, h, data) = argb(&[1, 2, 3, 4], 1);
+        assert_eq!((w, h, data), (1, 1, vec![4, 1, 2, 3]));
+    }
+
+    #[test]
+    fn menu_flattens_with_actions_and_submenus() {
+        let snap = Snapshot {
+            sessions: vec![Session {
+                id: "abc".into(),
+                label: "work · private".into(),
+            }],
+            profiles: vec!["work".into(), "personal".into()],
+        };
+        let flat = flatten(menu(&snap));
+        let root = flat.layout(0, i32::MAX, &[]).unwrap();
+        assert_eq!(root.id, 0);
+        // header, session, separator, new incognito, profiles, restricted, separator, autostart, quit
+        assert_eq!(flat.children[&0].len(), 9);
+        let close = flat
+            .actions
+            .values()
+            .find(|a| matches!(a, Action::Close(_)));
+        assert_eq!(close, Some(&Action::Close("abc".into())));
+        let opens = flat
+            .actions
+            .values()
+            .filter(|a| matches!(a, Action::Open(_)))
+            .count();
+        assert_eq!(opens, 4, "incognito, two profiles, restricted");
+        let labels: Vec<String> = flat
+            .props
+            .values()
+            .filter_map(|p| {
+                p.get("label")
+                    .and_then(|v| <&str>::try_from(v).ok())
+                    .map(String::from)
+            })
+            .collect();
+        assert!(labels.contains(&"Close session".to_string()));
+        let submenus = flat
+            .props
+            .values()
+            .filter(|p| p.contains_key("children-display"))
+            .count();
+        assert_eq!(submenus, 3, "root, the session, Open profile");
+        // The layout serializes with the dbusmenu signature.
+        assert_eq!(Layout::SIGNATURE.to_string(), "(ia{sv}av)");
+        let only_labels = flat.layout(0, 1, &["label".to_string()]).unwrap();
+        assert!(only_labels.children.len() == 9);
     }
 
     #[test]

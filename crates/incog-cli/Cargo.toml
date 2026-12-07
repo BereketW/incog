@@ -12,14 +12,15 @@ path = "src/main.rs"
 
 [features]
 default = ["tray", "bundled-sqlite"]
-# `incog tray`, the panel icon (StatusNotifierItem over D-Bus). Distributions
-# without the ksni crate can build with --no-default-features.
-tray = ["dep:ksni"]
+# `incog tray`, the panel icon: StatusNotifierItem and dbusmenu over D-Bus,
+# implemented on zbus (packaged in Debian).
+tray = ["dep:zbus"]
 # SQLite compiled in; without it the system libsqlite3 is linked.
 bundled-sqlite = ["incog-core/bundled-sqlite"]
 
 [dependencies]
-ksni = { version = "0.3.8", default-features = false, features = ["async-io", "blocking"], optional = true }
+zbus = { version = "5.13", optional = true }
+serde.workspace = true
 libc = "0.2"
 clap.workspace = true
 clap_complete.workspace = true

@@ -1,8 +1,9 @@
 # Getting Incog into Debian (and from there, Ubuntu)
 
 Debian packaging lives in `packaging/debian-official/debian/`. It builds from
-Debian's own Rust crates, offline, with `--no-default-features`: no tray icon
-(`ksni` is not in Debian) and the system `libsqlite3`. The `debian/` directory
+Debian's own Rust crates, offline, linking the system `libsqlite3` instead of
+the bundled copy release builds use (`--no-default-features --features
+incog-cli/tray`). The tray icon is implemented on `zbus`, which Debian has. The `debian/` directory
 at the top of the repository is different: it builds the `.deb` attached to
 GitHub releases and the APT repository, with crates from crates.io.
 
@@ -57,8 +58,8 @@ bubblewrap and firejail; Incog builds on bubblewrap and is aimed at
 interactive terminal use and per-identity profiles rather than desktop
 applications.
 
-Dependencies: every crate it needs is already in Debian; it builds with
---no-default-features, which leaves out the tray icon (ksni) and links the
-system libsqlite3. I intend to maintain it within the Debian Rust team and
+Dependencies: every crate it needs is already in Debian (to be confirmed
+by a build in unstable); it links the system libsqlite3 instead of the
+bundled copy. I intend to maintain it within the Debian Rust team and
 am looking for a sponsor.
 ```

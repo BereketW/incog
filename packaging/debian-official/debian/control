@@ -29,7 +29,8 @@ Build-Depends: debhelper-compat (= 13),
  librust-tracing-subscriber+env-filter-dev (>= 0.3),
  librust-tracing-subscriber+json-dev (>= 0.3),
  librust-uuid+serde-dev (>= 1.11),
- librust-uuid+v4-dev (>= 1.11)
+ librust-uuid+v4-dev (>= 1.11),
+ librust-zbus-dev (>= 5.13)
 Standards-Version: 4.7.2
 Homepage: https://incog-cli.vercel.app
 Vcs-Browser: https://github.com/BereketW/incog
