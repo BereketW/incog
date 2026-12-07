@@ -138,6 +138,7 @@ fn is_well_known_system_root(path: &std::path::Path) -> bool {
             | Some("/etc/ssl")
             // NixOS: programs live in the store; these links must keep their path.
             | Some("/nix/store")
+            | Some("/nix/var/nix/profiles")
             | Some("/run/current-system")
             | Some("/etc/profiles")
     )
@@ -154,6 +155,7 @@ fn optional_system_path(path: &std::path::Path) -> bool {
             | Some("/etc/ssl")
             | Some("/etc/nsswitch.conf")
             | Some("/nix/store")
+            | Some("/nix/var/nix/profiles")
             | Some("/run/current-system")
             | Some("/etc/profiles")
     )

@@ -53,6 +53,7 @@ fn append_open_policy_ro_binds(cmd: &mut Command) {
     ro_bind_if_exists(cmd, "/etc");
     // NixOS keeps programs in the store, reached through these links.
     ro_bind_if_exists(cmd, "/nix/store");
+    ro_bind_if_exists(cmd, "/nix/var/nix/profiles");
     ro_bind_if_exists(cmd, "/run/current-system");
     bind_dynamic_linker_deps(cmd);
 }
@@ -953,8 +954,10 @@ fn linker_bind_needed(path: &Path) -> bool {
 }
 
 /// Nix: programs installed with `nix profile` / `nix-env` are reached through
-/// `~/.nix-profile`, which the session's own home lacks. Recreate the link when
-/// it points into the (read-only) store, and only if the home has none.
+/// `~/.nix-profile`, a link into the read-only store. `PATH` (and `NIX_PROFILES`,
+/// `XDG_DATA_DIRS`) name it under the *host* home, which the session does not
+/// have, so the link is recreated there as well as in the session's own home.
+/// Only the link exists at the host path; nothing of the host home is mounted.
 fn link_nix_profile(cmd: &mut Command, session_home: &Path) {
     let Some(host_home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
         return;
@@ -962,8 +965,19 @@ fn link_nix_profile(cmd: &mut Command, session_home: &Path) {
     let Ok(target) = std::fs::canonicalize(host_home.join(".nix-profile")) else {
         return;
     };
-    let link = session_home.join(".nix-profile");
-    if target.starts_with("/nix/store") && std::fs::symlink_metadata(&link).is_err() {
+    if !target.starts_with("/nix/store") {
+        return;
+    }
+    let mut links = vec![session_home.join(".nix-profile")];
+    if host_home != session_home {
+        links.push(host_home.join(".nix-profile"));
+    }
+    for link in links {
+        // A profile home that already has the link (or a real directory) keeps it.
+        let inside_session = link.starts_with(session_home);
+        if inside_session && std::fs::symlink_metadata(&link).is_ok() {
+            continue;
+        }
         cmd.arg("--symlink").arg(&target).arg(&link);
     }
 }

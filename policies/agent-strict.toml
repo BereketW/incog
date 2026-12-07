@@ -36,6 +36,10 @@ path = "/nix/store"
 access = "read"
 
 [[filesystem.rules]]
+path = "/nix/var/nix/profiles"
+access = "read"
+
+[[filesystem.rules]]
 path = "/run/current-system"
 access = "read"
 
