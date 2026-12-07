@@ -12,7 +12,7 @@ pub fn kernel_supports_basic_filter() -> bool {
     })
 }
 pub fn trial_filter() -> bool {
-    libseccomp::ScmpFilterContext::new_filter(libseccomp::ScmpAction::Allow)
+    libseccomp::ScmpFilterContext::new(libseccomp::ScmpAction::Allow)
         .and_then(|ctx| ctx.load())
         .is_ok()
 }

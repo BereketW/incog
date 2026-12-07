@@ -11,6 +11,7 @@
   libseccomp,
   sqlite,
   bubblewrap,
+  gitMinimal,
   src ? null,
   cargoLock ? null,
 }:
@@ -53,7 +54,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   env.LIBSECCOMP_LIB_PATH = "${lib.getLib libseccomp}/lib";
 
   # Sandboxed tests need user namespaces and bubblewrap; they are #[ignore]d.
-  # The unit tests run.
+  # The unit tests run; a few call git.
+  nativeCheckInputs = [ gitMinimal ];
 
   postInstall = ''
     installShellCompletion --cmd incog \

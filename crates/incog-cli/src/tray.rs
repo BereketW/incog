@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use serde::Serialize;
 use zbus::object_server::SignalEmitter;
-use zbus::zvariant::{OwnedObjectPath, OwnedValue, StructureBuilder, Type, Value};
+use zbus::zvariant::Type;
+use zbus::{OwnedObjectPath, OwnedVariant, Structure, Variant};
 
 const IDLE_32: &[u8] = include_bytes!("../../../assets/tray-32.rgba");
 const IDLE_64: &[u8] = include_bytes!("../../../assets/tray-64.rgba");
@@ -174,14 +175,14 @@ fn menu(snap: &Snapshot) -> Vec<Item> {
 #[derive(Debug, Default, Type, Serialize)]
 struct Layout {
     id: i32,
-    properties: HashMap<String, OwnedValue>,
-    children: Vec<Value<'static>>,
+    properties: HashMap<String, OwnedVariant>,
+    children: Vec<Variant<'static>>,
 }
 
-impl From<Layout> for Value<'static> {
+impl From<Layout> for Variant<'static> {
     fn from(l: Layout) -> Self {
-        Value::from(
-            StructureBuilder::new()
+        Variant::from(
+            Structure::builder()
                 .add_field(l.id)
                 .add_field(l.properties)
                 .add_field(l.children)
@@ -191,7 +192,7 @@ impl From<Layout> for Value<'static> {
     }
 }
 
-fn owned(v: impl Into<Value<'static>>) -> OwnedValue {
+fn owned(v: impl Into<Variant<'static>>) -> OwnedVariant {
     v.into()
         .try_into_owned()
         .expect("menu properties hold no file descriptors")
@@ -200,7 +201,7 @@ fn owned(v: impl Into<Value<'static>>) -> OwnedValue {
 /// The menu as ids 1..n (0 is the root), with each item's properties.
 #[derive(Default)]
 struct Flat {
-    props: HashMap<i32, HashMap<String, OwnedValue>>,
+    props: HashMap<i32, HashMap<String, OwnedVariant>>,
     children: HashMap<i32, Vec<i32>>,
     actions: HashMap<i32, Action>,
 }
@@ -262,7 +263,7 @@ impl Flat {
                 .get(&id)
                 .into_iter()
                 .flatten()
-                .filter_map(|c| self.layout(*c, depth - 1, names).map(Value::from))
+                .filter_map(|c| self.layout(*c, depth - 1, names).map(Variant::from))
                 .collect()
         };
         Some(Layout {
@@ -272,7 +273,7 @@ impl Flat {
         })
     }
 
-    fn properties(&self, id: i32, names: &[String]) -> Option<HashMap<String, OwnedValue>> {
+    fn properties(&self, id: i32, names: &[String]) -> Option<HashMap<String, OwnedVariant>> {
         Some(
             self.props
                 .get(&id)?
@@ -442,7 +443,7 @@ impl DbusMenu {
         &self,
         ids: Vec<i32>,
         property_names: Vec<String>,
-    ) -> Vec<(i32, HashMap<String, OwnedValue>)> {
+    ) -> Vec<(i32, HashMap<String, OwnedVariant>)> {
         let Ok(state) = self.state.lock() else {
             return Vec::new();
         };
@@ -456,7 +457,7 @@ impl DbusMenu {
             .collect()
     }
 
-    fn get_property(&self, id: i32, name: String) -> zbus::fdo::Result<OwnedValue> {
+    fn get_property(&self, id: i32, name: String) -> zbus::fdo::Result<OwnedVariant> {
         let state = self
             .state
             .lock()
@@ -468,7 +469,7 @@ impl DbusMenu {
             .ok_or_else(|| zbus::fdo::Error::InvalidArgs("no such item or property".into()))
     }
 
-    fn event(&self, id: i32, event_id: String, _data: OwnedValue, _timestamp: u32) {
+    fn event(&self, id: i32, event_id: String, _data: OwnedVariant, _timestamp: u32) {
         if event_id != "clicked" {
             return;
         }
@@ -482,7 +483,7 @@ impl DbusMenu {
         }
     }
 
-    fn event_group(&self, events: Vec<(i32, String, OwnedValue, u32)>) -> Vec<i32> {
+    fn event_group(&self, events: Vec<(i32, String, OwnedVariant, u32)>) -> Vec<i32> {
         let mut missing = Vec::new();
         for (id, event_id, data, timestamp) in events {
             let known = self
@@ -598,10 +599,11 @@ fn single_instance_lock() -> Option<std::fs::File> {
 
 /// Asks the panel's StatusNotifierWatcher to show our item; also after the
 /// panel restarts (the watcher then forgets it).
-fn register(conn: &zbus::blocking::Connection, name: &str) -> zbus::Result<()> {
-    let watcher = zbus::blocking::Proxy::new(conn, WATCHER, "/StatusNotifierWatcher", WATCHER)?;
+async fn register(conn: &zbus::Connection, name: &str) -> zbus::Result<()> {
+    let watcher = zbus::Proxy::new(conn, WATCHER, "/StatusNotifierWatcher", WATCHER).await?;
     let registered: Vec<String> = watcher
         .get_property("RegisteredStatusNotifierItems")
+        .await
         .unwrap_or_default();
     // Watchers list items by the name they registered with, or (GNOME's
     // AppIndicator extension) by the connection's unique name and path.
@@ -618,7 +620,9 @@ fn register(conn: &zbus::blocking::Connection, name: &str) -> zbus::Result<()> {
                     || r.starts_with(&format!("{unique}/"))))
     };
     if !registered.iter().any(ours) {
-        watcher.call_method("RegisterStatusNotifierItem", &(name,))?;
+        watcher
+            .call_method("RegisterStatusNotifierItem", &(name,))
+            .await?;
     }
     Ok(())
 }
@@ -629,49 +633,51 @@ pub fn run() -> Result<(), String> {
     };
     let state: Shared = Arc::new(Mutex::new(State::new(Snapshot::load())));
     let name = format!("org.kde.StatusNotifierItem-{}-1", std::process::id());
-    let conn = zbus::blocking::connection::Builder::session()
-        .and_then(|b| b.name(name.as_str()))
-        .and_then(|b| {
-            b.serve_at(
+    // zbus is async; this is a small single-purpose process, so each call is
+    // simply driven to completion.
+    let conn = zbus::block_on(async {
+        zbus::connection::Builder::session()
+            .name(name.as_str())
+            .serve_at(
                 ITEM_PATH,
                 Sni {
                     state: state.clone(),
                 },
             )
-        })
-        .and_then(|b| {
-            b.serve_at(
+            .serve_at(
                 MENU_PATH,
                 DbusMenu {
                     state: state.clone(),
                 },
             )
-        })
-        .and_then(|b| b.build())
-        .map_err(|e| format!("cannot connect to the session D-Bus: {e}"))?;
-    register(&conn, &name).map_err(|e| {
+            .build()
+            .await
+    })
+    .map_err(|e| format!("cannot connect to the session D-Bus: {e}"))?;
+    zbus::block_on(register(&conn, &name)).map_err(|e| {
         format!("cannot show the panel icon (is a StatusNotifier host running? On GNOME enable the AppIndicator extension): {e}")
     })?;
-    let server = conn.object_server();
     loop {
         std::thread::sleep(REFRESH);
         let changed = state
             .lock()
             .map(|mut s| s.set(Snapshot::load()))
             .unwrap_or(false);
-        if changed {
-            let revision = state.lock().map(|s| s.revision).unwrap_or(0);
-            if let Ok(item) = server.interface::<_, Sni>(ITEM_PATH) {
-                let _ = zbus::block_on(Sni::new_icon(item.signal_emitter()));
-                let _ = zbus::block_on(Sni::new_tool_tip(item.signal_emitter()));
+        zbus::block_on(async {
+            if changed {
+                let revision = state.lock().map(|s| s.revision).unwrap_or(0);
+                let server = conn.object_server();
+                if let Ok(item) = server.interface::<_, Sni>(ITEM_PATH).await {
+                    let _ = Sni::new_icon(item.signal_emitter()).await;
+                    let _ = Sni::new_tool_tip(item.signal_emitter()).await;
+                }
+                if let Ok(menu) = server.interface::<_, DbusMenu>(MENU_PATH).await {
+                    let _ = DbusMenu::layout_updated(menu.signal_emitter(), revision, 0).await;
+                }
             }
-            if let Ok(menu) = server.interface::<_, DbusMenu>(MENU_PATH) {
-                let _ =
-                    zbus::block_on(DbusMenu::layout_updated(menu.signal_emitter(), revision, 0));
-            }
-        }
-        // The panel was restarted: register again.
-        let _ = register(&conn, &name);
+            // The panel was restarted: register again.
+            let _ = register(&conn, &name).await;
+        });
     }
 }
 

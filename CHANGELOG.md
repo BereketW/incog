@@ -8,6 +8,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - **NixOS:** sessions reach programs in `/nix/store` through `/run/current-system`, `/etc/profiles` and `~/.nix-profile` (linked into the session's home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.
 - `packaging/nix/package.nix`, a nixpkgs package (with `test.nix` to build it from a checkout).
 - The panel icon (`incog tray`) is implemented directly on `zbus` (StatusNotifierItem and dbusmenu) instead of the `ksni` crate, which Debian does not package. Same menu and behaviour; on GNOME it no longer risks registering twice with the AppIndicator extension. It sits behind the default `tray` feature.
+- Dependencies moved to the versions distributions carry: `toml` 1, `rusqlite` 0.40, `libseccomp` 0.4, `clap_mangen` 0.3 and `zbus` 6. Building from source now needs Rust 1.89 or newer (was 1.75); release binaries are unaffected.
 - `bundled-sqlite` build feature (on by default): SQLite compiled in, as in release builds; without it the system `libsqlite3` is linked, as Debian policy requires.
 
 ### Changed

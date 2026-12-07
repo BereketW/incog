@@ -171,8 +171,7 @@ fn apply_landlock(rw_paths: &[PathBuf], ro_paths: &[PathBuf]) -> Result<(), Stri
 fn apply_seccomp_restricted() -> Result<(), String> {
     use libseccomp::{ScmpAction, ScmpFilterContext, ScmpSyscall};
 
-    let mut ctx =
-        ScmpFilterContext::new_filter(ScmpAction::Allow).map_err(|e| format!("seccomp: {e}"))?;
+    let mut ctx = ScmpFilterContext::new(ScmpAction::Allow).map_err(|e| format!("seccomp: {e}"))?;
 
     ctx.set_act_badarch(ScmpAction::KillProcess)
         .map_err(|e| format!("seccomp arch: {e}"))?;
@@ -307,8 +306,7 @@ fn add_tty_injection_rules(ctx: &mut libseccomp::ScmpFilterContext) -> Result<()
 fn apply_tty_guard() -> Result<(), String> {
     use libseccomp::{ScmpAction, ScmpFilterContext};
 
-    let mut ctx =
-        ScmpFilterContext::new_filter(ScmpAction::Allow).map_err(|e| format!("seccomp: {e}"))?;
+    let mut ctx = ScmpFilterContext::new(ScmpAction::Allow).map_err(|e| format!("seccomp: {e}"))?;
     add_tty_injection_rules(&mut ctx)?;
     ctx.load().map_err(|e| format!("seccomp load: {e}"))?;
     Ok(())
@@ -352,7 +350,7 @@ mod tests {
         const CHILD: &str = "INCOG_TEST_LANDLOCK_FAILURE_CHILD";
         if std::env::var_os(CHILD).is_some() {
             use libseccomp::{ScmpAction, ScmpFilterContext, ScmpSyscall};
-            let mut filter = ScmpFilterContext::new_filter(ScmpAction::Allow).unwrap();
+            let mut filter = ScmpFilterContext::new(ScmpAction::Allow).unwrap();
             filter
                 .add_rule(
                     ScmpAction::Errno(libc::ENOSYS),
