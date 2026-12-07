@@ -16,7 +16,26 @@ sed -i "1s/(.*-1)/($V-1)/" "/build/incog-$V/debian/changelog"
 cd "/build/incog-$V"
 
 echo "::group::Build dependencies from Debian"
-mk-build-deps -i -r -t "apt-get -y -qq --no-install-recommends" debian/control
+if ! apt-get build-dep -y --no-install-recommends ./ >/tmp/bd.log 2>&1; then
+  tail -15 /tmp/bd.log
+  echo "::endgroup::"
+  echo "== Build-Depends that Debian unstable cannot satisfy:"
+  # One line per dependency: what we ask for, and what Debian has.
+  sed -n '/^Build-Depends:/,/^[A-Z][A-Za-z-]*:/p' debian/control | sed '1s/^Build-Depends://; $d' | tr ',' '\n' \
+    | sed 's/^ *//; s/ *$//' | grep -v '^$' | while read -r dep; do
+      pkg=$(echo "$dep" | sed 's/ .*//; s/:native$//')
+      want=$(echo "$dep" | grep -o '(.*)' || true)
+      have=$(apt-cache policy "$pkg" 2>/dev/null | awk '/Candidate:/{print $2}')
+      if [ -z "$have" ] || [ "$have" = "(none)" ]; then
+        prov=$(apt-cache showpkg "$pkg" 2>/dev/null | sed -n '/^Reverse Provides:/,$p' | sed 1d | head -3 | tr '\n' ';')
+        if [ -n "$prov" ]; then echo "  virtual  $pkg $want  provided by: $prov"; else echo "  MISSING  $pkg $want"; fi
+      else
+        ver=$(echo "$want" | sed 's/[()>= ]//g')
+        if [ -n "$ver" ] && ! dpkg --compare-versions "$have" ge "$ver"; then echo "  TOO OLD  $pkg $want  Debian has $have"; fi
+      fi
+    done
+  exit 1
+fi
 echo "::endgroup::"
 
 echo "::group::dpkg-buildpackage (offline, Debian crates only)"

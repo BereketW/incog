@@ -9,6 +9,7 @@
   installShellFiles,
   makeBinaryWrapper,
   libseccomp,
+  sqlite,
   bubblewrap,
   src ? null,
   cargoLock ? null,
@@ -37,7 +38,16 @@ rustPlatform.buildRustPackage (finalAttrs: {
     installShellFiles
     makeBinaryWrapper
   ];
-  buildInputs = [ libseccomp ];
+  buildInputs = [
+    libseccomp
+    sqlite
+  ];
+
+  # The system SQLite, not the bundled copy; the tray stays on.
+  buildNoDefaultFeatures = true;
+  buildFeatures = [ "incog-cli/tray" ];
+  checkNoDefaultFeatures = true;
+  checkFeatures = [ "incog-cli/tray" ];
 
   # libseccomp-sys links the store's libseccomp.
   env.LIBSECCOMP_LIB_PATH = "${lib.getLib libseccomp}/lib";
