@@ -41,8 +41,8 @@ Options:
   -h, --help                     Print help
   -V, --version                  Print version
 
-Full reference: `man incog`, `man incog-<command>`, or https://incog.bereketw.me/cli.html
-Guide: https://incog.bereketw.me/docs.html · Security model: https://incog.bereketw.me/security.html
+Full reference: `man incog`, `man incog-<command>`, or https://incog.bereketw.me/cli
+Guide: https://incog.bereketw.me/docs · Security model: https://incog.bereketw.me/security
 ```
 
 ## `incog run`
