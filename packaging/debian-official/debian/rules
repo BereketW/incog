@@ -1,0 +1,44 @@
+#!/usr/bin/make -f
+# Builds from Debian's packaged crates, offline. Default features are off:
+# no tray icon (ksni is not in Debian) and the system libsqlite3, not a
+# bundled copy.
+include /usr/share/dpkg/default.mk
+include /usr/share/rustc/architecture.mk
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+export CARGO = /usr/share/cargo/bin/cargo
+export CARGO_HOME = $(CURDIR)/debian/cargo_home
+export DEB_CARGO_CRATE = incog_$(DEB_VERSION_UPSTREAM)
+
+RELEASE = target/$(DEB_HOST_RUST_TYPE)/release
+PKG = debian/incog
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+	$(CARGO) prepare-debian $(CURDIR)/debian/cargo_registry --link-from-system
+	rm -f Cargo.lock
+
+override_dh_auto_build:
+	$(CARGO) build --release --workspace --no-default-features
+
+override_dh_auto_test:
+	$(CARGO) test --workspace --no-default-features
+
+override_dh_auto_install:
+	install -D -m 755 $(RELEASE)/incog $(PKG)/usr/bin/incog
+	install -D -m 755 $(RELEASE)/incog-exec $(PKG)/usr/bin/incog-exec
+	install -d $(PKG)/usr/share/incog
+	cp -a policies integrations $(PKG)/usr/share/incog/
+ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
+	install -d $(PKG)/usr/share/man/man1 $(PKG)/usr/share/bash-completion/completions \
+		$(PKG)/usr/share/zsh/vendor-completions $(PKG)/usr/share/fish/vendor_completions.d
+	$(RELEASE)/incog man $(PKG)/usr/share/man/man1 >/dev/null
+	$(RELEASE)/incog completion bash > $(PKG)/usr/share/bash-completion/completions/incog
+	$(RELEASE)/incog completion zsh > $(PKG)/usr/share/zsh/vendor-completions/_incog
+	$(RELEASE)/incog completion fish > $(PKG)/usr/share/fish/vendor_completions.d/incog.fish
+endif
+
+override_dh_auto_clean:
+	rm -rf target debian/cargo_home debian/cargo_registry

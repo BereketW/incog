@@ -1,0 +1,3 @@
+Test-Command: incog version && incog policy list && incog policy validate
+Depends: incog
+Restrictions: superficial

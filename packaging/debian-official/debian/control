@@ -1,0 +1,51 @@
+Source: incog
+Section: utils
+Priority: optional
+Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13),
+ dh-cargo (>= 31),
+ cargo:native,
+ rustc:native (>= 1.75),
+ libstd-rust-dev,
+ pkgconf,
+ libseccomp-dev,
+ libsqlite3-dev,
+ librust-clap-dev (>= 4.5),
+ librust-clap+derive-dev (>= 4.5),
+ librust-clap-complete-dev (>= 4.5),
+ librust-clap-mangen-dev (>= 0.2),
+ librust-comfy-table-dev (>= 7),
+ librust-landlock-dev (>= 0.4),
+ librust-libc-dev (>= 0.2),
+ librust-libseccomp-dev (>= 0.3),
+ librust-rusqlite-dev (>= 0.32),
+ librust-serde-dev (>= 1.0),
+ librust-serde+derive-dev (>= 1.0),
+ librust-serde-json-dev (>= 1.0),
+ librust-tempfile-dev (>= 3.14),
+ librust-thiserror-dev (>= 2.0),
+ librust-toml-dev (>= 0.8),
+ librust-tracing-dev (>= 0.1),
+ librust-tracing-subscriber+env-filter-dev (>= 0.3),
+ librust-tracing-subscriber+json-dev (>= 0.3),
+ librust-uuid+serde-dev (>= 1.11),
+ librust-uuid+v4-dev (>= 1.11)
+Standards-Version: 4.7.2
+Homepage: https://incog-cli.vercel.app
+Vcs-Browser: https://github.com/BereketW/incog
+Vcs-Git: https://github.com/BereketW/incog.git
+Rules-Requires-Root: no
+X-Cargo-Crate: incog
+
+Package: incog
+Architecture: linux-any
+Depends: bubblewrap, ${misc:Depends}, ${shlibs:Depends}
+Built-Using: ${cargo:Built-Using}
+Static-Built-Using: ${cargo:Static-Built-Using}
+Description: incognito mode for the terminal
+ Incog runs your shell, or a single command, in a Bubblewrap sandbox: a
+ throwaway home that is deleted on exit, separate persistent profiles for
+ work and personal identities (git, SSH, Claude Code, Codex), and hardened
+ policies for untrusted code and AI coding agents, enforced with
+ namespaces, Landlock and seccomp. It works in the terminal you already
+ use and needs no root.
