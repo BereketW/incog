@@ -100,15 +100,18 @@
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog version [OPTIONS]</code></pre></figure>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-create"><a class="anchor" href="#incog-profile-create" aria-hidden="true">#</a><code>incog profile create</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile create [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-create"><a class="anchor" href="#incog-profile-create" aria-hidden="true">#</a><code>incog profile create</code></h2><p class="about">Create a profile: its own home, shell history, git identity and logins</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile create [OPTIONS] &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--description &lt;DESCRIPTION&gt;</code></td><td></td></tr><tr><td><code>--copy-shell-config</code></td><td>Copy host shell rc into the profile (zsh/bash/fish); see integrations/shell/README.md</td></tr><tr><td><code>--ssh-agent</code></td><td>Forward the host SSH agent into this profile's sessions (not under restricted policies)</td></tr><tr><td><code>--gpg-agent</code></td><td>Forward the host gpg-agent (signing only) into this profile's sessions</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-list"><a class="anchor" href="#incog-profile-list" aria-hidden="true">#</a><code>incog profile list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile list [OPTIONS]</code></pre></figure>
+<section class="command"><h2 id="incog-profile-list"><a class="anchor" href="#incog-profile-list" aria-hidden="true">#</a><code>incog profile list</code></h2><p class="about">List profiles</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile list [OPTIONS]</code></pre></figure>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-show"><a class="anchor" href="#incog-profile-show" aria-hidden="true">#</a><code>incog profile show</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-show"><a class="anchor" href="#incog-profile-show" aria-hidden="true">#</a><code>incog profile show</code></h2><p class="about">Show one profile's settings</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
@@ -125,7 +128,8 @@
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-update"><a class="anchor" href="#incog-profile-update" aria-hidden="true">#</a><code>incog profile update</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile update [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-update"><a class="anchor" href="#incog-profile-update" aria-hidden="true">#</a><code>incog profile update</code></h2><p class="about">Change a profile: policy, shell, git identity, environment, agents</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile update [OPTIONS] &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
@@ -142,15 +146,16 @@
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-credential"><a class="anchor" href="#incog-profile-credential" aria-hidden="true">#</a><code>incog profile credential</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-credential"><a class="anchor" href="#incog-profile-credential" aria-hidden="true">#</a><code>incog profile credential</code></h2><p class="about">Secrets a profile's sessions get: files and password-manager commands</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
 <h3 class="sub">Commands</h3>
-<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-credential-list">list</a></code></td><td></td></tr><tr><td><code><a href="#incog-profile-credential-add">add</a></code></td><td>Reference a secret: a host file (<code>--file</code>, mounted read-only) or a secret manager command (<code>--env VAR -- pass show work/token</code>), run on the host at session start; the secret only lives in that session's environment</td></tr><tr><td><code><a href="#incog-profile-credential-remove">remove</a></code></td><td></td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-credential-list">list</a></code></td><td>List a profile's secret references</td></tr><tr><td><code><a href="#incog-profile-credential-add">add</a></code></td><td>Reference a secret: a host file (<code>--file</code>, mounted read-only) or a secret manager command (<code>--env VAR -- pass show work/token</code>), run on the host at session start; the secret only lives in that session's environment</td></tr><tr><td><code><a href="#incog-profile-credential-remove">remove</a></code></td><td>Remove a secret reference from a profile</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
 <section class="command"><h2 id="incog-profile-tool"><a class="anchor" href="#incog-profile-tool" aria-hidden="true">#</a><code>incog profile tool</code></h2><p class="about">Keep a CLI tool's config inside the profile: VAR=path-in-profile-home</p>
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
 <h3 class="sub">Commands</h3>
-<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-tool-add">add</a></code></td><td>e.g. <code>incog profile tool add work gh GH_CONFIG_DIR=.config/gh</code></td></tr><tr><td><code><a href="#incog-profile-tool-remove">remove</a></code></td><td></td></tr><tr><td><code><a href="#incog-profile-tool-list">list</a></code></td><td></td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-profile-tool-add">add</a></code></td><td>e.g. <code>incog profile tool add work gh GH_CONFIG_DIR=.config/gh</code></td></tr><tr><td><code><a href="#incog-profile-tool-remove">remove</a></code></td><td>Stop keeping a tool's config in the profile</td></tr><tr><td><code><a href="#incog-profile-tool-list">list</a></code></td><td>List the tools whose config is kept in the profile</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
 <section class="command"><h2 id="incog-profile-tool-add"><a class="anchor" href="#incog-profile-tool-add" aria-hidden="true">#</a><code>incog profile tool add</code></h2><p class="about">e.g. <code>incog profile tool add work gh GH_CONFIG_DIR=.config/gh</code></p>
@@ -159,12 +164,14 @@
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;TOOL&gt;</code></td><td></td></tr><tr><td><code>&lt;ENV&gt;...</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-tool-remove"><a class="anchor" href="#incog-profile-tool-remove" aria-hidden="true">#</a><code>incog profile tool remove</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool remove [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-tool-remove"><a class="anchor" href="#incog-profile-tool-remove" aria-hidden="true">#</a><code>incog profile tool remove</code></h2><p class="about">Stop keeping a tool's config in the profile</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool remove [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;TOOL&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-tool-list"><a class="anchor" href="#incog-profile-tool-list" aria-hidden="true">#</a><code>incog profile tool list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-tool-list"><a class="anchor" href="#incog-profile-tool-list" aria-hidden="true">#</a><code>incog profile tool list</code></h2><p class="about">List the tools whose config is kept in the profile</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile tool list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
@@ -175,20 +182,24 @@
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr><tr><td><code>[COMMAND]...</code></td><td>Secret manager command, after <code>--</code> (no shell)</td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--file &lt;FILE&gt;</code></td><td></td></tr><tr><td><code>--target &lt;TARGET&gt;</code></td><td></td></tr><tr><td><code>--import</code></td><td></td></tr><tr><td><code>--env &lt;ENV&gt;</code></td><td>Session environment variable that receives the secret</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-credential-remove"><a class="anchor" href="#incog-profile-credential-remove" aria-hidden="true">#</a><code>incog profile credential remove</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential remove [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-credential-remove"><a class="anchor" href="#incog-profile-credential-remove" aria-hidden="true">#</a><code>incog profile credential remove</code></h2><p class="about">Remove a secret reference from a profile</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential remove [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-profile-credential-list"><a class="anchor" href="#incog-profile-credential-list" aria-hidden="true">#</a><code>incog profile credential list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-profile-credential-list"><a class="anchor" href="#incog-profile-credential-list" aria-hidden="true">#</a><code>incog profile credential list</code></h2><p class="about">List a profile's secret references</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog profile credential list [OPTIONS] &lt;PROFILE&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;PROFILE&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-policy-list"><a class="anchor" href="#incog-policy-list" aria-hidden="true">#</a><code>incog policy list</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy list [OPTIONS]</code></pre></figure>
+<section class="command"><h2 id="incog-policy-list"><a class="anchor" href="#incog-policy-list" aria-hidden="true">#</a><code>incog policy list</code></h2><p class="about">List policies</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy list [OPTIONS]</code></pre></figure>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-policy-show"><a class="anchor" href="#incog-policy-show" aria-hidden="true">#</a><code>incog policy show</code></h2><figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
+<section class="command"><h2 id="incog-policy-show"><a class="anchor" href="#incog-policy-show" aria-hidden="true">#</a><code>incog policy show</code></h2><p class="about">Print a policy file</p>
+<figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog policy show [OPTIONS] &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
@@ -208,14 +219,14 @@
 <section class="command"><h2 id="incog-integrations"><a class="anchor" href="#incog-integrations" aria-hidden="true">#</a><code>incog integrations</code></h2><p class="about">Developer tool integrations (Git, SSH, Claude Code, Codex)</p>
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations [OPTIONS] &lt;COMMAND&gt;</code></pre></figure>
 <h3 class="sub">Commands</h3>
-<div class="table opts"><table><tbody><tr><td><code><a href="#incog-integrations-list">list</a></code></td><td>Detect tools on the host (FR-091)</td></tr><tr><td><code><a href="#incog-integrations-profile">profile</a></code></td><td>Show per-profile integration paths (FR-092)</td></tr><tr><td><code><a href="#incog-integrations-inspect">inspect</a></code></td><td>Resolved binary, mounts, and sandbox env for one tool</td></tr><tr><td><code><a href="#incog-integrations-import">import</a></code></td><td>Copy Claude Code conversations into a profile, from the host or another profile</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
+<div class="table opts"><table><tbody><tr><td><code><a href="#incog-integrations-list">list</a></code></td><td>Detect developer tools installed on this machine</td></tr><tr><td><code><a href="#incog-integrations-profile">profile</a></code></td><td>Show where a profile keeps each tool's config</td></tr><tr><td><code><a href="#incog-integrations-inspect">inspect</a></code></td><td>Resolved binary, mounts, and sandbox env for one tool</td></tr><tr><td><code><a href="#incog-integrations-import">import</a></code></td><td>Copy Claude Code conversations into a profile, from the host or another profile</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-integrations-list"><a class="anchor" href="#incog-integrations-list" aria-hidden="true">#</a><code>incog integrations list</code></h2><p class="about">Detect tools on the host (FR-091)</p>
+<section class="command"><h2 id="incog-integrations-list"><a class="anchor" href="#incog-integrations-list" aria-hidden="true">#</a><code>incog integrations list</code></h2><p class="about">Detect developer tools installed on this machine</p>
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations list [OPTIONS]</code></pre></figure>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr></tbody></table></div></section>
-<section class="command"><h2 id="incog-integrations-profile"><a class="anchor" href="#incog-integrations-profile" aria-hidden="true">#</a><code>incog integrations profile</code></h2><p class="about">Show per-profile integration paths (FR-092)</p>
+<section class="command"><h2 id="incog-integrations-profile"><a class="anchor" href="#incog-integrations-profile" aria-hidden="true">#</a><code>incog integrations profile</code></h2><p class="about">Show where a profile keeps each tool's config</p>
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>incog integrations profile [OPTIONS] &lt;NAME&gt;</code></pre></figure>
 <h3 class="sub">Arguments</h3>
 <div class="table opts"><table><tbody><tr><td><code>&lt;NAME&gt;</code></td><td></td></tr></tbody></table></div>
@@ -462,6 +473,8 @@ Options:
 ## `incog profile create`
 
 ```text
+Create a profile: its own home, shell history, git identity and logins
+
 Usage: incog profile create [OPTIONS] &lt;NAME&gt;
 
 Arguments:
@@ -479,6 +492,8 @@ Options:
 ## `incog profile list`
 
 ```text
+List profiles
+
 Usage: incog profile list [OPTIONS]
 
 Options:
@@ -489,6 +504,8 @@ Options:
 ## `incog profile show`
 
 ```text
+Show one profile&#x27;s settings
+
 Usage: incog profile show [OPTIONS] &lt;NAME&gt;
 
 Arguments:
@@ -532,6 +549,8 @@ Options:
 ## `incog profile update`
 
 ```text
+Change a profile: policy, shell, git identity, environment, agents
+
 Usage: incog profile update [OPTIONS] &lt;NAME&gt;
 
 Arguments:
@@ -618,12 +637,14 @@ Options:
 ## `incog profile credential`
 
 ```text
+Secrets a profile&#x27;s sessions get: files and password-manager commands
+
 Usage: incog profile credential [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
-  list
+  list    List a profile&#x27;s secret references
   add     Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session&#x27;s environment
-  remove
+  remove  Remove a secret reference from a profile
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -640,8 +661,8 @@ Usage: incog profile tool [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
   add     e.g. `incog profile tool add work gh GH_CONFIG_DIR=.config/gh`
-  remove
-  list
+  remove  Stop keeping a tool&#x27;s config in the profile
+  list    List the tools whose config is kept in the profile
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -669,6 +690,8 @@ Options:
 ## `incog profile tool remove`
 
 ```text
+Stop keeping a tool&#x27;s config in the profile
+
 Usage: incog profile tool remove [OPTIONS] &lt;PROFILE&gt; &lt;TOOL&gt;
 
 Arguments:
@@ -683,6 +706,8 @@ Options:
 ## `incog profile tool list`
 
 ```text
+List the tools whose config is kept in the profile
+
 Usage: incog profile tool list [OPTIONS] &lt;PROFILE&gt;
 
 Arguments:
@@ -717,6 +742,8 @@ Options:
 ## `incog profile credential remove`
 
 ```text
+Remove a secret reference from a profile
+
 Usage: incog profile credential remove [OPTIONS] &lt;PROFILE&gt; &lt;NAME&gt;
 
 Arguments:
@@ -731,6 +758,8 @@ Options:
 ## `incog profile credential list`
 
 ```text
+List a profile&#x27;s secret references
+
 Usage: incog profile credential list [OPTIONS] &lt;PROFILE&gt;
 
 Arguments:
@@ -744,6 +773,8 @@ Options:
 ## `incog policy list`
 
 ```text
+List policies
+
 Usage: incog policy list [OPTIONS]
 
 Options:
@@ -754,6 +785,8 @@ Options:
 ## `incog policy show`
 
 ```text
+Print a policy file
+
 Usage: incog policy show [OPTIONS] &lt;NAME&gt;
 
 Arguments:
@@ -802,8 +835,8 @@ Developer tool integrations (Git, SSH, Claude Code, Codex)
 Usage: incog integrations [OPTIONS] &lt;COMMAND&gt;
 
 Commands:
-  list     Detect tools on the host (FR-091)
-  profile  Show per-profile integration paths (FR-092)
+  list     Detect developer tools installed on this machine
+  profile  Show where a profile keeps each tool&#x27;s config
   inspect  Resolved binary, mounts, and sandbox env for one tool
   import   Copy Claude Code conversations into a profile, from the host or another profile
   help     Print this message or the help of the given subcommand(s)
@@ -816,7 +849,7 @@ Options:
 ## `incog integrations list`
 
 ```text
-Detect tools on the host (FR-091)
+Detect developer tools installed on this machine
 
 Usage: incog integrations list [OPTIONS]
 
@@ -828,7 +861,7 @@ Options:
 ## `incog integrations profile`
 
 ```text
-Show per-profile integration paths (FR-092)
+Show where a profile keeps each tool&#x27;s config
 
 Usage: incog integrations profile [OPTIONS] &lt;NAME&gt;
 

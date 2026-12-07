@@ -11,6 +11,11 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 - Dependencies moved to the versions distributions carry: `toml` 1, `rusqlite` 0.40, `libseccomp` 0.4, `clap_mangen` 0.3 and `zbus` 6. Building from source now needs Rust 1.89 or newer (was 1.75); release binaries are unaffected.
 - `bundled-sqlite` build feature (on by default): SQLite compiled in, as in release builds; without it the system `libsqlite3` is linked, as Debian policy requires.
 
+### Fixed
+- Piping a listing into a program that stops reading early (`incog sessions | head -1`, `incog version | head -1`) could crash with "Broken pipe". Commands that only print now end quietly.
+- A hardened policy refused to start where a standard system directory is absent ("path does not exist: /lib" on NixOS). Missing system directories are skipped; that only grants less.
+- Eleven subcommands (`profile create`, `profile list`, `policy list` and others) had no description in `--help` or their man pages.
+
 ### Changed
 - **Profiles get your zsh theme and plugins too.** Profiles created without `--copy-shell-config` load your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k) read-only, as incognito sessions do, with their own history kept. A profile's `.zshrc` that is still the unedited starter is updated to do this; an edited one is left alone, and a profile with its own Oh My Zsh install keeps it. The setting is now `[shell] host_theme` (`incognito_theme` still works).
 

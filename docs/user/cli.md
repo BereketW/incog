@@ -211,6 +211,8 @@ Options:
 ## `incog profile create`
 
 ```text
+Create a profile: its own home, shell history, git identity and logins
+
 Usage: incog profile create [OPTIONS] <NAME>
 
 Arguments:
@@ -228,6 +230,8 @@ Options:
 ## `incog profile list`
 
 ```text
+List profiles
+
 Usage: incog profile list [OPTIONS]
 
 Options:
@@ -238,6 +242,8 @@ Options:
 ## `incog profile show`
 
 ```text
+Show one profile's settings
+
 Usage: incog profile show [OPTIONS] <NAME>
 
 Arguments:
@@ -281,6 +287,8 @@ Options:
 ## `incog profile update`
 
 ```text
+Change a profile: policy, shell, git identity, environment, agents
+
 Usage: incog profile update [OPTIONS] <NAME>
 
 Arguments:
@@ -367,12 +375,14 @@ Options:
 ## `incog profile credential`
 
 ```text
+Secrets a profile's sessions get: files and password-manager commands
+
 Usage: incog profile credential [OPTIONS] <COMMAND>
 
 Commands:
-  list
+  list    List a profile's secret references
   add     Reference a secret: a host file (`--file`, mounted read-only) or a secret manager command (`--env VAR -- pass show work/token`), run on the host at session start; the secret only lives in that session's environment
-  remove
+  remove  Remove a secret reference from a profile
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -389,8 +399,8 @@ Usage: incog profile tool [OPTIONS] <COMMAND>
 
 Commands:
   add     e.g. `incog profile tool add work gh GH_CONFIG_DIR=.config/gh`
-  remove
-  list
+  remove  Stop keeping a tool's config in the profile
+  list    List the tools whose config is kept in the profile
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -418,6 +428,8 @@ Options:
 ## `incog profile tool remove`
 
 ```text
+Stop keeping a tool's config in the profile
+
 Usage: incog profile tool remove [OPTIONS] <PROFILE> <TOOL>
 
 Arguments:
@@ -432,6 +444,8 @@ Options:
 ## `incog profile tool list`
 
 ```text
+List the tools whose config is kept in the profile
+
 Usage: incog profile tool list [OPTIONS] <PROFILE>
 
 Arguments:
@@ -466,6 +480,8 @@ Options:
 ## `incog profile credential remove`
 
 ```text
+Remove a secret reference from a profile
+
 Usage: incog profile credential remove [OPTIONS] <PROFILE> <NAME>
 
 Arguments:
@@ -480,6 +496,8 @@ Options:
 ## `incog profile credential list`
 
 ```text
+List a profile's secret references
+
 Usage: incog profile credential list [OPTIONS] <PROFILE>
 
 Arguments:
@@ -493,6 +511,8 @@ Options:
 ## `incog policy list`
 
 ```text
+List policies
+
 Usage: incog policy list [OPTIONS]
 
 Options:
@@ -503,6 +523,8 @@ Options:
 ## `incog policy show`
 
 ```text
+Print a policy file
+
 Usage: incog policy show [OPTIONS] <NAME>
 
 Arguments:
@@ -551,8 +573,8 @@ Developer tool integrations (Git, SSH, Claude Code, Codex)
 Usage: incog integrations [OPTIONS] <COMMAND>
 
 Commands:
-  list     Detect tools on the host (FR-091)
-  profile  Show per-profile integration paths (FR-092)
+  list     Detect developer tools installed on this machine
+  profile  Show where a profile keeps each tool's config
   inspect  Resolved binary, mounts, and sandbox env for one tool
   import   Copy Claude Code conversations into a profile, from the host or another profile
   help     Print this message or the help of the given subcommand(s)
@@ -565,7 +587,7 @@ Options:
 ## `incog integrations list`
 
 ```text
-Detect tools on the host (FR-091)
+Detect developer tools installed on this machine
 
 Usage: incog integrations list [OPTIONS]
 
@@ -577,7 +599,7 @@ Options:
 ## `incog integrations profile`
 
 ```text
-Show per-profile integration paths (FR-092)
+Show where a profile keeps each tool's config
 
 Usage: incog integrations profile [OPTIONS] <NAME>
 

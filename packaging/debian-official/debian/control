@@ -1,6 +1,5 @@
 Source: incog
 Section: utils
-Priority: optional
 Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
 Build-Depends: debhelper-compat (= 13),
  dh-cargo (>= 31),
@@ -32,11 +31,10 @@ Build-Depends: debhelper-compat (= 13),
  librust-uuid-1+serde-dev (>= 1.11),
  librust-uuid-1+v4-dev (>= 1.11),
  librust-zbus-dev (>= 6)
-Standards-Version: 4.7.2
+Standards-Version: 4.7.4
 Homepage: https://incog-cli.vercel.app
 Vcs-Browser: https://github.com/BereketW/incog
 Vcs-Git: https://github.com/BereketW/incog.git
-Rules-Requires-Root: no
 X-Cargo-Crate: incog
 
 Package: incog

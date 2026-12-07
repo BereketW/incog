@@ -34,6 +34,7 @@ override_dh_auto_install:
 	install -D -m 755 $(RELEASE)/incog-exec $(PKG)/usr/bin/incog-exec
 	install -d $(PKG)/usr/share/incog
 	cp -a policies integrations $(PKG)/usr/share/incog/
+	find $(PKG)/usr/share/incog -name '*.md' -delete
 ifeq ($(DEB_BUILD_ARCH),$(DEB_HOST_ARCH))
 	install -d $(PKG)/usr/share/man/man1 $(PKG)/usr/share/bash-completion/completions \
 		$(PKG)/usr/share/zsh/vendor-completions $(PKG)/usr/share/fish/vendor_completions.d

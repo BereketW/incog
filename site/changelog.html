@@ -40,6 +40,11 @@
     </div>
     <div class="prose">
 <p>All notable changes. Versions follow <a href="https://semver.org">SemVer</a>; pre-1.0 minor versions may change behaviour.</p>
+<h2 id="unreleased"><a class="anchor" href="#unreleased" aria-hidden="true">#</a>Unreleased</h2>
+<h3 class="kind add">Added</h3>
+<ul><li><strong>NixOS:</strong> sessions reach programs in <code>/nix/store</code> through <code>/run/current-system</code>, <code>/etc/profiles</code> and <code>~/.nix-profile</code> (linked into the session's home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.</li><li><code>packaging/nix/package.nix</code>, a nixpkgs package (with <code>test.nix</code> to build it from a checkout).</li><li>The panel icon (<code>incog tray</code>) is implemented directly on <code>zbus</code> (StatusNotifierItem and dbusmenu) instead of the <code>ksni</code> crate, which Debian does not package. Same menu and behaviour; on GNOME it no longer risks registering twice with the AppIndicator extension. It sits behind the default <code>tray</code> feature.</li><li>Dependencies moved to the versions distributions carry: <code>toml</code> 1, <code>rusqlite</code> 0.40, <code>libseccomp</code> 0.4, <code>clap_mangen</code> 0.3 and <code>zbus</code> 6. Building from source now needs Rust 1.89 or newer (was 1.75); release binaries are unaffected.</li><li><code>bundled-sqlite</code> build feature (on by default): SQLite compiled in, as in release builds; without it the system <code>libsqlite3</code> is linked, as Debian policy requires.</li></ul>
+<h3 class="kind chg">Changed</h3>
+<ul><li><strong>Profiles get your zsh theme and plugins too.</strong> Profiles created without <code>--copy-shell-config</code> load your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k) read-only, as incognito sessions do, with their own history kept. A profile's <code>.zshrc</code> that is still the unedited starter is updated to do this; an edited one is left alone, and a profile with its own Oh My Zsh install keeps it. The setting is now <code>[shell] host_theme</code> (<code>incognito_theme</code> still works).</li></ul>
 <h2 id="v0.1.11" class="release"><a class="anchor" href="#v0.1.11" aria-hidden="true">#</a>v0.1.11<span class="date">2026-12-06</span></h2>
 <h3 class="kind add">Added</h3>
 <ul><li><strong>APT repository</strong> for Debian 12+, Ubuntu 22.04+ and derivatives (amd64, arm64), signed, at <code>https://incog-cli.vercel.app/apt</code>. <code>apt upgrade</code> keeps Incog current; setup is in the <a href="install.html">install guide</a>. Each published release is added by a workflow (<code>.github/workflows/apt.yml</code>, <code>scripts/build-apt-repo.sh</code>).</li><li>The <code>.deb</code> installs the repository's public key at <code>/usr/share/keyrings/incog-archive-keyring.gpg</code>, so upgrades keep it current. The signing key now expires in December 2030.</li><li><strong>Documentation site:</strong> install, guide, commands, compatibility, troubleshooting, security model, threat model and changelog share one layout, with search (Ctrl/Cmd+K), an outline of each page, Copy markdown, and previous/next links. The command reference turns each <code>--help</code> into usage, argument and option tables. Pages are rendered by <code>scripts/gen-site-docs.py</code>.</li></ul>
@@ -115,6 +120,18 @@
 <script type="text/plain" id="md"># Changelog
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## Unreleased
+
+### Added
+- **NixOS:** sessions reach programs in `/nix/store` through `/run/current-system`, `/etc/profiles` and `~/.nix-profile` (linked into the session&#x27;s home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.
+- `packaging/nix/package.nix`, a nixpkgs package (with `test.nix` to build it from a checkout).
+- The panel icon (`incog tray`) is implemented directly on `zbus` (StatusNotifierItem and dbusmenu) instead of the `ksni` crate, which Debian does not package. Same menu and behaviour; on GNOME it no longer risks registering twice with the AppIndicator extension. It sits behind the default `tray` feature.
+- Dependencies moved to the versions distributions carry: `toml` 1, `rusqlite` 0.40, `libseccomp` 0.4, `clap_mangen` 0.3 and `zbus` 6. Building from source now needs Rust 1.89 or newer (was 1.75); release binaries are unaffected.
+- `bundled-sqlite` build feature (on by default): SQLite compiled in, as in release builds; without it the system `libsqlite3` is linked, as Debian policy requires.
+
+### Changed
+- **Profiles get your zsh theme and plugins too.** Profiles created without `--copy-shell-config` load your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k) read-only, as incognito sessions do, with their own history kept. A profile&#x27;s `.zshrc` that is still the unedited starter is updated to do this; an edited one is left alone, and a profile with its own Oh My Zsh install keeps it. The setting is now `[shell] host_theme` (`incognito_theme` still works).
 
 ## 0.1.11 — 2026-12-06
 

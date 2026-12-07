@@ -49,7 +49,7 @@ echo "::endgroup::"
 if grep -q "^E:" /tmp/lintian.txt; then echo "lintian errors:"; grep "^E:" /tmp/lintian.txt; exit 1; fi
 
 apt-get install -y -qq "/build/incog_${V}-1_$(dpkg --print-architecture).deb" >/dev/null
-incog version | head -1
+incog version
 incog policy validate
 ldd /usr/bin/incog | grep -q libsqlite3 && echo "links the system libsqlite3"
 test "$(ls /usr/share/man/man1 | grep -c '^incog')" -gt 30 && echo "man pages installed"

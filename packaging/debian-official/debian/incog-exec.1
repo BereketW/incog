@@ -1,0 +1,26 @@
+.TH INCOG-EXEC 1 "2026-12-07" "incog" "User Commands"
+.SH NAME
+incog-exec \- apply Incog's in-sandbox hardening, then run a command
+.SH SYNOPSIS
+.B incog-exec
+.I command
+.RI [ argument ...]
+.SH DESCRIPTION
+.B incog-exec
+is started by
+.BR incog (1)
+inside a session's sandbox. It sets no_new_privs, applies the Landlock
+rules and the seccomp filter that the session's policy asks for, and then
+replaces itself with
+.IR command .
+It reads its instructions from environment variables set by
+.BR incog (1)
+and is not meant to be run by hand.
+.SH EXIT STATUS
+The exit status of
+.IR command .
+127 if it does not exist, 126 if it cannot be run, 1 if hardening could
+not be applied (the command is then not started).
+.SH SEE ALSO
+.BR incog (1),
+.BR bwrap (1)

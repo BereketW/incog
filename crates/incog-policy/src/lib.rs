@@ -81,7 +81,11 @@ fn expand_rules(policy: &SecurityPolicy) -> Result<Vec<(PathBuf, FilesystemAcces
         let canonical = if rule.access != FilesystemAccess::Deny {
             if is_well_known_system_root(&expanded) && expanded.exists() {
                 expanded.clone()
-            } else if optional_system_path(&expanded) && !expanded.exists() {
+            } else if (is_well_known_system_root(&expanded) || optional_system_path(&expanded))
+                && !expanded.exists()
+            {
+                // Not every system has every standard directory (NixOS has no
+                // /lib; a build sandbox may lack /usr). Skipping one grants less.
                 continue;
             } else {
                 match canonicalize_for_policy(&expanded) {

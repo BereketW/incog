@@ -245,9 +245,9 @@ enum DesktopCommands {
 
 #[derive(Subcommand)]
 enum IntegrationCommands {
-    /// Detect tools on the host (FR-091)
+    /// Detect developer tools installed on this machine
     List,
-    /// Show per-profile integration paths (FR-092)
+    /// Show where a profile keeps each tool's config
     Profile { name: String },
     /// Resolved binary, mounts, and sandbox env for one tool
     Inspect {
@@ -296,6 +296,7 @@ enum IntegrationCommands {
 
 #[derive(Subcommand)]
 enum ProfileCommands {
+    /// Create a profile: its own home, shell history, git identity and logins
     Create {
         name: String,
         #[arg(long)]
@@ -311,13 +312,11 @@ enum ProfileCommands {
         gpg_agent: bool,
     },
     /// Import or refresh shell startup from the host into a profile home
-    ImportShellConfig {
-        name: String,
-    },
+    ImportShellConfig { name: String },
+    /// List profiles
     List,
-    Show {
-        name: String,
-    },
+    /// Show one profile's settings
+    Show { name: String },
     /// Delete a profile and its home (logins, history, files). Asks first.
     Delete {
         name: String,
@@ -326,18 +325,15 @@ enum ProfileCommands {
         yes: bool,
     },
     /// Open the profile file in $VISUAL/$EDITOR and validate it on save
-    Edit {
-        name: String,
-    },
+    Edit { name: String },
     /// Environment a session of this profile gets (secret values hidden)
-    Env {
-        name: String,
-    },
+    Env { name: String },
     /// Keep a CLI tool's config inside the profile: VAR=path-in-profile-home
     Tool {
         #[command(subcommand)]
         command: ProfileToolCommands,
     },
+    /// Change a profile: policy, shell, git identity, environment, agents
     Update {
         name: String,
         #[arg(long)]
@@ -387,6 +383,7 @@ enum ProfileCommands {
         #[arg(long)]
         copy_shell_config: bool,
     },
+    /// Secrets a profile's sessions get: files and password-manager commands
     Credential {
         #[command(subcommand)]
         command: ProfileCredentialCommands,
@@ -395,9 +392,8 @@ enum ProfileCommands {
 
 #[derive(Subcommand)]
 enum ProfileCredentialCommands {
-    List {
-        profile: String,
-    },
+    /// List a profile's secret references
+    List { profile: String },
     /// Reference a secret: a host file (`--file`, mounted read-only) or a
     /// secret manager command (`--env VAR -- pass show work/token`), run on
     /// the host at session start; the secret only lives in that session's
@@ -418,10 +414,8 @@ enum ProfileCredentialCommands {
         #[arg(last = true)]
         command: Vec<String>,
     },
-    Remove {
-        profile: String,
-        name: String,
-    },
+    /// Remove a secret reference from a profile
+    Remove { profile: String, name: String },
 }
 
 fn print_integration_inspect(report: &incog_core::tools::IntegrationInspectReport) {
@@ -502,13 +496,10 @@ enum ProfileToolCommands {
         #[arg(required = true, value_parser = parse_tool_env)]
         env: Vec<(String, String)>,
     },
-    Remove {
-        profile: String,
-        tool: String,
-    },
-    List {
-        profile: String,
-    },
+    /// Stop keeping a tool's config in the profile
+    Remove { profile: String, tool: String },
+    /// List the tools whose config is kept in the profile
+    List { profile: String },
 }
 
 fn parse_tool_env(arg: &str) -> Result<(String, String), String> {
@@ -519,18 +510,14 @@ fn parse_tool_env(arg: &str) -> Result<(String, String), String> {
 
 #[derive(Subcommand)]
 enum PolicyCommands {
+    /// List policies
     List,
-    Show {
-        name: String,
-    },
+    /// Print a policy file
+    Show { name: String },
     /// Check a policy (all policies when no name is given)
-    Validate {
-        name: Option<String>,
-    },
+    Validate { name: Option<String> },
     /// Effective permissions of a policy (the one a bare `incog` would use when no name is given)
-    Inspect {
-        name: Option<String>,
-    },
+    Inspect { name: Option<String> },
 }
 
 fn die_core(err: CoreError) -> ! {
@@ -627,6 +614,15 @@ fn main() {
     }
 
     if let Some(ref cmd) = cli.command {
+        // Rust ignores SIGPIPE, so printing to a closed pipe (`incog sessions |
+        // head -1`) panics. Commands that only print take the default action
+        // and end quietly; `run` and `tray` keep ignoring it, so a session
+        // whose terminal goes away still cleans up.
+        if !matches!(cmd, Commands::Run { .. } | Commands::Tray) {
+            unsafe {
+                libc::signal(libc::SIGPIPE, libc::SIG_DFL);
+            }
+        }
         dispatch_subcommand(&cli, cmd);
         return;
     }

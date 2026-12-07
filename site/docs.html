@@ -67,10 +67,10 @@ incog integrations import claude --profile personal --from host --full</code></p
 <h2 id="shell-integration"><a class="anchor" href="#shell-integration" aria-hidden="true">#</a>Shell integration</h2>
 <p>Host machine (once): see <a href="https://github.com/BereketW/incog/blob/main/integrations/shell/README.md">integrations/shell/README.md</a>.</p>
 <p><strong>Your Oh My Zsh, theme and plugins</strong></p>
-<div class="table"><table><thead><tr><th>Session</th><th>What you get</th></tr></thead><tbody><tr><td>Profile made with <code>--copy-shell-config</code> (or after <code>incog profile import-shell-config NAME</code>)</td><td>Your copied <code>.zshrc</code>, with host <code>~/.oh-my-zsh</code>, <code>~/powerlevel10k</code>, custom plugins and <code>~/.p10k.zsh</code> bound <strong>read-only</strong></td></tr><tr><td>Other profiles</td><td>A minimal starter <code>.zshrc</code> you can edit inside the profile</td></tr><tr><td>Incognito, with Oh My Zsh on the host</td><td>Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but <strong>not</strong> your <code>.zshrc</code> or <code>~/.oh-my-zsh/custom/*.zsh</code>: exports, aliases and tokens kept there stay out. History is not saved.</td></tr><tr><td>Incognito, with <code>incognito_theme = false</code></td><td>A clean zsh with only the Incog badge</td></tr></tbody></table></div>
-<p>For a plain prompt in incognito, in <code>~/.config/incog/config.toml</code>:</p>
+<div class="table"><table><thead><tr><th>Session</th><th>What you get</th></tr></thead><tbody><tr><td>Profile made with <code>--copy-shell-config</code> (or after <code>incog profile import-shell-config NAME</code>)</td><td>Your copied <code>.zshrc</code>, with host <code>~/.oh-my-zsh</code>, <code>~/powerlevel10k</code>, custom plugins and <code>~/.p10k.zsh</code> bound <strong>read-only</strong></td></tr><tr><td>Other profiles</td><td>A starter <code>.zshrc</code> that loads your Oh My Zsh theme and plugins read-only (not your host <code>.zshrc</code>), with the profile's own history. Edit it freely; remove its theme block, or install Oh My Zsh inside the profile, to manage the shell yourself</td></tr><tr><td>Incognito, with Oh My Zsh on the host</td><td>Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but <strong>not</strong> your <code>.zshrc</code> or <code>~/.oh-my-zsh/custom/*.zsh</code>: exports, aliases and tokens kept there stay out. History is not saved.</td></tr><tr><td>Incognito and profiles, with <code>host_theme = false</code></td><td>A clean zsh with only the Incog badge</td></tr></tbody></table></div>
+<p>For a plain prompt in incognito and profiles, in <code>~/.config/incog/config.toml</code>:</p>
 <figure class="code"><figcaption><span>TOML</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg></button></figcaption><pre><code>[shell]
-incognito_theme = false</code></pre></figure>
+host_theme = false</code></pre></figure>
 <p>Sessions can use the shared theme files but cannot change them on the host. To customise a profile's shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.</p>
 <p>Prompt badge: orange <code>incognito</code> or a blue profile name (a Powerlevel10k segment when p10k is loaded).</p>
 <h2 id="claude--codex-in-profiles"><a class="anchor" href="#claude--codex-in-profiles" aria-hidden="true">#</a>Claude / Codex in profiles</h2>
@@ -152,7 +152,7 @@ show_ephemeral_disclaimer = true
 persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
 
 [shell]
-incognito_theme = true           # your Oh My Zsh theme/plugins in incognito (not .zshrc)
+host_theme = true                # your Oh My Zsh theme/plugins in incognito and profiles (not .zshrc)
 
 [defaults]
 network = &quot;host&quot;                 # &quot;disabled&quot;: no network in any session
@@ -237,15 +237,15 @@ Host machine (once): see [integrations/shell/README.md](../../integrations/shell
 | Session | What you get |
 |---------|--------------|
 | Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
-| Other profiles | A minimal starter `.zshrc` you can edit inside the profile |
+| Other profiles | A starter `.zshrc` that loads your Oh My Zsh theme and plugins read-only (not your host `.zshrc`), with the profile&#x27;s own history. Edit it freely; remove its theme block, or install Oh My Zsh inside the profile, to manage the shell yourself |
 | Incognito, with Oh My Zsh on the host | Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but **not** your `.zshrc` or `~/.oh-my-zsh/custom/*.zsh`: exports, aliases and tokens kept there stay out. History is not saved. |
-| Incognito, with `incognito_theme = false` | A clean zsh with only the Incog badge |
+| Incognito and profiles, with `host_theme = false` | A clean zsh with only the Incog badge |
 
-For a plain prompt in incognito, in `~/.config/incog/config.toml`:
+For a plain prompt in incognito and profiles, in `~/.config/incog/config.toml`:
 
 ```toml
 [shell]
-incognito_theme = false
+host_theme = false
 ```
 
 Sessions can use the shared theme files but cannot change them on the host. To customise a profile&#x27;s shell independently, install Oh My Zsh inside the profile; a real install there takes precedence over the host bind.
@@ -401,7 +401,7 @@ show_ephemeral_disclaimer = true
 persist_ephemeral_metadata = false  # true: keep incognito sessions in `sessions --all`
 
 [shell]
-incognito_theme = true           # your Oh My Zsh theme/plugins in incognito (not .zshrc)
+host_theme = true                # your Oh My Zsh theme/plugins in incognito and profiles (not .zshrc)
 
 [defaults]
 network = &quot;host&quot;                 # &quot;disabled&quot;: no network in any session
