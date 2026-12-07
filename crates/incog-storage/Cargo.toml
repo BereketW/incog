@@ -6,6 +6,11 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["bundled-sqlite"]
+# Compile SQLite into the binary. Off: link the system libsqlite3 (Debian policy).
+bundled-sqlite = ["rusqlite/bundled"]
+
 [dependencies]
 incog-domain.workspace = true
 rusqlite.workspace = true

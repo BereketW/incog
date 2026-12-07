@@ -6,6 +6,10 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 
+[features]
+default = ["bundled-sqlite"]
+bundled-sqlite = ["incog-storage/bundled-sqlite"]
+
 [dependencies]
 serde_json.workspace = true
 incog-adapters.workspace = true

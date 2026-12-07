@@ -36,10 +36,11 @@ tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
 tokio = { version = "1.41", features = ["rt-multi-thread", "macros", "process", "signal", "time"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 tempfile = "3.14"
-rusqlite = { version = "0.32", features = ["bundled"] }
+# SQLite is built in by default (`bundled-sqlite`); distributions link the system one.
+rusqlite = { version = "0.32" }
 incog-adapters = { path = "crates/incog-adapters" }
 incog-cleanup = { path = "crates/incog-cleanup" }
-incog-core = { path = "crates/incog-core" }
+incog-core = { path = "crates/incog-core", default-features = false }
 incog-credentials = { path = "crates/incog-credentials" }
 incog-domain = { path = "crates/incog-domain" }
 incog-environment = { path = "crates/incog-environment" }
@@ -48,7 +49,7 @@ incog-process = { path = "crates/incog-process" }
 incog-profile = { path = "crates/incog-profile" }
 incog-sandbox = { path = "crates/incog-sandbox" }
 incog-session = { path = "crates/incog-session" }
-incog-storage = { path = "crates/incog-storage" }
+incog-storage = { path = "crates/incog-storage", default-features = false }
 
 [profile.release]
 lto = "thin"
