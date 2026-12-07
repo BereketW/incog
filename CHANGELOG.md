@@ -4,6 +4,9 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ## Unreleased
 
+### Added
+- The panel icon's colour says what is running, matching the terminal badge: blue while only profile sessions run, orange when an incognito session is running, plain when idle. Its tooltip names them ("2 sessions running: incognito, work").
+
 ### Changed
 - `incog profile create` ends with what to do next (`incog --profile NAME`, `incog profile show NAME`, setting the git identity) and no longer prints the internal ID.
 - Leaving an interactive incognito session prints `incog: removed /tmp/incog-XXXX (verified gone)`.

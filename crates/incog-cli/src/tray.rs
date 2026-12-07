@@ -1,7 +1,8 @@
 //! `incog tray`: panel icon (StatusNotifierItem; KDE, most desktops, GNOME with
 //! the AppIndicator extension that Ubuntu enables by default).
 //!
-//! The icon turns orange while any Incog session runs. Its menu lists running
+//! The icon is orange while an incognito session runs, blue while only profile
+//! sessions run (the colours of the terminal badge), and plain when idle. Its menu lists running
 //! sessions (with Close), opens new Incog windows (incognito, a profile,
 //! restricted), and toggles start-at-login.
 
@@ -30,6 +31,19 @@ const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 struct Session {
     id: String,
     label: String,
+    /// The profile it runs in; `None` for an incognito session.
+    profile: Option<String>,
+}
+
+/// What the icon's colour says, matching the badge in the terminal.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Tone {
+    /// Nothing running.
+    Idle,
+    /// At least one incognito session: orange.
+    Incognito,
+    /// Only profile sessions: blue.
+    Profile,
 }
 
 /// What the tray shows, refreshed every few seconds.
@@ -51,6 +65,7 @@ impl Snapshot {
                             &r.created_at.to_string(),
                         ),
                         id: r.id,
+                        profile: r.profile_name,
                     })
                     .collect()
             })
@@ -59,6 +74,35 @@ impl Snapshot {
             .map(|rows| rows.into_iter().map(|r| r.name).collect())
             .unwrap_or_default();
         Self { sessions, profiles }
+    }
+
+    fn tone(&self) -> Tone {
+        if self.sessions.is_empty() {
+            Tone::Idle
+        } else if self.sessions.iter().any(|s| s.profile.is_none()) {
+            Tone::Incognito
+        } else {
+            Tone::Profile
+        }
+    }
+
+    /// `2 sessions running: incognito, work`.
+    fn summary(&self) -> String {
+        if self.sessions.is_empty() {
+            return running_text(0);
+        }
+        let mut names: Vec<&str> = Vec::new();
+        for s in &self.sessions {
+            let name = s.profile.as_deref().unwrap_or("incognito");
+            if !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        format!(
+            "{}: {}",
+            running_text(self.sessions.len()),
+            names.join(", ")
+        )
     }
 }
 
@@ -69,6 +113,16 @@ fn argb(rgba: &[u8], size: i32) -> Pixmap {
     let mut data = Vec::with_capacity(rgba.len());
     for px in rgba.as_chunks::<4>().0 {
         data.extend_from_slice(&[px[3], px[0], px[1], px[2]]);
+    }
+    (size, size, data)
+}
+
+/// The active icon in the profile colour. The active artwork is the badge's
+/// orange (#ff8700); swapping red and blue gives the badge's blue (#0087ff).
+fn argb_blue(rgba: &[u8], size: i32) -> Pixmap {
+    let mut data = Vec::with_capacity(rgba.len());
+    for px in rgba.as_chunks::<4>().0 {
+        data.extend_from_slice(&[px[3], px[2], px[1], px[0]]);
     }
     (size, size, data)
 }
@@ -370,25 +424,25 @@ impl Sni {
     }
     #[zbus(property)]
     fn icon_pixmap(&self) -> Vec<Pixmap> {
-        let idle = self
+        let tone = self
             .state
             .lock()
-            .map(|s| s.snap.sessions.is_empty())
-            .unwrap_or(true);
-        if idle {
-            vec![argb(IDLE_32, 32), argb(IDLE_64, 64)]
-        } else {
-            vec![argb(ACTIVE_32, 32), argb(ACTIVE_64, 64)]
+            .map(|s| s.snap.tone())
+            .unwrap_or(Tone::Idle);
+        match tone {
+            Tone::Idle => vec![argb(IDLE_32, 32), argb(IDLE_64, 64)],
+            Tone::Incognito => vec![argb(ACTIVE_32, 32), argb(ACTIVE_64, 64)],
+            Tone::Profile => vec![argb_blue(ACTIVE_32, 32), argb_blue(ACTIVE_64, 64)],
         }
     }
     #[zbus(property)]
     fn tool_tip(&self) -> (String, Vec<Pixmap>, String, String) {
-        let n = self
+        let summary = self
             .state
             .lock()
-            .map(|s| s.snap.sessions.len())
-            .unwrap_or(0);
-        (String::new(), Vec::new(), "Incog".into(), running_text(n))
+            .map(|s| s.snap.summary())
+            .unwrap_or_else(|_| running_text(0));
+        (String::new(), Vec::new(), "Incog".into(), summary)
     }
     /// A click opens the menu.
     #[zbus(property)]
@@ -692,11 +746,36 @@ mod tests {
     }
 
     #[test]
+    fn icon_colour_follows_what_is_running() {
+        let s = |profile: Option<&str>| Session {
+            id: "x".into(),
+            label: String::new(),
+            profile: profile.map(String::from),
+        };
+        let snap = |sessions: Vec<Session>| Snapshot {
+            sessions,
+            profiles: Vec::new(),
+        };
+        assert_eq!(snap(vec![]).tone(), Tone::Idle);
+        assert_eq!(snap(vec![s(Some("work"))]).tone(), Tone::Profile);
+        assert_eq!(snap(vec![s(Some("work")), s(None)]).tone(), Tone::Incognito);
+        assert_eq!(snap(vec![]).summary(), "No sessions running");
+        assert_eq!(
+            snap(vec![s(Some("work")), s(None), s(Some("work"))]).summary(),
+            "3 sessions running: work, incognito"
+        );
+        // Orange #ff8700 becomes blue #0087ff (ARGB order).
+        let (_, _, data) = argb_blue(&[0xff, 0x87, 0x00, 0xff], 1);
+        assert_eq!(data, vec![0xff, 0x00, 0x87, 0xff]);
+    }
+
+    #[test]
     fn menu_flattens_with_actions_and_submenus() {
         let snap = Snapshot {
             sessions: vec![Session {
                 id: "abc".into(),
                 label: "work · private".into(),
+                profile: Some("work".into()),
             }],
             profiles: vec!["work".into(), "personal".into()],
         };

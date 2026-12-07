@@ -41,6 +41,8 @@
     <div class="prose">
 <p>All notable changes. Versions follow <a href="https://semver.org">SemVer</a>; pre-1.0 minor versions may change behaviour.</p>
 <h2 id="unreleased"><a class="anchor" href="#unreleased" aria-hidden="true">#</a>Unreleased</h2>
+<h3 class="kind add">Added</h3>
+<ul><li>The panel icon's colour says what is running, matching the terminal badge: blue while only profile sessions run, orange when an incognito session is running, plain when idle. Its tooltip names them ("2 sessions running: incognito, work").</li></ul>
 <h3 class="kind chg">Changed</h3>
 <ul><li><code>incog profile create</code> ends with what to do next (<code>incog --profile NAME</code>, <code>incog profile show NAME</code>, setting the git identity) and no longer prints the internal ID.</li><li>Leaving an interactive incognito session prints <code>incog: removed /tmp/incog-XXXX (verified gone)</code>.</li><li>A session ended with <code>incog close</code> is recorded and shown as <strong>closed</strong>, not "interrupted". An interactive session whose shell exits non-zero (the last command you typed failed) is no longer shown as "failed"; <code>incog run -- cmd</code> still is.</li><li><code>incog profile update</code> says what it changed, and refuses with a hint when given nothing to change.</li><li>Clearer messages: <code>incog recover</code> in words, "closed 1 session", <code>COMMAND</code> instead of <code>SHELL</code> in the session list, readable tool names, a git identity without an email shown as such.</li><li>Hints that say what to do: an existing profile name, a profile in use, a missing secret reference, <code>incog close</code> without a session, an unknown policy, importing a tool that cannot be imported yet.</li></ul>
 <h3 class="kind fix">Fixed</h3>
@@ -129,6 +131,9 @@
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
 ## Unreleased
+
+### Added
+- The panel icon&#x27;s colour says what is running, matching the terminal badge: blue while only profile sessions run, orange when an incognito session is running, plain when idle. Its tooltip names them (&quot;2 sessions running: incognito, work&quot;).
 
 ### Changed
 - `incog profile create` ends with what to do next (`incog --profile NAME`, `incog profile show NAME`, setting the git identity) and no longer prints the internal ID.
