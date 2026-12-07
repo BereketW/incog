@@ -1,7 +1,8 @@
 # zsh for an Incog profile (not your host ~/.zshrc). Edit it freely: Incog
 # only replaces this file while it is unchanged from the version it wrote.
 
-# Your host's Oh My Zsh theme and plugins, read-only, rewritten by Incog at
+# Your host shell's theme and plugins (Oh My Zsh, Powerlevel10k, plugins you
+# source yourself, Starship), read-only, rewritten by Incog at
 # each session start (turn off with [shell] host_theme = false). Delete this
 # block to manage the shell yourself, e.g. with your own Oh My Zsh install in
 # this profile, which then takes precedence.

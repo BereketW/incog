@@ -959,15 +959,13 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         {
                             println!("  shell   a copy of your shell config");
                         } else {
-                            let has_omz = std::env::var_os("HOME").is_some_and(|h| {
-                                std::path::Path::new(&h)
-                                    .join(".oh-my-zsh/oh-my-zsh.sh")
-                                    .is_file()
-                            });
-                            if has_omz {
-                                println!("  shell   your Oh My Zsh theme and plugins, read-only (not your .zshrc)");
-                            } else {
-                                println!("  shell   a starter zsh/bash/fish config you can edit in the profile");
+                            match incog_core::host_shell_summary() {
+                                Some(what) => {
+                                    println!("  shell   your {what}, read-only (not your rc files)")
+                                }
+                                None => println!(
+                                    "  shell   a starter zsh/bash/fish config you can edit in the profile"
+                                ),
                             }
                         }
                         if *ssh_agent || *gpg_agent {
@@ -1844,7 +1842,7 @@ fn show_profile_card(doc: &incog_core::profile::ProfileDocument) {
         "shell config",
         value(match doc.shell_bootstrap.mode {
             incog_core::profile::ShellBootstrapMode::CopyHost => "copied from the host",
-            _ => "starter, with your Oh My Zsh theme and plugins (read-only)",
+            _ => "starter, with your shell theme and plugins (read-only)",
         }),
     ));
     let git = git_identity(doc.git.user_name.as_deref(), doc.git.user_email.as_deref())

@@ -47,9 +47,18 @@ Host machine (once): see [integrations/shell/README.md](../../integrations/shell
 | Session | What you get |
 |---------|--------------|
 | Profile made with `--copy-shell-config` (or after `incog profile import-shell-config NAME`) | Your copied `.zshrc`, with host `~/.oh-my-zsh`, `~/powerlevel10k`, custom plugins and `~/.p10k.zsh` bound **read-only** |
-| Other profiles | A starter `.zshrc` that loads your Oh My Zsh theme and plugins read-only (not your host `.zshrc`), with the profile's own history. Edit it freely; remove its theme block, or install Oh My Zsh inside the profile, to manage the shell yourself |
-| Incognito, with Oh My Zsh on the host | Your Oh My Zsh theme and plugins (autosuggestions, syntax highlighting, Powerlevel10k), read-only, but **not** your `.zshrc` or `~/.oh-my-zsh/custom/*.zsh`: exports, aliases and tokens kept there stay out. History is not saved. |
+| Other profiles | A starter `.zshrc` that loads your shell's theme and plugins read-only (not your host `.zshrc`), with the profile's own history. Edit it freely; remove its theme block, or install Oh My Zsh inside the profile, to manage the shell yourself |
+| Incognito | Your shell's theme and plugins, read-only (see below), but **not** your rc files: exports, aliases and tokens kept there stay out. History is not saved. |
 | Incognito and profiles, with `host_theme = false` | A clean zsh with only the Incog badge |
+
+**What is shared from your shell setup.** Incog reads your rc file for a few declared things and never runs it:
+
+- **Oh My Zsh:** your `ZSH_THEME` and `plugins=(...)`, with Oh My Zsh itself and its custom plugins and themes. The scripts in `~/.oh-my-zsh/custom/*.zsh` are not shared.
+- **zsh plugins you source yourself:** `zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions` and a standalone Powerlevel10k, from a distribution package (`/usr/share/...`) or a directory in your home such as `~/.zsh/`. Plugins kept under `~/.config` or `~/.local/share` are not shared, because Incog never exposes anything in those directories.
+- **Powerlevel10k** with your `~/.p10k.zsh`.
+- **Starship**, in zsh, bash and fish, when that shell's rc runs `starship init`: the binary and `~/.config/starship.toml`.
+
+Anything else in your rc (aliases, functions, other plugin managers such as zinit or antidote) is not carried over. To get your whole shell config in a profile, copy it: `incog profile create NAME --copy-shell-config` or `incog profile import-shell-config NAME`.
 
 For a plain prompt in incognito and profiles, in `~/.config/incog/config.toml`:
 

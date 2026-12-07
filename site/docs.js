@@ -25,6 +25,37 @@
     }
   });
 
+  // One copy icon per command line in terminal blocks, so a single command
+  // can be taken without the rest of the block or its trailing comment.
+  const LINE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  for (const fig of $$(".code")) {
+    if ($("figcaption span", fig)?.textContent !== "Terminal") continue;
+    const code = $("pre code", fig);
+    const lines = code.textContent.replace(/\n$/, "").split("\n");
+    if (lines.filter(l => l.trim() && !l.trim().startsWith("#")).length < 2) continue;
+    code.textContent = "";
+    for (let i = 0; i < lines.length; i++) {
+      // A command continued with a trailing backslash is one unit.
+      const group = [lines[i]];
+      while (/\\\s*$/.test(group[group.length - 1]) && i + 1 < lines.length) group.push(lines[++i]);
+      const row = document.createElement("span");
+      row.className = "ln";
+      const text = document.createElement("span");
+      text.textContent = group.join("\n");
+      row.append(text);
+      const first = group[0].trim();
+      if (first && !first.startsWith("#")) {
+        const cmd = group.map(l => l.replace(/\s+#\s.*$/, "").replace(/^\s*\$\s+/, "")).join("\n").trim();
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "lc"; b.innerHTML = LINE_ICON;
+        b.setAttribute("aria-label", "Copy: " + cmd);
+        b.dataset.cmd = cmd;
+        row.append(b);
+      }
+      code.append(row);
+    }
+  }
+
   // Copy buttons
   const flash = (btn, label) => {
     btn.classList.add("done");
@@ -33,9 +64,14 @@
     setTimeout(() => { btn.classList.remove("done"); if (span && label) span.textContent = old; }, 1400);
   };
   document.addEventListener("click", e => {
+    const line = e.target.closest(".lc");
+    if (line) navigator.clipboard?.writeText(line.dataset.cmd).then(() => flash(line));
     const btn = e.target.closest(".copy");
     if (btn) {
-      const code = btn.closest(".code")?.querySelector("pre")?.innerText ?? "";
+      // The whole block: each line's text, without the per-line buttons.
+      const pre = btn.closest(".code")?.querySelector("pre");
+      const rows = pre ? [...pre.querySelectorAll(".ln > span")] : [];
+      const code = rows.length ? rows.map(r => r.textContent).join("\n") : pre?.innerText ?? "";
       navigator.clipboard?.writeText(code.replace(/\n$/, "")).then(() => flash(btn));
     }
     const md = e.target.closest(".copy-md");

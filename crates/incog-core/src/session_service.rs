@@ -616,6 +616,11 @@ fn validate_implicit_mounts(plan: &incog_domain::sandbox::SandboxPlan) -> Result
         }
         let path =
             std::fs::canonicalize(&mount.host).unwrap_or_else(|_| PathBuf::from(&mount.host));
+        // Starship's prompt settings: the one file under ~/.config a session
+        // may read (see incog_environment::incognito_theme).
+        if mount.read_only && path == home.join(incog_environment::STARSHIP_CONFIG) {
+            continue;
+        }
         if plan
             .isolated_home
             .as_ref()

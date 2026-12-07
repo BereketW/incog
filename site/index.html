@@ -276,6 +276,14 @@ details:not([open])>p{display:none}
   .ex-stops li{padding-left:20px;border-left:4px solid var(--surface);transition:color .5s,border-color .5s}
   .ex[data-at="0"] li:nth-child(1),.ex[data-at="1"] li:nth-child(2),.ex[data-at="2"] li:nth-child(3){border-color:var(--hot)}
 }
+/* copy icon on command lines */
+.cmdrow{display:inline-flex;max-width:100%}
+[data-copy]{position:relative;display:flex;align-items:center;gap:10px}
+[data-copy]>.t{flex:1;min-width:0;overflow-x:auto;white-space:nowrap}
+.cp{flex:none;display:grid;place-items:center;width:26px;height:26px;margin:-4px -4px -4px 0;border:0;border-radius:var(--r-sm);background:none;color:inherit;opacity:.55;cursor:pointer;transition:opacity .15s,background-color .15s}
+.cp:hover,.cp:focus-visible{opacity:1;background:color-mix(in srgb,currentColor 14%,transparent)}
+.cp svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.cp.done{opacity:1;color:#3fbf6f}
 </style>
 </head>
 <body>
@@ -305,7 +313,7 @@ details:not([open])>p{display:none}
   <p class="lede rise" style="--i:2">A shell that forgets everything when you exit, and separate work and personal logins for git, SSH, Claude&nbsp;Code and Codex.</p>
   <div class="cta rise" style="--i:3">
     <button class="btn btn-ink btn-big copy" type="button"><svg viewBox="0 0 256 256" aria-hidden="true" fill="currentColor"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg><span>Copy install command</span></button>
-    <code class="cmd">curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh</code>
+    <span class="cmdrow"><code class="cmd" data-copy>curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh</code></span>
     <ul class="meta"><li>Linux, no root</li><li>Free and open source</li><li><a href="https://github.com/BereketW/incog">GitHub</a></li></ul>
   </div>
   <div class="screen rise" style="--i:4">
@@ -442,9 +450,9 @@ details:not([open])>p{display:none}
     <h2 id="start-h">Get started in three steps.</h2>
   </div>
   <ol class="steps" data-reveal style="--d:1">
-    <li><h3>Install</h3><p>One line for x86_64 and aarch64. Also as .deb, .rpm and on the AUR. <a href="https://github.com/BereketW/incog/blob/main/install.sh">Read the installer</a>.</p><code class="cmdl">curl -fsSL …/install.sh | sh</code></li>
-    <li><h3>Check your kernel</h3><p>See which layers your system supports, and what to turn on if something is missing.</p><code class="cmdl">incog doctor</code></li>
-    <li><h3>Go incognito</h3><p>Or make a profile for work with <code>incog profile create work</code>.</p><code class="cmdl">incognito</code></li>
+    <li><h3>Install</h3><p>One line for x86_64 and aarch64. Also as .deb, .rpm and on the AUR. <a href="https://github.com/BereketW/incog/blob/main/install.sh">Read the installer</a>.</p><code class="cmdl" data-copy="curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh">curl -fsSL …/install.sh | sh</code></li>
+    <li><h3>Check your kernel</h3><p>See which layers your system supports, and what to turn on if something is missing.</p><code class="cmdl" data-copy>incog doctor</code></li>
+    <li><h3>Go incognito</h3><p>Or make a profile for work with <code>incog profile create work</code>.</p><code class="cmdl" data-copy>incognito</code></li>
   </ol>
 </section>
 
@@ -458,7 +466,7 @@ details:not([open])>p{display:none}
     <details name="faq"><summary>Which shells and terminals work?<span class="pm" aria-hidden="true"></span></summary><p>bash, zsh and fish, checked on Ubuntu, Debian 12, Fedora 41 and Arch; dash, ksh and Nushell get the session badge too. Any terminal works, because Incog runs inside it; in kitty, WezTerm, Ghostty, GNOME Terminal, Konsole, foot and Alacritty the background takes the session's colour while it runs.</p></details>
     <details name="faq"><summary>Can I run an AI coding agent inside it?<span class="pm" aria-hidden="true"></span></summary><p>Yes: <code>incog --profile work --policy agent</code>. The agent can reach the internet over HTTPS and git over SSH, but not the databases, dev servers or Docker API on your machine. Needs Linux 6.7 or newer.</p></details>
     <details name="faq"><summary>What happens to my SSH keys?<span class="pm" aria-hidden="true"></span></summary><p>They stay where they are. A profile made with <code>--ssh-agent</code> can use your host agent for <code>git push</code> and <code>ssh</code>; the keys stay in the agent and the session cannot read them. It is off by default.</p></details>
-    <details name="faq"><summary>Do I keep my Oh My Zsh setup?<span class="pm" aria-hidden="true"></span></summary><p>Yes. Incognito sessions and profiles both load your Oh My Zsh theme and plugins, read-only, but never your <code>.zshrc</code> or the scripts in <code>~/.oh-my-zsh/custom</code>. A profile can also copy your whole <code>.zshrc</code> (<code>--copy-shell-config</code>). Set <code>host_theme = false</code> for a plain prompt.</p></details>
+    <details name="faq"><summary>Do I keep my shell setup?<span class="pm" aria-hidden="true"></span></summary><p>Yes. Incognito sessions and profiles load your shell's theme and plugins read-only: Oh My Zsh, Powerlevel10k, Starship (zsh, bash and fish) and the common zsh plugins. Your rc files themselves are never run, so exports and tokens in them stay out. A profile can also copy your whole <code>.zshrc</code> (<code>--copy-shell-config</code>). Set <code>host_theme = false</code> for a plain prompt.</p></details>
     <details name="faq"><summary>Is it safe for malware?<span class="pm" aria-hidden="true"></span></summary><p>It is a strong layer, not a wall. Sessions share your kernel, so a kernel exploit escapes. For code you think is hostile, use a virtual machine.</p></details>
     <details name="faq"><summary>Is it slow?<span class="pm" aria-hidden="true"></span></summary><p>A session starts, runs a command and exits in about 75 to 90 ms, and its supervisor uses about 8.5 MB of memory.</p></details>
     <details name="faq"><summary>How do I remove it?<span class="pm" aria-hidden="true"></span></summary><p>Remove the package with apt, dnf or pacman, or delete <code>incog</code> and <code>incog-exec</code> from <code>~/.local/bin</code>. Profiles live in <code>~/.config/incog</code> and <code>~/.local/share/incog</code>; delete those to forget them too.</p></details>
@@ -489,6 +497,22 @@ details:not([open])>p{display:none}
 </footer>
 
 <script>
+{
+// A copy icon on every command line. `data-copy="..."` gives the text when the
+// line shown is shortened; otherwise the line itself is copied.
+const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+for (const el of document.querySelectorAll("[data-copy]")) {
+  const text = el.getAttribute("data-copy") || el.textContent.trim();
+  const t = document.createElement("span"); t.className = "t"; t.append(...el.childNodes);
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "cp"; b.innerHTML = ICON;
+  b.setAttribute("aria-label", "Copy: " + text);
+  b.addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(text); b.classList.add("done"); setTimeout(() => b.classList.remove("done"), 1400); } catch {}
+  });
+  el.append(t, b);
+}
+}
 {
 const CMD = "curl -fsSL https://raw.githubusercontent.com/BereketW/incog/main/install.sh | sh";
 for (const b of document.querySelectorAll(".copy")) b.addEventListener("click", async () => {

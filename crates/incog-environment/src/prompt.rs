@@ -83,7 +83,10 @@ fn profile_marker(session: &str, indicator: &str) -> String {
         marker.push_str(&format!("export INCOG_PROFILE={}\n", quote(indicator)));
         marker.push_str(&format!("export INCOG_IDENTITY={}\n", quote(indicator)));
     }
+    // The host's prompt for bash and fish (Starship), then the session badge.
     for (var, file) in [
+        ("BASH_VERSION", "host-theme.bash"),
+        ("FISH_VERSION", "host-theme.fish"),
         ("ZSH_VERSION", "prompt.zsh"),
         ("BASH_VERSION", "prompt.bash"),
         ("FISH_VERSION", "prompt.fish"),

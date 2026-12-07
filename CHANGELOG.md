@@ -4,6 +4,10 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ## Unreleased
 
+### Added
+- **More of your shell setup is shared with sessions, not only Oh My Zsh.** zsh plugins you source yourself (`zsh-autosuggestions`, `zsh-syntax-highlighting`, `fast-syntax-highlighting`, `zsh-history-substring-search`, `zsh-completions`, a standalone Powerlevel10k), from a distribution package or a directory in your home, now load without Oh My Zsh. **Starship** is shared in zsh, bash and fish when that shell's rc runs `starship init`, with `~/.config/starship.toml`. As before, your rc is read for these declared pieces and never run. Plugins under `~/.config` or `~/.local/share` are not shared. Starship support is covered by tests with a stand-in binary; it has not yet been run against a real Starship.
+- Website: a copy icon on every command line. On the home page, the install line and the three "Get started" commands; in the docs, each command in a terminal block copies on its own, without its trailing comment.
+
 ### Changed
 - The website and the APT repository are at **https://incog.bereketw.me** (`https://incog.bereketw.me/apt`). The old address, `incog-cli.vercel.app`, keeps working, so an APT source already set up with it needs no change.
 

@@ -71,3 +71,9 @@ pub fn sandbox_backend_path() -> Option<std::path::PathBuf> {
 pub mod storage {
     pub use incog_storage::SessionRecord;
 }
+
+/// What sessions get from the host's shell setup, for messages.
+pub fn host_shell_summary() -> Option<String> {
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from)?;
+    incog_environment::host_shell_summary(&home)
+}

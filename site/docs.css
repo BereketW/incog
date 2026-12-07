@@ -111,6 +111,15 @@ h2:hover .anchor,h3:hover .anchor,h4:hover .anchor,.anchor:focus{opacity:1}
 .code pre{margin:0;padding:14px 16px;overflow-x:auto;scrollbar-width:thin;font-size:.8125rem;line-height:1.7}
 .code pre code{background:none;border:0;padding:0;font:400 .8125rem/1.7 var(--mono);color:var(--ink);overflow-wrap:normal;white-space:pre}
 
+.code .ln{display:flex;align-items:flex-start;gap:12px;min-height:1.7em;width:max-content;min-width:100%}
+.code .ln>span{flex:1 0 auto;white-space:pre}
+.lc{flex:none;position:sticky;right:0;display:grid;place-items:center;width:22px;height:22px;margin-top:-1px;border-radius:var(--r-xs);background:var(--code-bg);color:var(--faint);opacity:0;transition:opacity .12s,color .12s}
+.code .ln:hover .lc,.lc:focus-visible{opacity:1}
+.lc:hover{color:var(--ink)}
+.lc.done{opacity:1;color:var(--ok)}
+.lc svg{width:13px;height:13px}
+@media (hover:none){.lc{opacity:.7}}
+
 /* tables */
 .table{margin:0 0 24px;overflow-x:auto;border:1px solid var(--line);border-radius:var(--r-md)}
 .table table{width:100%;border-collapse:collapse;font-size:.9375rem;line-height:1.6}
