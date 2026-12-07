@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 400" width="900" height="400" role="img" aria-labelledby="t d">
+<title id="t">Incog in a terminal</title>
+<desc id="d">An incognito shell cannot list ~/.ssh or see GITHUB_TOKEN, and its temporary home is removed on exit. Under the agent-strict policy the SSH key is missing, example.com is refused with 403 and api.github.com answers 200.</desc>
+<style>
+text{font:15px ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace}
+.cap{font:500 15px system-ui,-apple-system,"Segoe UI",sans-serif;opacity:0}
+.ln{opacity:0}
+@keyframes s1{0%,2.002%{opacity:0}2.035%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes c1{0%,3.170%{transform:translateX(0);animation-timing-function:steps(9,end)}4.535%,100%{transform:translateX(87.0px)}}
+@keyframes s2{0%,5.703%{opacity:0}5.736%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes s3{0%,8.206%{opacity:0}8.239%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes c3{0%,9.374%{transform:translateX(0);animation-timing-function:steps(5,end)}10.132%,100%{transform:translateX(51.0px)}}
+@keyframes s4{0%,11.300%{opacity:0}11.333%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes s5{0%,13.803%{opacity:0}13.836%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes c5{0%,14.970%{transform:translateX(0);animation-timing-function:steps(9,end)}16.336%,100%{transform:translateX(87.0px)}}
+@keyframes s6{0%,17.503%{opacity:0}17.537%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes s7{0%,20.006%{opacity:0}20.039%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes c7{0%,21.174%{transform:translateX(0);animation-timing-function:steps(29,end)}25.573%,100%{transform:translateX(267.0px)}}
+@keyframes s8{0%,26.740%{opacity:0}26.774%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes s9{0%,29.243%{opacity:0}29.277%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes c9{0%,30.411%{transform:translateX(0);animation-timing-function:steps(4,end)}31.018%,100%{transform:translateX(42.0px)}}
+@keyframes s10{0%,32.186%{opacity:0}32.219%,45.366%{opacity:1}45.400%,100%{opacity:0}}
+@keyframes s11{0%,0.667%{opacity:0}2.336%,44.365%{opacity:1}45.366%,100%{opacity:0}}
+@keyframes s12{0%,47.368%{opacity:0}47.402%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes c12{0%,48.536%{transform:translateX(0);animation-timing-function:steps(27,end)}52.632%,100%{transform:translateX(249.0px)}}
+@keyframes s13{0%,53.799%{opacity:0}53.833%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes s14{0%,53.799%{opacity:0}53.833%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes s15{0%,56.302%{opacity:0}56.336%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes c15{0%,57.470%{transform:translateX(0);animation-timing-function:steps(21,end)}60.655%,100%{transform:translateX(195.0px)}}
+@keyframes s16{0%,61.823%{opacity:0}61.857%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes s17{0%,64.326%{opacity:0}64.359%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes c17{0%,65.494%{transform:translateX(0);animation-timing-function:steps(38,end)}71.257%,100%{transform:translateX(348.0px)}}
+@keyframes s18{0%,72.425%{opacity:0}72.459%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes s19{0%,74.928%{opacity:0}74.961%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes c19{0%,76.096%{transform:translateX(0);animation-timing-function:steps(63,end)}85.651%,100%{transform:translateX(573.0px)}}
+@keyframes s20{0%,86.819%{opacity:0}86.853%,100.000%{opacity:1}100.033%,100%{opacity:0}}
+@keyframes s21{0%,46.034%{opacity:0}47.702%,98.999%{opacity:1}100.000%,100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .ln,.cap,.cover{animation:none!important}
+  .cover{display:none}
+  .a{opacity:1}
+}
+</style>
+<rect x="14" y="12" width="872" height="336" rx="14" fill="#0d0e10" stroke="#2b2c31"/>
+<rect x="14" y="12" width="872" height="36" rx="14" fill="#17181b"/>
+<rect x="14" y="34" width="872" height="14" fill="#17181b"/>
+<circle cx="38" cy="30" r="5.5" fill="#3a3c42"/><circle cx="56" cy="30" r="5.5" fill="#3a3c42"/><circle cx="74" cy="30" r="5.5" fill="#3a3c42"/>
+<text x="450.0" y="35" text-anchor="middle" fill="#8b8f98" style="font-size:13px">~/code/api</text>
+<clipPath id="win"><rect x="14" y="48" width="872" height="300"/></clipPath>
+<g clip-path="url(#win)">
+<g class="ln a" style="animation:s1 29.97s linear infinite"><text x="30.0" y="78" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="147.0" y="78" fill="#dfe1e6" textLength="81.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ls ~/.ssh</text><rect class="cover" x="146.0" y="61" width="87.0" height="23" fill="#0d0e10" style="animation:c1 29.97s linear infinite"/></g>
+<g class="ln a" style="animation:s2 29.97s linear infinite"><text x="30.0" y="103" fill="#dfe1e6" textLength="234.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">id_ed25519  id_ed25519.pub</text></g>
+<g class="ln a" style="animation:s3 29.97s linear infinite"><text x="30.0" y="128" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="147.0" y="128" fill="#dfe1e6" textLength="45.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">incog</text><rect class="cover" x="146.0" y="111" width="51.0" height="23" fill="#0d0e10" style="animation:c3 29.97s linear infinite"/></g>
+<g class="ln a" style="animation:s4 29.97s linear infinite"><text x="30.0" y="153" fill="#8b8f98" textLength="711.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> incog incognito · policy private · network on · temporary home · exit to leave</text></g>
+<g class="ln a" style="animation:s5 29.97s linear infinite"><rect x="30" y="162" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="178" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="178" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="178" fill="#dfe1e6" textLength="81.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ls ~/.ssh</text><rect class="cover" x="254.0" y="161" width="87.0" height="23" fill="#0d0e10" style="animation:c5 29.97s linear infinite"/></g>
+<g class="ln a" style="animation:s6 29.97s linear infinite"><text x="30.0" y="203" fill="#ff9b8a" textLength="621.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">ls: cannot access &#x27;/tmp/incog-7KetAH/.ssh&#x27;: No such file or directory</text></g>
+<g class="ln a" style="animation:s7 29.97s linear infinite"><rect x="30" y="212" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="228" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="228" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="228" fill="#dfe1e6" textLength="261.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">echo &quot;token: [$GITHUB_TOKEN]&quot;</text><rect class="cover" x="254.0" y="211" width="267.0" height="23" fill="#0d0e10" style="animation:c7 29.97s linear infinite"/></g>
+<g class="ln a" style="animation:s8 29.97s linear infinite"><text x="30.0" y="253" fill="#dfe1e6" textLength="81.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">token: []</text></g>
+<g class="ln a" style="animation:s9 29.97s linear infinite"><rect x="30" y="262" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="278" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="278" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="278" fill="#dfe1e6" textLength="36.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">exit</text><rect class="cover" x="254.0" y="261" width="42.0" height="23" fill="#0d0e10" style="animation:c9 29.97s linear infinite"/></g>
+<g class="ln a" style="animation:s10 29.97s linear infinite"><text x="30.0" y="303" fill="#8bd49c" textLength="432.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">incog: removed /tmp/incog-7KetAH (verified gone)</text></g>
+<g class="ln" style="animation:s12 29.97s linear infinite"><text x="30.0" y="78" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="147.0" y="78" fill="#dfe1e6" textLength="243.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">incog --policy agent-strict</text><rect class="cover" x="146.0" y="61" width="249.0" height="23" fill="#0d0e10" style="animation:c12 29.97s linear infinite"/></g>
+<g class="ln" style="animation:s13 29.97s linear infinite"><text x="30.0" y="103" fill="#8b8f98" textLength="612.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> incog incognito · policy agent-strict · network: api.anthropic.com,</text></g>
+<g class="ln" style="animation:s14 29.97s linear infinite"><text x="30.0" y="128" fill="#8b8f98" textLength="576.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve"> console.anthropic.com +15 only · temporary home · exit to leave</text></g>
+<g class="ln" style="animation:s15 29.97s linear infinite"><rect x="30" y="137" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="153" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="153" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="153" fill="#dfe1e6" textLength="189.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">cat ~/.ssh/id_ed25519</text><rect class="cover" x="254.0" y="136" width="195.0" height="23" fill="#0d0e10" style="animation:c15 29.97s linear infinite"/></g>
+<g class="ln" style="animation:s16 29.97s linear infinite"><text x="30.0" y="178" fill="#ff9b8a" textLength="585.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">cat: /tmp/incog-oG6Fa0/.ssh/id_ed25519: No such file or directory</text></g>
+<g class="ln" style="animation:s17 29.97s linear infinite"><rect x="30" y="187" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="203" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="203" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="203" fill="#dfe1e6" textLength="342.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">curl -sI https://example.com | head -1</text><rect class="cover" x="254.0" y="186" width="348.0" height="23" fill="#0d0e10" style="animation:c17 29.97s linear infinite"/></g>
+<g class="ln" style="animation:s18 29.97s linear infinite"><text x="30.0" y="228" fill="#ff9b8a" textLength="198.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">HTTP/1.1 403 Forbidden</text></g>
+<g class="ln" style="animation:s19 29.97s linear infinite"><rect x="30" y="237" width="99.0" height="21" rx="4" fill="#ff8700"/><text x="30.0" y="253" fill="#1a1205" textLength="99.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve" font-weight="600"> incognito </text><text x="138.0" y="253" fill="#8b8f98" textLength="117.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">~/code/api $ </text><text x="255.0" y="253" fill="#dfe1e6" textLength="567.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">curl -s -o /dev/null -w &#x27;%{http_code}\n&#x27; https://api.github.com</text><rect class="cover" x="254.0" y="236" width="573.0" height="23" fill="#0d0e10" style="animation:c19 29.97s linear infinite"/></g>
+<g class="ln" style="animation:s20 29.97s linear infinite"><text x="30.0" y="278" fill="#8bd49c" textLength="27.0" lengthAdjust="spacingAndGlyphs" xml:space="preserve">200</text></g>
+</g>
+<text class="cap a" x="450.0" y="376" text-anchor="middle" fill="#7f848e" style="animation:s11 29.97s linear infinite">Incognito: your keys and tokens are not there, and its home is deleted when you leave.</text>
+<text class="cap" x="450.0" y="376" text-anchor="middle" fill="#7f848e" style="animation:s21 29.97s linear infinite">For AI agents: no keys, and only the hosts an agent needs. Everything else is refused.</text>
+</svg>

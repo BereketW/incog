@@ -2,15 +2,18 @@
 
 # Incog
 
-**Private and per-identity terminal sessions on Linux, in the terminal you already use.**
+**Incognito mode for your terminal, and a sandbox for AI coding agents. Linux, no root, in the terminal you already use.**
+
+<p align="center"><img src="assets/demo.svg" width="860" alt="An incognito shell cannot see ~/.ssh or GITHUB_TOKEN and its home is removed on exit; under the agent-strict policy the SSH key is missing, example.com is refused and api.github.com works."></p>
 
 - `incognito`: a shell with a throwaway home. History, caches, logins and tool state disappear when you exit.
 - `incog-profile work`: a shell with the *work* identity: its own git name and email, Claude Code and Codex logins, SSH agent choice and shell setup, kept apart from *personal*.
+- `incog --policy agent-strict`: run Claude Code, Codex or another agent where it cannot read your SSH keys or tokens and can reach only the hosts it needs.
 - `incog --policy restricted run -- ./script.sh`: run code you don't trust with no network, Landlock and seccomp.
 
 Sessions are [Bubblewrap](https://github.com/containers/bubblewrap) sandboxes, hardened with Landlock and seccomp. No root, no daemon, no containers to build.
 
-**Website:** https://tigattech.com/incog/ · **Status:** public beta. See the [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
+**Website:** https://incog.bereketw.me · **Status:** public beta. See the [changelog](CHANGELOG.md) and [security policy](SECURITY.md).
 
 ## Why Incog?
 
