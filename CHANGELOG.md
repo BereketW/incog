@@ -4,6 +4,14 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ## Unreleased
 
+### Changed
+- `incog profile create` ends with what to do next (`incog --profile NAME`, `incog profile show NAME`, setting the git identity) and no longer prints the internal ID.
+- Leaving an interactive incognito session prints `incog: removed /tmp/incog-XXXX (verified gone)`.
+- A session ended with `incog close` is recorded and shown as **closed**, not "interrupted". An interactive session whose shell exits non-zero (the last command you typed failed) is no longer shown as "failed"; `incog run -- cmd` still is.
+- `incog profile update` says what it changed, and refuses with a hint when given nothing to change.
+- Clearer messages: `incog recover` in words, "closed 1 session", `COMMAND` instead of `SHELL` in the session list, readable tool names, a git identity without an email shown as such.
+- Hints that say what to do: an existing profile name, a profile in use, a missing secret reference, `incog close` without a session, an unknown policy, importing a tool that cannot be imported yet.
+
 ### Fixed
 - Profiles whose `.zshrc` is the distribution's untouched new-user file (Debian and Ubuntu's `newuser.zshrc.recommended`, written by zsh on a profile's first start under early Incog versions) did not get the host theme and plugins added in 0.1.12. That file is now recognised as unedited and replaced by Incog's starter.
 - With Powerlevel10k, every new session home downloaded its git helper (`gitstatusd`) before the first prompt, which stalled incognito sessions and new profiles on a slow connection and hung them offline. Sessions now use the copy already in your `~/.cache/gitstatus`, read-only.

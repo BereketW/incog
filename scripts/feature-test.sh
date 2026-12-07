@@ -163,10 +163,17 @@ PY
   [ "${took:-0}" -ge 55 ] && [ "${took:-999}" -lt 120 ] && ok "--idle-timeout ends an idle session (${took}s)" || bad "--idle-timeout ends an idle session" "took ${took}s"
   check "--idle-timeout below 1m rejected" "at least 1m"             -- run --idle-timeout 3s -- /bin/true
 else skp "--idle-timeout" "python3 missing"; fi
-check "recover runs"                     "marked=|recover"         -- recover
+check "recover runs"                     "recover: "               -- recover
 
 section "Profiles"
 check "profile create"                   "work|created"            -- profile create work --description "Work identity"
+# The create output tells you how to open the profile; mistakes get a useful hint.
+check "create says how to open it"       "incog --profile qa-next"  -- profile create qa-next
+check "creating it twice explains"       "E-PROFILE-EXISTS"         -- profile create qa-next
+check "update with nothing to change"    "nothing to change"        -- profile update qa-next
+check "update says what changed"         "policy: project"          -- profile update qa-next --policy project
+inc profile delete qa-next --yes >/dev/null 2>&1
+check "close without a session asks which" "incog sessions"         -- close
 check "profile list"                     "work"                    -- profile list
 check "profile update git identity"      "work|updated"            -- profile update work --git-name "Work Person" --git-email work@example.com --set-env FT_MODE=work
 check "profile show includes git identity" "git: Work Person <work@example.com>" -- profile show work

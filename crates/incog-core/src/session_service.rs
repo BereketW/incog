@@ -338,9 +338,12 @@ impl<B: SandboxBackend> SessionService<B> {
             }
             None => Ok(()),
         };
+        // A shell's exit status is that of the last command typed in it, so a
+        // non-zero exit only marks the session failed for `incog run -- cmd`.
+        let interactive = request.run_command.is_none();
         let failed = execution
             .as_ref()
-            .map_or(true, |child| child.exit_code != 0)
+            .map_or(true, |child| !interactive && child.exit_code != 0)
             || cleanup.is_err();
         SessionManager::transition(
             &mut session,
@@ -365,6 +368,16 @@ impl<B: SandboxBackend> SessionService<B> {
             cleanup_ok = cleanup.is_ok(),
             home_kept = keep_home,
         );
+        // The promise of an incognito shell, said out loud when you leave it.
+        if request.temporary
+            && interactive
+            && !keep_home
+            && cleanup.is_ok()
+            && !prepared_home.exists()
+            && std::io::IsTerminal::is_terminal(&std::io::stderr())
+        {
+            eprintln!("incog: removed {} (verified gone)", prepared_home.display());
+        }
         if keep_home {
             store.mark_completed(&session.id.to_string(), state)?;
             eprintln!(

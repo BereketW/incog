@@ -35,8 +35,18 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
         "running" | "starting" | "terminating" | "cleaning"
     ) {
         return Err(CoreError::InvalidRequest(format!(
-            "session {session_id} is not running (state={})",
-            record.lifecycle_state
+            "session {} is not running (it {})",
+            record
+                .name
+                .as_deref()
+                .unwrap_or(&session_id[..8.min(session_id.len())]),
+            match record.lifecycle_state.as_str() {
+                "closed" => "was closed",
+                "completed" => "ended",
+                "failed" => "failed",
+                "interrupted" => "was interrupted",
+                other => other,
+            }
         )));
     }
 
@@ -55,7 +65,7 @@ pub fn close_session(session_id: &str) -> Result<(), CoreError> {
         store.set_cleanup_state(session_id, if removed { "removed" } else { "failed" })?;
     }
 
-    store.finish_session(session_id, SessionLifecycleState::Interrupted)?;
+    store.finish_session(session_id, SessionLifecycleState::Closed)?;
     incog_storage::remove_supervisor_pid(session_id);
     Ok(())
 }

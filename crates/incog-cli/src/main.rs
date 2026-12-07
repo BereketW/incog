@@ -470,12 +470,12 @@ fn print_integration_inspect(report: &incog_core::tools::IntegrationInspectRepor
 fn integration_id_label(id: incog_core::tools::IntegrationId) -> &'static str {
     use incog_core::tools::IntegrationId;
     match id {
-        IntegrationId::Git => "git",
-        IntegrationId::SshAgent => "ssh_agent",
-        IntegrationId::ClaudeCode => "claude_code",
-        IntegrationId::Codex => "codex",
+        IntegrationId::Git => "Git",
+        IntegrationId::SshAgent => "SSH agent",
+        IntegrationId::ClaudeCode => "Claude Code",
+        IntegrationId::Codex => "Codex",
         IntegrationId::Npm => "npm",
-        IntegrationId::Docker => "docker",
+        IntegrationId::Docker => "Docker",
     }
 }
 
@@ -525,8 +525,13 @@ fn die_core(err: CoreError) -> ! {
 }
 
 fn die_usage(msg: &str) -> ! {
+    die_usage_hint(msg, "`incog --help`")
+}
+
+/// A usage error with a hint that says what to do about this one.
+fn die_usage_hint(msg: &str, hint: &str) -> ! {
     eprintln!("error[E-USAGE]: {}", redact_text(msg));
-    eprintln!("  try: `incog --help`");
+    eprintln!("  try: {hint}");
     std::process::exit(ExitCode::Usage.as_i32());
 }
 
@@ -691,12 +696,17 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             if *all {
                 confirm_close_all(*yes);
                 match incog_core::close_all_sessions() {
-                    Ok(n) => println!("closed {n} session(s)"),
+                    Ok(0) => println!("no sessions were running"),
+                    Ok(1) => println!("closed 1 session"),
+                    Ok(n) => println!("closed {n} sessions"),
                     Err(err) => die_core(err),
                 }
             } else {
                 let Some(session_id) = session_id else {
-                    die_usage("pass SESSION_ID or use --all");
+                    die_usage_hint(
+                        "which session? give its ID or name, or --all",
+                        "`incog sessions` lists running sessions",
+                    );
                 };
                 match close_session(session_id) {
                     Ok(()) => println!("session {session_id} closed"),
@@ -763,8 +773,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 dry_run,
             } => {
                 if tool != "claude" {
-                    die_usage(
-                        "only `claude` is supported for integrations import (codex: coming soon)",
+                    die_usage_hint(
+                        &format!("`{tool}` cannot be imported yet; only `claude` can"),
+                        "`incog integrations import claude --profile NAME --dry-run`",
                     );
                 }
                 use incog_core::tools::ClaudeImportOptions;
@@ -816,13 +827,34 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
         },
         Commands::Recover => match recover_interrupted_sessions() {
             Ok(report) => {
-                println!(
-                    "marked={} terminated={} dirs_removed={} orphan_tmp={}",
-                    report.stale_marked,
-                    report.processes_terminated,
-                    report.directories_removed,
-                    report.orphan_tmp_removed
-                );
+                let n = |count: usize, one: &str, many: &str| {
+                    (count > 0).then(|| format!("{count} {}", if count == 1 { one } else { many }))
+                };
+                let done: Vec<String> = [
+                    n(
+                        report.stale_marked,
+                        "dead session marked as ended",
+                        "dead sessions marked as ended",
+                    ),
+                    n(
+                        report.processes_terminated,
+                        "leftover process stopped",
+                        "leftover processes stopped",
+                    ),
+                    n(
+                        report.directories_removed + report.orphan_tmp_removed,
+                        "leftover temporary home removed",
+                        "leftover temporary homes removed",
+                    ),
+                ]
+                .into_iter()
+                .flatten()
+                .collect();
+                if done.is_empty() {
+                    println!("recover: nothing to clean up");
+                } else {
+                    println!("recover: {}", done.join(", "));
+                }
             }
             Err(err) => die_core(err),
         },
@@ -911,17 +943,21 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                 {
                     Ok(doc) => {
                         let home = incog_core::profile::home_path(&doc.name);
-                        println!("created profile `{}` ({})", doc.name, doc.id);
+                        println!("created profile `{}`", doc.name);
                         desktop::refresh_if_installed(&profile_names());
+                        println!("  home    {}", views::tilde(&home.display().to_string()));
                         println!(
-                            "config: {}",
-                            incog_core::profile::profile_config_path(&doc.name).display()
+                            "  config  {}",
+                            views::tilde(
+                                &incog_core::profile::profile_config_path(&doc.name)
+                                    .display()
+                                    .to_string()
+                            )
                         );
-                        println!("home:   {}", home.display());
                         if doc.shell_bootstrap.mode
                             == incog_core::profile::ShellBootstrapMode::CopyHost
                         {
-                            eprintln!("shell: copied host rc into profile (omz paths may need reinstall under profile HOME)");
+                            println!("  shell   a copy of your shell config");
                         } else {
                             let has_omz = std::env::var_os("HOME").is_some_and(|h| {
                                 std::path::Path::new(&h)
@@ -929,9 +965,9 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                                     .is_file()
                             });
                             if has_omz {
-                                eprintln!("shell: your Oh My Zsh theme and plugins load read-only (not your .zshrc); to copy your whole shell config instead, run `incog profile import-shell-config {name}`");
+                                println!("  shell   your Oh My Zsh theme and plugins, read-only (not your .zshrc)");
                             } else {
-                                eprintln!("shell: a starter zsh/bash/fish config you can edit in the profile; to copy your own shell config instead, run `incog profile import-shell-config {name}`");
+                                println!("  shell   a starter zsh/bash/fish config you can edit in the profile");
                             }
                         }
                         if *ssh_agent || *gpg_agent {
@@ -943,15 +979,21 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                             match update_profile(name, patch) {
                                 Ok(_) => {
                                     if *ssh_agent {
-                                        eprintln!("ssh agent: forwarded into profile sessions (not under restricted policies)");
+                                        println!("  ssh     agent forwarded (not under restricted policies)");
                                     }
                                     if *gpg_agent {
-                                        eprintln!("gpg agent: forwarded into profile sessions, signing only (not under restricted policies)");
+                                        println!("  gpg     agent forwarded, signing only (not under restricted policies)");
                                     }
                                 }
                                 Err(err) => die_core(err),
                             }
                         }
+                        println!();
+                        println!("Open it:       incog --profile {name}");
+                        println!("Its settings:  incog profile show {name}");
+                        println!(
+                            "Git identity:  incog profile update {name} --git-name \"Your Name\" --git-email you@example.com"
+                        );
                     }
                     Err(err) => die_core(err),
                 }
@@ -975,12 +1017,10 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         .map(|row| {
                             let doc = show_profile(&row.name).ok();
                             let git = doc.as_ref().and_then(|d| {
-                                match (&d.git.user_name, &d.git.user_email) {
-                                    (Some(n), Some(e)) => Some(format!("{n} <{e}>")),
-                                    (Some(n), None) => Some(n.clone()),
-                                    (None, Some(e)) => Some(format!("<{e}>")),
-                                    (None, None) => None,
-                                }
+                                git_identity(
+                                    d.git.user_name.as_deref(),
+                                    d.git.user_email.as_deref(),
+                                )
                             });
                             views::ProfileView {
                                 ssh: doc.as_ref().is_some_and(|d| d.integrations.ssh_agent),
@@ -1112,9 +1152,12 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     );
                     if doc.git.user_name.is_some() || doc.git.user_email.is_some() {
                         println!(
-                            "git: {} <{}>",
-                            doc.git.user_name.as_deref().unwrap_or("-"),
-                            doc.git.user_email.as_deref().unwrap_or("-")
+                            "git: {}",
+                            git_identity(
+                                doc.git.user_name.as_deref(),
+                                doc.git.user_email.as_deref()
+                            )
+                            .unwrap_or_default()
                         );
                     }
                     if doc.git.signing_key.is_some() || doc.git.sign_commits {
@@ -1213,8 +1256,20 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                     },
                     copy_shell_config: if *copy_shell_config { Some(true) } else { None },
                 };
+                let changes = describe_update(&patch);
+                if changes.is_empty() {
+                    die_usage_hint(
+                        "nothing to change: pass an option such as --policy, --git-name or --ssh-agent",
+                        &format!("`incog profile update {name} --help` lists them"),
+                    );
+                }
                 match update_profile(name, patch) {
-                    Ok(doc) => println!("updated profile `{}`", doc.name),
+                    Ok(doc) => {
+                        println!("updated profile `{}`", doc.name);
+                        for change in changes {
+                            println!("  {change}");
+                        }
+                    }
                     Err(err) => die_core(err),
                 }
             }
@@ -1334,7 +1389,8 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
             }
             PolicyCommands::Validate { name: Some(name) } => match check_policy(name) {
                 Ok(()) => println!("policy {name}: valid"),
-                Err(e) => die_policy(&format!("policy {name}: invalid — {e}")),
+                Err(e) if e.starts_with("policy not found") => die_policy(&e),
+                Err(e) => die_policy(&format!("policy {name} is invalid: {e}")),
             },
             PolicyCommands::Validate { name: None } => {
                 let mut invalid = 0;
@@ -1343,7 +1399,7 @@ fn dispatch_subcommand(cli: &Cli, cmd: &Commands) {
                         Ok(()) => println!("policy {name}: valid"),
                         Err(e) => {
                             invalid += 1;
-                            println!("policy {name}: invalid — {}", redact_text(&e));
+                            println!("policy {name}: invalid: {}", redact_text(&e));
                         }
                     }
                 }
@@ -1711,6 +1767,61 @@ fn format_time(stored: &str) -> String {
     )
 }
 
+/// One line per setting an update changes, for the confirmation message.
+fn describe_update(p: &ProfileUpdate) -> Vec<String> {
+    let mut out = Vec::new();
+    let text = |label: &str, v: &Option<Option<String>>, out: &mut Vec<String>| {
+        if let Some(v) = v {
+            out.push(match v.as_deref().filter(|s| !s.is_empty()) {
+                Some(s) => format!("{label}: {s}"),
+                None => format!("{label}: cleared"),
+            });
+        }
+    };
+    let flag = |label: &str, v: Option<bool>, out: &mut Vec<String>| {
+        if let Some(on) = v {
+            out.push(format!("{label}: {}", if on { "on" } else { "off" }));
+        }
+    };
+    text("description", &p.description, &mut out);
+    if let Some(policy) = &p.default_policy {
+        out.push(format!("policy: {policy}"));
+    }
+    text("shell", &p.shell, &mut out);
+    text("git name", &p.git_user_name, &mut out);
+    text("git email", &p.git_user_email, &mut out);
+    text("git signing key", &p.git_signing_key, &mut out);
+    text("git signing format", &p.git_signing_format, &mut out);
+    flag("sign commits", p.git_sign_commits, &mut out);
+    for (k, _) in &p.environment_set {
+        out.push(format!("environment: {k} set"));
+    }
+    for k in &p.environment_unset {
+        out.push(format!("environment: {k} removed"));
+    }
+    flag("claude code", p.claude_code, &mut out);
+    flag("codex", p.codex, &mut out);
+    flag("ssh agent", p.ssh_agent, &mut out);
+    flag("gpg agent", p.gpg_agent, &mut out);
+    if p.copy_shell_config == Some(true) {
+        out.push("shell config: copied from the host".into());
+    }
+    out
+}
+
+/// `Name <email>`, `Name`, or `<email>`; `None` when neither is set.
+fn git_identity(name: Option<&str>, email: Option<&str>) -> Option<String> {
+    match (
+        name.filter(|s| !s.is_empty()),
+        email.filter(|s| !s.is_empty()),
+    ) {
+        (Some(n), Some(e)) => Some(format!("{n} <{e}>")),
+        (Some(n), None) => Some(format!("{n} (no email set)")),
+        (None, Some(e)) => Some(format!("<{e}>")),
+        (None, None) => None,
+    }
+}
+
 /// `incog profile show` on a terminal.
 fn show_profile_card(doc: &incog_core::profile::ProfileDocument) {
     use views::{value, value_dim, value_flag, value_none, value_when};
@@ -1733,17 +1844,12 @@ fn show_profile_card(doc: &incog_core::profile::ProfileDocument) {
         "shell config",
         value(match doc.shell_bootstrap.mode {
             incog_core::profile::ShellBootstrapMode::CopyHost => "copied from the host",
-            _ => "minimal starter (edit it in the profile)",
+            _ => "starter, with your Oh My Zsh theme and plugins (read-only)",
         }),
     ));
-    let git = match (&doc.git.user_name, &doc.git.user_email) {
-        (None, None) => value_none(),
-        (n, e) => value(format!(
-            "{} <{}>",
-            n.as_deref().unwrap_or("-"),
-            e.as_deref().unwrap_or("-")
-        )),
-    };
+    let git = git_identity(doc.git.user_name.as_deref(), doc.git.user_email.as_deref())
+        .map(value)
+        .unwrap_or_else(value_none);
     rows.push(("git identity", git));
     if doc.git.signing_key.is_some() || doc.git.sign_commits {
         rows.push((
@@ -1848,7 +1954,7 @@ fn inspect_card(record: &incog_core::storage::SessionRecord, pid: Option<u32>, a
         rows.push(("network", value(views::network_summary(&policy))));
         rows.push(("kernel guards", value(views::hardening_summary(&policy))));
     }
-    rows.push(("shell", value(&record.shell)));
+    rows.push(("command", value(&record.shell)));
     rows.push((
         "directory",
         record

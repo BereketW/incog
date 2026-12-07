@@ -440,6 +440,7 @@ fn lifecycle_label(state: SessionLifecycleState) -> &'static str {
         SessionLifecycleState::Completed => "completed",
         SessionLifecycleState::Failed => "failed",
         SessionLifecycleState::Interrupted => "interrupted",
+        SessionLifecycleState::Closed => "closed",
     }
 }
 

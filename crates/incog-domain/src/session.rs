@@ -22,6 +22,8 @@ pub enum SessionLifecycleState {
     Completed,
     Failed,
     Interrupted,
+    /// Ended on request (`incog close`, a time limit), not by a crash.
+    Closed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

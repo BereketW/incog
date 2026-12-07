@@ -99,7 +99,7 @@ impl CoreError {
             ),
             CoreError::InvalidRequest(msg) if msg.contains("is not running") => (
                 "E-SESSION-ENDED",
-                "the session already ended; `incog inspect <id>` shows its details",
+                "nothing to close; `incog sessions --all` lists ended sessions",
             ),
             CoreError::InvalidRequest(msg) if msg.starts_with("profile not found") => (
                 "E-PROFILE-NOT-FOUND",
@@ -108,6 +108,14 @@ impl CoreError {
             CoreError::InvalidRequest(msg) if msg.starts_with("profile name") => (
                 "E-REQUEST",
                 "use letters, digits, `-` and `_` (e.g. `work`, `client-a`)",
+            ),
+            CoreError::InvalidRequest(msg) if msg.starts_with("profile already exists") => (
+                "E-PROFILE-EXISTS",
+                "open it with `incog --profile NAME`, or choose another name; `incog profile list` shows them",
+            ),
+            CoreError::InvalidRequest(msg) if msg.starts_with("credential not found") => (
+                "E-CREDENTIAL-NOT-FOUND",
+                "list them with `incog profile credential list PROFILE`",
             ),
             CoreError::InvalidRequest(_) => ("E-REQUEST", "check the command with `incog --help`"),
             CoreError::Domain(D::PolicyValidation(_)) => (
@@ -162,7 +170,7 @@ impl CoreError {
             ),
             CoreError::ProfileLock(_) => (
                 "E-PROFILE-LOCKED",
-                "the profile is in use by another session; close it with `incog close`",
+                "find the session with `incog sessions`, then `incog close ID`; or work in that session",
             ),
             CoreError::Credential(_) => (
                 "E-CREDENTIAL",

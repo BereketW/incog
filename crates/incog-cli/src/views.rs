@@ -218,7 +218,7 @@ pub fn sessions(rows: &[SessionView], all: bool) {
     if named {
         headers.push("NAME");
     }
-    headers.extend(["POLICY", "STATE", "STARTED", "SHELL", "DIRECTORY"]);
+    headers.extend(["POLICY", "STATE", "STARTED", "COMMAND", "DIRECTORY"]);
     let mut t = table(&headers);
     for r in rows {
         let kind = match r.profile {
@@ -247,7 +247,10 @@ pub fn sessions(rows: &[SessionView], all: bool) {
         &[shell, dir, 2 + o],
     );
     println!("{t}");
-    let mut tips = vec!["incog inspect ID", "incog close ID"];
+    let mut tips = vec!["incog inspect ID"];
+    if running > 0 {
+        tips.push("incog close ID");
+    }
     if !all {
         tips.push("--all includes ended sessions");
     }
@@ -496,7 +499,7 @@ pub fn policies(rows: &[PolicyView]) {
     fit(&mut t, &[0, 2, 3, 4, 5], &[5, 1]);
     println!("{t}");
     hint(
-        "★ default · incog --policy NAME · incog policy inspect NAME · docs/user/security-model.md",
+        "★ default · incog --policy NAME · incog policy inspect NAME · https://incog-cli.vercel.app/security.html",
     );
 }
 

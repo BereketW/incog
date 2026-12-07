@@ -40,6 +40,11 @@
     </div>
     <div class="prose">
 <p>All notable changes. Versions follow <a href="https://semver.org">SemVer</a>; pre-1.0 minor versions may change behaviour.</p>
+<h2 id="unreleased"><a class="anchor" href="#unreleased" aria-hidden="true">#</a>Unreleased</h2>
+<h3 class="kind chg">Changed</h3>
+<ul><li><code>incog profile create</code> ends with what to do next (<code>incog --profile NAME</code>, <code>incog profile show NAME</code>, setting the git identity) and no longer prints the internal ID.</li><li>Leaving an interactive incognito session prints <code>incog: removed /tmp/incog-XXXX (verified gone)</code>.</li><li>A session ended with <code>incog close</code> is recorded and shown as <strong>closed</strong>, not "interrupted". An interactive session whose shell exits non-zero (the last command you typed failed) is no longer shown as "failed"; <code>incog run -- cmd</code> still is.</li><li><code>incog profile update</code> says what it changed, and refuses with a hint when given nothing to change.</li><li>Clearer messages: <code>incog recover</code> in words, "closed 1 session", <code>COMMAND</code> instead of <code>SHELL</code> in the session list, readable tool names, a git identity without an email shown as such.</li><li>Hints that say what to do: an existing profile name, a profile in use, a missing secret reference, <code>incog close</code> without a session, an unknown policy, importing a tool that cannot be imported yet.</li></ul>
+<h3 class="kind fix">Fixed</h3>
+<ul><li>Profiles whose <code>.zshrc</code> is the distribution's untouched new-user file (Debian and Ubuntu's <code>newuser.zshrc.recommended</code>, written by zsh on a profile's first start under early Incog versions) did not get the host theme and plugins added in 0.1.12. That file is now recognised as unedited and replaced by Incog's starter.</li><li>With Powerlevel10k, every new session home downloaded its git helper (<code>gitstatusd</code>) before the first prompt, which stalled incognito sessions and new profiles on a slow connection and hung them offline. Sessions now use the copy already in your <code>~/.cache/gitstatus</code>, read-only.</li></ul>
 <h2 id="v0.1.12" class="release"><a class="anchor" href="#v0.1.12" aria-hidden="true">#</a>v0.1.12<span class="date">2026-12-07</span></h2>
 <h3 class="kind add">Added</h3>
 <ul><li><strong>NixOS:</strong> sessions reach programs in <code>/nix/store</code> through <code>/run/current-system</code>, <code>/etc/profiles</code> and <code>~/.nix-profile</code> (linked into the session's home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.</li><li><code>packaging/nix/package.nix</code>, a nixpkgs package (with <code>test.nix</code> to build it from a checkout).</li><li>The panel icon (<code>incog tray</code>) is implemented directly on <code>zbus</code> (StatusNotifierItem and dbusmenu) instead of the <code>ksni</code> crate, which Debian does not package. Same menu and behaviour; on GNOME it no longer risks registering twice with the AppIndicator extension. It sits behind the default <code>tray</code> feature.</li><li>Dependencies moved to the versions distributions carry: <code>toml</code> 1, <code>rusqlite</code> 0.40, <code>libseccomp</code> 0.4, <code>clap_mangen</code> 0.3 and <code>zbus</code> 6. Building from source now needs Rust 1.89 or newer (was 1.75); release binaries are unaffected.</li><li><code>bundled-sqlite</code> build feature (on by default): SQLite compiled in, as in release builds; without it the system <code>libsqlite3</code> is linked, as Debian policy requires.</li></ul>
@@ -122,6 +127,20 @@
 <script type="text/plain" id="md"># Changelog
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
+
+## Unreleased
+
+### Changed
+- `incog profile create` ends with what to do next (`incog --profile NAME`, `incog profile show NAME`, setting the git identity) and no longer prints the internal ID.
+- Leaving an interactive incognito session prints `incog: removed /tmp/incog-XXXX (verified gone)`.
+- A session ended with `incog close` is recorded and shown as **closed**, not &quot;interrupted&quot;. An interactive session whose shell exits non-zero (the last command you typed failed) is no longer shown as &quot;failed&quot;; `incog run -- cmd` still is.
+- `incog profile update` says what it changed, and refuses with a hint when given nothing to change.
+- Clearer messages: `incog recover` in words, &quot;closed 1 session&quot;, `COMMAND` instead of `SHELL` in the session list, readable tool names, a git identity without an email shown as such.
+- Hints that say what to do: an existing profile name, a profile in use, a missing secret reference, `incog close` without a session, an unknown policy, importing a tool that cannot be imported yet.
+
+### Fixed
+- Profiles whose `.zshrc` is the distribution&#x27;s untouched new-user file (Debian and Ubuntu&#x27;s `newuser.zshrc.recommended`, written by zsh on a profile&#x27;s first start under early Incog versions) did not get the host theme and plugins added in 0.1.12. That file is now recognised as unedited and replaced by Incog&#x27;s starter.
+- With Powerlevel10k, every new session home downloaded its git helper (`gitstatusd`) before the first prompt, which stalled incognito sessions and new profiles on a slow connection and hung them offline. Sessions now use the copy already in your `~/.cache/gitstatus`, read-only.
 
 ## 0.1.12 — 2026-12-07
 
