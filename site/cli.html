@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Commands · Incog docs</title>
 <meta name="description" content="Every command and option, as printed by `--help`. Also installed as man pages: `man incog`, `man incog-run`, `man incog-profile-create` and so on.">
+<link rel="canonical" href="https://incog.bereketw.me/cli">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Incog">
+<meta property="og:title" content="Commands · Incog docs">
+<meta property="og:description" content="Every command and option, as printed by `--help`. Also installed as man pages: `man incog`, `man incog-run`, `man incog-profile-create` and so on.">
+<meta property="og:url" content="https://incog.bereketw.me/cli">
+<meta property="og:image" content="https://incog.bereketw.me/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23ff8700'/%3E%3Cg transform='translate(48 44) scale(0.625)' fill='%23141416'%3E%3Cpath d='M256,120a8,8,0,0,1-8,8H8a8,8,0,0,1,0-16H35.92l47.5-65.41a16,16,0,0,1,25.31-.72l12.85,14.9.2.23a7.95,7.95,0,0,0,12.44,0l.2-.23,12.85-14.9a16,16,0,0,1,25.31.72L220.08,112H248A8,8,0,0,1,256,120Z'/%3E%3Cpath d='M180,144a36,36,0,0,0-35.77,32H111.77a36,36,0,1,0-1.83,16h36.12A36,36,0,1,0,180,144Z'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -45,7 +53,7 @@
 <div class="table opts"><table><tbody><tr><td><code><a href="#incog-sessions">sessions</a></code></td><td>List sessions (default: active only)</td></tr><tr><td><code><a href="#incog-close">close</a></code></td><td>Close a session by id, id prefix or name (or all running sessions with <code>--all</code>)</td></tr><tr><td><code><a href="#incog-inspect">inspect</a></code></td><td>Show details of one session (id, id prefix or name)</td></tr><tr><td><code><a href="#incog-completion">completion</a></code></td><td>Print a shell completion script (bash, zsh, fish, elvish, powershell)</td></tr><tr><td><code><a href="#incog-doctor">doctor</a></code></td><td>Diagnostics for kernel and sandbox dependencies</td></tr><tr><td><code><a href="#incog-desktop">desktop</a></code></td><td>App launcher entry with the Incog icon and one action per profile</td></tr><tr><td><code><a href="#incog-tray">tray</a></code></td><td>Panel icon: running sessions, new Incog windows, start at login</td></tr><tr><td><code><a href="#incog-pick">pick</a></code></td><td>Choose a session from a menu (bound to Ctrl+Alt+I by the shell helpers)</td></tr><tr><td><code><a href="#incog-version">version</a></code></td><td>Show version information</td></tr><tr><td><code><a href="#incog-run">run</a></code></td><td>Run a command in an isolated session</td></tr><tr><td><code>profile</code></td><td>Profile management</td></tr><tr><td><code>policy</code></td><td>Policy inspection</td></tr><tr><td><code><a href="#incog-recover">recover</a></code></td><td>Recover stale session metadata and temporary directories</td></tr><tr><td><code><a href="#incog-integrations">integrations</a></code></td><td>Developer tool integrations (Git, SSH, Claude Code, Codex)</td></tr><tr><td><code>help</code></td><td>Print this message or the help of the given subcommand(s)</td></tr></tbody></table></div>
 <h3 class="sub">Options</h3>
 <div class="table opts"><table><tbody><tr><td><code>--window</code></td><td>Open in a new terminal window that shows the Incog icon in the dock</td></tr><tr><td><code>--temporary</code></td><td>Ephemeral / incognito session</td></tr><tr><td><code>--profile &lt;PROFILE&gt;</code></td><td>Identity profile name</td></tr><tr><td><code>--shell &lt;SHELL&gt;</code></td><td>Shell executable</td></tr><tr><td><code>--policy &lt;POLICY&gt;</code></td><td>Security policy preset name<span class="default">default: <code>private</code></span></td></tr><tr><td><code>--project &lt;DIR&gt;</code></td><td>Start the session in this project directory (it is the writable working directory)</td></tr><tr><td><code>--name &lt;NAME&gt;</code></td><td>Descriptive session name, shown by <code>incog sessions</code> and usable with <code>close</code>/<code>inspect</code></td></tr><tr><td><code>--preview</code></td><td>Show what the session would be allowed to do, then exit without starting it</td></tr><tr><td><code>--debug</code></td><td>Debug logging to stderr for this run (secrets redacted, nothing saved)</td></tr><tr><td><code>--max-age &lt;DURATION&gt;</code></td><td>Close the session after this long (90s, 30m, 2h, 1d)</td></tr><tr><td><code>--idle-timeout &lt;DURATION&gt;</code></td><td>Close the session after this long without keyboard input (30m, 2h)</td></tr><tr><td><code>-h, --help</code></td><td>Print help</td></tr><tr><td><code>-V, --version</code></td><td>Print version</td></tr></tbody></table></div>
-<p>Full reference: <code>man incog</code>, <code>man incog-&lt;command&gt;</code>, or <a href="https://incog.bereketw.me/cli.html">https://incog.bereketw.me/cli.html</a> Guide: <a href="https://incog.bereketw.me/docs.html">https://incog.bereketw.me/docs.html</a> · Security model: <a href="https://incog.bereketw.me/security.html">https://incog.bereketw.me/security.html</a></p></section>
+<p>Full reference: <code>man incog</code>, <code>man incog-&lt;command&gt;</code>, or <a href="https://incog.bereketw.me/cli">https://incog.bereketw.me/cli</a> Guide: <a href="https://incog.bereketw.me/docs">https://incog.bereketw.me/docs</a> · Security model: <a href="https://incog.bereketw.me/security">https://incog.bereketw.me/security</a></p></section>
 <section class="command"><h2 id="incog-run"><a class="anchor" href="#incog-run" aria-hidden="true">#</a><code>incog run</code></h2><p class="about">Run a command in an isolated session</p>
 <figure class="code"><figcaption><span>Usage</span><button class="copy" type="button" aria-label="Copy"><svg viewBox="0 0 256 256" aria-hidden="true"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg></button></figcaption><pre><code>incog run [OPTIONS] &lt;COMMAND&gt;...</code></pre></figure>
 <h3 class="sub">Arguments</h3>
@@ -303,8 +311,8 @@ Options:
   -h, --help                     Print help
   -V, --version                  Print version
 
-Full reference: `man incog`, `man incog-&lt;command&gt;`, or https://incog.bereketw.me/cli.html
-Guide: https://incog.bereketw.me/docs.html · Security model: https://incog.bereketw.me/security.html
+Full reference: `man incog`, `man incog-&lt;command&gt;`, or https://incog.bereketw.me/cli
+Guide: https://incog.bereketw.me/docs · Security model: https://incog.bereketw.me/security
 ```
 
 ## `incog run`

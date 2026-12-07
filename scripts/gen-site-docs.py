@@ -46,6 +46,21 @@ PAGES = [p for _, items in NAV for p in items]
 PAGE_OF_FILE = {f: page for f, page, _, _ in PAGES}
 
 
+ORIGIN = "https://incog.bereketw.me"
+
+
+def write_crawler_files() -> None:
+    """sitemap.xml and robots.txt: every page, at its clean URL."""
+    urls = [ORIGIN + "/"] + [f"{ORIGIN}/{page_url(page)}" for _, page, _, _ in PAGES]
+    body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
+    (SITE / "sitemap.xml").write_text(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
+    )
+    (SITE / "robots.txt").write_text(f"User-agent: *\nAllow: /\n\nSitemap: {ORIGIN}/sitemap.xml\n")
+    print("wrote site/sitemap.xml, site/robots.txt")
+
+
 def page_url(page: str) -> str:
     """The address of a page: its file name without `.html` (the site is
     served with clean URLs; `docs.html` redirects to `docs`)."""
@@ -409,6 +424,14 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)} · Incog docs</title>
 <meta name="description" content="{html.escape(desc)}">
+<link rel="canonical" href="{ORIGIN}/{page_url(page)}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Incog">
+<meta property="og:title" content="{html.escape(title)} · Incog docs">
+<meta property="og:description" content="{html.escape(desc)}">
+<meta property="og:url" content="{ORIGIN}/{page_url(page)}">
+<meta property="og:image" content="{ORIGIN}/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{FAVICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -489,6 +512,7 @@ def main() -> None:
     for src, page, title, desc, body, toc in rendered:
         (SITE / page).write_text(page_html(src, page, title, desc, body, toc, index))
         print(f"wrote site/{page}")
+    write_crawler_files()
 
 
 if __name__ == "__main__":
