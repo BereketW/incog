@@ -4,10 +4,10 @@ description = "Process supervision and signal forwarding"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+authors.workspace = true
+repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
 libc = "0.2"
-incog-domain.workspace = true
 thiserror.workspace = true
-tracing.workspace = true

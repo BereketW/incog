@@ -374,9 +374,8 @@ pub fn run_interactive(
         None
     };
 
-    let _ssh_config_d = ssh_config_d_copy(prepared).map(|copy| {
+    let _ssh_config_d = ssh_config_d_copy(prepared).inspect(|copy| {
         cmd.arg("--ro-bind").arg(copy.path()).arg(SSH_CONFIG_D);
-        copy
     });
 
     // Last, so deny rules win over every broader bind above.

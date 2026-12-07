@@ -201,7 +201,7 @@ pub fn import_claude_workspace(
 
 /// Starts (or continues) the summary row for a top-level entry.
 fn begin(report: &mut ClaudeImportReport, name: &str) {
-    if report.items.last().map_or(true, |i| i.name != name) {
+    if report.items.last().is_none_or(|i| i.name != name) {
         report.items.push(ImportItem {
             name: name.to_string(),
             ..ImportItem::default()

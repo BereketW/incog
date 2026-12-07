@@ -42,7 +42,7 @@ fn validate_one(cred: &CredentialReference) -> Result<(), CredentialError> {
                 name: cred.name.clone(),
                 detail,
             };
-            if cred.command.first().map_or(true, |p| p.trim().is_empty()) {
+            if cred.command.first().is_none_or(|p| p.trim().is_empty()) {
                 return Err(invalid("command provider needs a command".into()));
             }
             let env = cred

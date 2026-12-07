@@ -67,7 +67,7 @@ type Pixmap = (i32, i32, Vec<u8>);
 
 fn argb(rgba: &[u8], size: i32) -> Pixmap {
     let mut data = Vec::with_capacity(rgba.len());
-    for px in rgba.chunks_exact(4) {
+    for px in rgba.as_chunks::<4>().0 {
         data.extend_from_slice(&[px[3], px[0], px[1], px[2]]);
     }
     (size, size, data)

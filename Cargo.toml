@@ -33,7 +33,6 @@ toml = "1"
 thiserror = "2.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
-tokio = { version = "1.41", features = ["rt-multi-thread", "macros", "process", "signal", "time"] }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 tempfile = "3.14"
 # SQLite is built in by default (`bundled-sqlite`); distributions link the system one.
