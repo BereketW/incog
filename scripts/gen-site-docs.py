@@ -43,6 +43,29 @@ NAV = [
     ]),
 ]
 PAGES = [p for _, items in NAV for p in items]
+
+# What search results and link previews show: (title, description). The
+# sidebar title and the line under the heading stay short; these say what the
+# page is about to someone who has not heard of Incog.
+SEO = {
+    "install.html": ("Install Incog on Linux: apt, AUR or a one-line script",
+                     "Install Incog on Debian and Ubuntu from the signed APT repository, on Arch from the AUR, or anywhere with a prebuilt release, cargo install or a source build."),
+    "docs.html": ("Incog guide: sessions, profiles and sandbox policies",
+                  "How Incog's incognito sessions, profiles and sandbox policies work on Linux, with the commands for shells, secrets, git identities and AI coding agents."),
+    "cli.html": ("Incog command reference: every command and option",
+                 "Every incog command and option as printed by --help: run, profile, policy, sessions, inspect, doctor, recover and more. Also installed as man pages."),
+    "compatibility.html": ("Incog compatibility: shells, terminals and distros",
+                           "Which shells, terminals and Linux distributions Incog works with, and how it behaves with Docker, Podman, Flatpak and other programs that sandbox themselves."),
+    "troubleshooting.html": ("Troubleshooting Incog: common errors and fixes",
+                             "Fixes for common Incog errors: Bubblewrap missing, user namespaces off, AppArmor limits on Ubuntu, Landlock or seccomp unsupported, and locked profiles."),
+    "security.html": ("Incog security model: what a sandboxed session can reach",
+                      "What an Incog session can and cannot read, write and connect to under each policy, what survives it, and how to check all of it on your own machine."),
+    "threat-model.html": ("Incog threat model: what the sandbox does not stop",
+                          "What Incog defends against and what it does not: kernel exploits, the writable project directory, and when to use a virtual machine instead."),
+    "changelog.html": ("Incog changelog: every release, newest first",
+                       "What changed in each Incog release, newest first: new features, fixes, and packaging for Debian, Ubuntu, Arch and Nix."),
+}
+GROUP_OF = {page: group for group, items in NAV for _, page, _, _ in items}
 PAGE_OF_FILE = {f: page for f, page, _, _ in PAGES}
 
 
@@ -51,8 +74,18 @@ ORIGIN = "https://incog.bereketw.me"
 
 def write_crawler_files() -> None:
     """sitemap.xml and robots.txt: every page, at its clean URL."""
-    urls = [ORIGIN + "/"] + [f"{ORIGIN}/{page_url(page)}" for _, page, _, _ in PAGES]
-    body = "".join(f"  <url><loc>{u}</loc></url>\n" for u in urls)
+    import subprocess
+
+    def changed(path: str) -> str:
+        # The day the page's source last changed, from git.
+        out = subprocess.run(["git", "log", "-1", "--format=%cs", "--", path], cwd=ROOT, capture_output=True, text=True)
+        return out.stdout.strip()
+
+    urls = [(ORIGIN + "/", changed("site/index.html"))]
+    urls += [(f"{ORIGIN}/{page_url(page)}", changed(src)) for src, page, _, _ in PAGES]
+    body = "".join(
+        f"  <url><loc>{u}</loc>{f'<lastmod>{d}</lastmod>' if d else ''}</url>\n" for u, d in urls
+    )
     (SITE / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{body}</urlset>\n'
@@ -416,22 +449,44 @@ def page_html(src: str, page: str, title: str, desc: str, body: str, toc: list, 
             prev_next += f'<a class="{cls}" href="{page_url(p)}"><small>{word}</small><span>{html.escape(t)}</span></a>'
         else:
             prev_next += "<span></span>"
+    seo_title, seo_desc = SEO[page]
+    url = f"{ORIGIN}/{page_url(page)}"
+    for label, text, limit in (("title", seo_title, 60), ("description", seo_desc, 160)):
+        if len(text) > limit:
+            sys.exit(f"{page}: SEO {label} is {len(text)} characters, over {limit}")
+    crumbs = [("Incog", ORIGIN + "/"), ("Docs", ORIGIN + "/docs"), (title, url)]
+    if page == "docs.html":
+        crumbs = [crumbs[0], crumbs[2]]
+    ld = json.dumps({"@context": "https://schema.org", "@graph": [
+        {"@type": "TechArticle", "headline": seo_title, "description": seo_desc, "url": url,
+         "inLanguage": "en", "articleSection": GROUP_OF[page],
+         "isPartOf": {"@type": "WebSite", "name": "Incog", "url": ORIGIN + "/"},
+         "about": {"@type": "SoftwareApplication", "name": "Incog", "operatingSystem": "Linux",
+                   "applicationCategory": "SecurityApplication"},
+         "author": {"@type": "Person", "name": "Bereket Wolde", "url": "https://github.com/BereketW"}},
+        {"@type": "BreadcrumbList", "itemListElement": [
+            {"@type": "ListItem", "position": i, "name": n, "item": u} for i, (n, u) in enumerate(crumbs, 1)]},
+    ]}, separators=(",", ":")).replace("</", "<\\/")
     raw = (ROOT / src).read_text()
     return f"""<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{html.escape(title)} · Incog docs</title>
-<meta name="description" content="{html.escape(desc)}">
-<link rel="canonical" href="{ORIGIN}/{page_url(page)}">
+<title>{html.escape(seo_title)}</title>
+<meta name="description" content="{html.escape(seo_desc)}">
+<link rel="canonical" href="{url}">
 <meta property="og:type" content="article">
 <meta property="og:site_name" content="Incog">
-<meta property="og:title" content="{html.escape(title)} · Incog docs">
-<meta property="og:description" content="{html.escape(desc)}">
-<meta property="og:url" content="{ORIGIN}/{page_url(page)}">
+<meta property="og:title" content="{html.escape(seo_title)}">
+<meta property="og:description" content="{html.escape(seo_desc)}">
+<meta property="og:url" content="{url}">
 <meta property="og:image" content="{ORIGIN}/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Incog: incognito mode for your terminal">
 <meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">{ld}</script>
 <link rel="icon" href="{FAVICON}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
