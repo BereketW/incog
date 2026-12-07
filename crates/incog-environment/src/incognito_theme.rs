@@ -223,6 +223,21 @@ pub fn incognito_theme_mounts(home: &Path, host_home: &Path) -> std::io::Result<
             mounts.push(ro(&custom.join(sub), &target));
         }
     }
+    // Powerlevel10k's git helper: without the host's copy, every new session
+    // home downloads it again before the first prompt (and hangs offline).
+    let gitstatus = host_home.join(".cache/gitstatus");
+    let has_helper = std::fs::read_dir(&gitstatus).is_ok_and(|d| {
+        d.flatten()
+            .any(|e| e.file_name().to_string_lossy().starts_with("gitstatusd"))
+    });
+    if has_helper {
+        let target = home.join(".cache/gitstatus");
+        let own = std::fs::read_dir(&target).is_ok_and(|mut d| d.next().is_some());
+        if !own {
+            std::fs::create_dir_all(&target)?;
+            mounts.push(ro(&gitstatus, &target));
+        }
+    }
     // A profile's own (non-empty) Powerlevel10k config or checkout wins.
     let own_file = |p: &Path| std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() > 0);
     let own_dir = |p: &Path| std::fs::read_dir(p).is_ok_and(|mut d| d.next().is_some());

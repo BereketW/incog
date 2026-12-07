@@ -44,16 +44,28 @@ pub fn import_host_shell_config(home: &Path, doc: &ProfileDocument) -> Result<()
     }
 }
 
-/// Replaces a profile's `.zshrc` that is still exactly an older Incog starter
-/// with the current one (which loads the host theme). Edited files are left
-/// alone. Returns whether it replaced the file.
+/// The untouched file zsh's first-run setup writes on Debian and Ubuntu
+/// (`/etc/zsh/newuser.zshrc.recommended`). Profiles made before Incog shipped
+/// a starter got it on their first zsh start; nobody wrote it by hand.
+const DISTRO_STOCK_ZSHRC: &[&str] = &["/etc/zsh/newuser.zshrc.recommended"];
+
+fn is_distro_stock_zshrc(current: &str) -> bool {
+    DISTRO_STOCK_ZSHRC
+        .iter()
+        .filter_map(|p| std::fs::read_to_string(p).ok())
+        .any(|stock| !stock.is_empty() && stock == current)
+}
+
+/// Replaces a profile's `.zshrc` that is still exactly an older Incog starter,
+/// or the distribution's stock new-user file, with the current starter (which
+/// loads the host theme). Edited files are left alone. Returns whether it replaced the file.
 pub fn upgrade_starter_zshrc(home: &Path) -> bool {
     let path = home.join(".zshrc");
     let Ok(current) = std::fs::read_to_string(&path) else {
         return false;
     };
     let old = format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH_V1}");
-    if current != old {
+    if current != old && !is_distro_stock_zshrc(&current) {
         return false;
     }
     std::fs::write(&path, format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH}")).is_ok()
@@ -234,6 +246,13 @@ mod tests {
             .unwrap()
             .contains(".incog/host-theme.zsh"));
         assert!(!upgrade_starter_zshrc(dir.path()), "already current");
+        // The distribution's stock file counts as unedited too.
+        if let Ok(stock) = std::fs::read_to_string(DISTRO_STOCK_ZSHRC[0]) {
+            std::fs::write(&rc, &stock).unwrap();
+            assert!(upgrade_starter_zshrc(dir.path()));
+            std::fs::write(&rc, format!("{stock}export MINE=1\n")).unwrap();
+            assert!(!upgrade_starter_zshrc(dir.path()));
+        }
         let edited = format!("{INCOG_SHELL_MARKER}\n{TEMPLATE_ZSH_V1}alias ll='ls -l'\n");
         std::fs::write(&rc, &edited).unwrap();
         assert!(!upgrade_starter_zshrc(dir.path()));

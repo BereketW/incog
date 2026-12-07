@@ -2,6 +2,12 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
+## Unreleased
+
+### Fixed
+- Profiles whose `.zshrc` is the distribution's untouched new-user file (Debian and Ubuntu's `newuser.zshrc.recommended`, written by zsh on a profile's first start under early Incog versions) did not get the host theme and plugins added in 0.1.12. That file is now recognised as unedited and replaced by Incog's starter.
+- With Powerlevel10k, every new session home downloaded its git helper (`gitstatusd`) before the first prompt, which stalled incognito sessions and new profiles on a slow connection and hung them offline. Sessions now use the copy already in your `~/.cache/gitstatus`, read-only.
+
 ## 0.1.12 — 2026-12-07
 
 ### Added
