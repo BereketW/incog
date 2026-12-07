@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.13 — 2026-12-07
 
 ### Added
 - The panel icon's colour says what is running, matching the terminal badge: blue while only profile sessions run, orange when an incognito session is running, plain when idle. Its tooltip names them ("2 sessions running: incognito, work").

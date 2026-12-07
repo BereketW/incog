@@ -1,3 +1,13 @@
+incog (0.1.13-1) unstable; urgency=medium
+
+  * Profiles with the distribution's stock .zshrc get the host theme.
+  * Sessions use the host's gitstatusd instead of downloading it.
+  * profile create shows next steps; leaving incognito confirms cleanup.
+  * incog close records "closed"; clearer messages and hints.
+  * Tray icon colour follows what is running.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Mon, 07 Dec 2026 16:00:00 +0300
+
 incog (0.1.12-1) unstable; urgency=medium
 
   * Profiles load the host's Oh My Zsh theme and plugins, like incognito.

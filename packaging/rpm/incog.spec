@@ -1,6 +1,6 @@
 # Repackages the release tarball (built on Ubuntu 22.04, libseccomp linked
 # statically), so it installs on Fedora, RHEL 9+ clones and openSUSE.
-#   ./scripts/build-rpm.sh 0.1.12        (needs rpmbuild and curl)
+#   ./scripts/build-rpm.sh 0.1.13        (needs rpmbuild and curl)
 %global debug_package %{nil}
 %global __strip /bin/true
 
