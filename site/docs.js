@@ -27,7 +27,7 @@
 
   // One copy icon per command line in terminal blocks, so a single command
   // can be taken without the rest of the block or its trailing comment.
-  const LINE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+  const LINE_ICON = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32ZM160,208H48V96H160Zm48-48H176V88a8,8,0,0,0-8-8H96V48H208Z"/></svg>';
   for (const fig of $$(".code")) {
     if ($("figcaption span", fig)?.textContent !== "Terminal") continue;
     const code = $("pre code", fig);
