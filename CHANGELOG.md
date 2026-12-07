@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.12 — 2026-12-07
 
 ### Added
 - **NixOS:** sessions reach programs in `/nix/store` through `/run/current-system`, `/etc/profiles` and `~/.nix-profile` (linked into the session's home), in every policy. Before, a session on NixOS could not start a shell. Nothing changes on other systems.

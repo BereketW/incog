@@ -1,3 +1,13 @@
+incog (0.1.12-1) unstable; urgency=medium
+
+  * Profiles load the host's Oh My Zsh theme and plugins, like incognito.
+  * NixOS: sessions reach programs in the Nix store and profiles.
+  * Tray on zbus; dependencies at the versions distributions ship.
+  * Fix a broken-pipe crash, policies on systems without /lib, and
+    subcommands with no description.
+
+ -- Bereket Wolde <163511853+BereketW@users.noreply.github.com>  Mon, 07 Dec 2026 13:00:00 +0300
+
 incog (0.1.11-1) unstable; urgency=medium
 
   * Signed APT repository at https://incog-cli.vercel.app/apt.

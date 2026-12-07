@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Render packaging/aur/PKGBUILD (and .SRCINFO if makepkg exists) for a published release.
-#   ./scripts/update-aur.sh 0.1.11
+#   ./scripts/update-aur.sh 0.1.12
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 ver="${1:?usage: update-aur.sh VERSION}"
