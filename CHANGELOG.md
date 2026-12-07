@@ -2,7 +2,7 @@
 
 All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor versions may change behaviour.
 
-## Unreleased
+## 0.1.14 — 2026-12-07
 
 ### Added
 - **Much more of your shell setup is shared with sessions, not only Oh My Zsh.** Still without running your rc file:

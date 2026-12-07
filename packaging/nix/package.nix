@@ -18,7 +18,7 @@
 
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "incog";
-  version = "0.1.13";
+  version = "0.1.14";
 
   src =
     if src != null then

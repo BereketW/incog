@@ -41,7 +41,7 @@ Owner: Bereket Wolde <bereketsodenoo@gmail.com>
 X-Debbugs-Cc: debian-devel@lists.debian.org, debian-rust@lists.debian.org
 
 * Package name    : incog
-  Version         : 0.1.13
+  Version         : 0.1.14
   Upstream Contact: Bereket Wolde <https://github.com/BereketW>
 * URL             : https://incog.bereketw.me
 * License         : Apache-2.0 or MIT
