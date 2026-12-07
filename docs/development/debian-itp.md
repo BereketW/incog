@@ -11,6 +11,8 @@ The packaging is checked on every change by `.github/workflows/distro.yml`
 (`packaging/ci/debian-unstable.sh`): built in `debian:sid` with
 `dpkg-buildpackage`, linted with `lintian`, installed and run.
 
+**Status:** the ITP is filed as [#1156660](https://bugs.debian.org/1156660) (2026-12-07). Next: upload to mentors.debian.net and ask for a sponsor.
+
 ## Steps
 
 1. **File the Intent to Package (ITP) bug.** Send the text below to
