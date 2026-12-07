@@ -265,12 +265,12 @@ mod tests {
         add_command_reference(
             &mut refs,
             "api",
-            vec!["/bin/echo".into(), "tok".into()],
+            vec!["echo".into(), "tok".into()],
             "API_TOKEN",
         )
         .unwrap();
         assert!(add_command_reference(&mut refs, "x", vec![], "X_TOKEN").is_err());
-        assert!(add_command_reference(&mut refs, "y", vec!["/bin/true".into()], "HOME").is_err());
+        assert!(add_command_reference(&mut refs, "y", vec!["true".into()], "HOME").is_err());
         assert!(
             mounts_for_references(std::path::Path::new("/nonexistent"), &refs)
                 .unwrap()
@@ -280,7 +280,7 @@ mod tests {
             resolve_command_references(&refs).unwrap(),
             vec![("API_TOKEN".to_string(), "tok".to_string())]
         );
-        refs[0].command = vec!["/bin/false".into()];
+        refs[0].command = vec!["false".into()];
         assert!(resolve_command_references(&refs).is_err());
     }
 }
