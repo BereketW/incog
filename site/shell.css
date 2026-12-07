@@ -1,8 +1,7 @@
 /* The home page nav: one dark pill. It floats at the top and docks against
-   the edge once you scroll. It always shows the brand, Docs and Security; the
-   hamburger opens the rest. On a wide screen the pill grows sideways and the
-   links slide out of the hamburger; on a narrow one it opens downward into a
-   panel. Without JavaScript every link is simply there. */
+   the edge once you scroll. On a wide screen every link is in the bar. On a
+   narrow one it shows the brand, Docs and Security, and a hamburger opens
+   the rest downward as a panel. Without JavaScript every link is simply there. */
 :root{--nav-h:56px;--spring:cubic-bezier(.3,1.25,.4,1);--out:cubic-bezier(.2,.8,.2,1)}
 
 .nav{position:fixed;top:14px;left:0;right:0;z-index:50;margin-inline:auto;
@@ -69,6 +68,17 @@ html:not(.js) .burger{display:none}
 
 .nav .prog{position:absolute;left:28px;right:28px;bottom:0;height:2px;border-radius:2px;background:var(--hot);transform-origin:left;transform:scaleX(var(--p,0));opacity:0;transition:opacity .3s .3s}
 .nav[data-state=dock] .prog{opacity:1}
+
+/* Wide screens: every link is in the bar, in the order the page reads, and
+   there is no hamburger. */
+@media (min-width:1101px){
+  .burger{display:none}
+  .more{order:1}
+  .primary{order:2}
+  .tools{order:3}
+  .js .more{grid-template-columns:1fr;transition:none}
+  .js .more-in>a{opacity:1;transform:none;transition:color .2s}
+}
 
 /* Narrow screens: the pill spans the width and opens downward. */
 @media (max-width:1100px){

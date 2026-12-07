@@ -9,7 +9,7 @@ All notable changes. Versions follow [SemVer](https://semver.org); pre-1.0 minor
 
 ### Changed
 - Website: page addresses no longer end in `.html` (`incog.bereketw.me/docs`, `/cli`, `/security`); the old addresses redirect. `incog --help` prints the new ones.
-- Website: the home page nav always shows Incog, Docs and Security, with a hamburger for the rest. On a wide screen the pill grows sideways and the links slide out; on a narrow one it opens downward into a panel with the theme switch and Install. Tucked-away links cannot be reached by keyboard until it is open; Escape and a click outside close it.
+- Website: on a wide screen the home page nav shows every link, as before. On a narrow one it shows Incog, Docs and Security, with a hamburger that opens the rest downward into a panel with the theme switch and Install. Tucked-away links cannot be reached by keyboard until it is open; Escape and a click outside close it.
 - Website: the per-line copy buttons in the docs are large enough to tap (24px).
 - Website: every icon is from Phosphor, as the footer credits. The copy, theme, search, GitHub and sidebar icons added recently were a different outline style. On narrow screens the nav's Docs and Security sit centred between the logo and the hamburger.
 - Website: page views are counted with Vercel Web Analytics, which uses no cookies and collects no personal data; the footer says so. The `incog` tool itself has no telemetry.

@@ -1,5 +1,6 @@
-// The home page nav: floats, then docks with the mark going incognito; a
-// hamburger that opens the rest of the links; section highlight; scroll line.
+// The home page nav: floats, then docks with the mark going incognito; on
+// narrow screens a hamburger opens the rest of the links; section highlight;
+// scroll line.
 (() => {
 const nav = document.getElementById("nav");
 if (!nav) return;
@@ -13,8 +14,12 @@ theme?.addEventListener("click", () => {
   localStorage.setItem("incog-theme", next);
 });
 
+// Change state without animating into place.
+const still = f => { nav.classList.add("still"); f(); nav.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove("still"))); };
+
 /* ---------- the hamburger ---------- */
-// Below this width the pill opens downward as a panel instead of sideways.
+// Below this width the rest of the links sit behind the hamburger, in a panel
+// that opens downward. Above it they are all in the bar.
 const panel = matchMedia("(max-width: 1100px)");
 const phone = matchMedia("(max-width: 560px)");
 const isOpen = () => nav.hasAttribute("data-open");
@@ -23,7 +28,7 @@ function setOpen(open, { focus = false } = {}) {
   burger.setAttribute("aria-expanded", String(open));
   burger.setAttribute("aria-label", open ? "Fewer links" : "More links");
   // Tucked-away links must not be reachable by keyboard or screen reader.
-  more.inert = !open;
+  more.inert = !open && panel.matches;
   if (open) { place(); if (focus) moreIn.querySelector("a")?.focus(); }
 }
 burger.addEventListener("click", () => setOpen(!isOpen()));
@@ -53,7 +58,8 @@ function arrange() {
   }
 }
 phone.addEventListener("change", arrange);
-panel.addEventListener("change", () => place());
+// Crossing between the bar and the panel starts closed either way.
+panel.addEventListener("change", () => still(() => setOpen(false)));
 
 /* ---------- floating at the top, docked once you scroll ---------- */
 let state = "";
@@ -80,7 +86,7 @@ function place() {
   }
   // The dot on the closed hamburger: you are in a section listed inside.
   nav.toggleAttribute("data-here", !!active);
-  const show = active && isOpen() && !panel.matches;
+  const show = active && !panel.matches;
   ind.classList.toggle("on", !!show);
   if (show) {
     ind.style.width = active.offsetWidth + "px";
@@ -98,8 +104,7 @@ if (spy.length && "IntersectionObserver" in window) {
   for (const a of spy) { const s = document.getElementById(a.dataset.spy); if (s) io.observe(s); }
 }
 
-// first paint, without animating into place
-const still = f => { nav.classList.add("still"); f(); nav.offsetWidth; requestAnimationFrame(() => requestAnimationFrame(() => nav.classList.remove("still"))); };
+// first paint
 still(() => { arrange(); setOpen(false); onScroll(); });
 addEventListener("resize", place);
 })();
