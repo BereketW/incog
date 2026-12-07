@@ -1,6 +1,6 @@
 Source: incog
 Section: utils
-Maintainer: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
+Maintainer: Bereket Wolde <bereketsodenoo@gmail.com>
 Build-Depends: debhelper-compat (= 13),
  dh-cargo (>= 31),
  cargo:native,

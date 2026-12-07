@@ -35,7 +35,7 @@ Subject: ITP: incog -- incognito mode for the terminal
 
 Package: wnpp
 Severity: wishlist
-Owner: Bereket Wolde <163511853+BereketW@users.noreply.github.com>
+Owner: Bereket Wolde <bereketsodenoo@gmail.com>
 X-Debbugs-Cc: debian-devel@lists.debian.org, debian-rust@lists.debian.org
 
 * Package name    : incog
